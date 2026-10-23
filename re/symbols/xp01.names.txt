@@ -538,3 +538,7 @@
 180C:19B4  speaker_set_object2    void __cdecl16far speaker_set_object2(int n, int kind, void *obj)
 180C:19F8  speaker_set            void __cdecl16far speaker_set(int n, int flags, int x, int y)
 180C:1A24  speaker_set_kind       void __cdecl16far speaker_set_kind(int n, int kind)
+19B6:0212  room_setup             void __cdecl16far room_setup(int room, int arg)  # Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe)
+19B6:186C  room_dialog_event      int __cdecl16far room_dialog_event(int code, int a, int b)  # Rückruf DS:1EAC, ruft DS:1ECE
+19B6:1A75  room_ani_event         int __cdecl16far room_ani_event(int value)  # ANI-Opcode 17, ruft DS:1ED2
+19B6:1BD2  room_handler_null      void __cdecl16far room_handler_null(void)

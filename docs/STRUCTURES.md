@@ -3,25 +3,33 @@
 Adressen in Ghidra-Konvention (`350A` = DGROUP von XP01, Laufzeitsegment = PSP + 0x10 + 0x250A).
 Stand: Phase 2, wird laufend ergänzt. Unsicheres ist als UNVERIFIED markiert.
 
-## Raum-/Modultabelle `3181:0000` (Far-Datensegment)
-92 Einträge (`< 0x5C`) zu je 0x44 Byte; Zugriff `ES = 3181`, `BX = n * 0x44`
-(z. B. `XP01 1060:0152`). Index des aktuellen Eintrags: `DS:200C`, vorheriger: `DS:200E`.
+## Raum-/Modultabelle `3181:0007` (Far-Datensegment)
+92 Einträge (`< 0x5C`) zu je 0x44 Byte ab `3181:0007` (`3181:0000…0006` = Kopf, UNVERIFIED);
+Zugriff z. B. `XP01 1060:0152` (`ES = 3181`, `BX = n·0x44`, Felder mit +7) und
+`19B6:0237` (Zeiger `3181:0007 + n·0x44`). Aktueller Raum `DS:200C`, vorheriger `DS:200E`.
+Offsets relativ zum Eintrag (in Klammern: relativ zu `3181:0000 + n·0x44`, wie im Code):
 
 | Offset | Typ | Bedeutung | Beleg |
 |---|---|---|---|
-| +00 | 7 Byte | UNVERIFIED (Eintrag 0 enthält „/TEXT:“, sonst einzelne Bytes; evtl. Laufzeitzustand) | Dump |
-| +07 | word | Art: 0 = leer, 1 = Raum, 2 = Durchgang?, 4 = Labyrinthzelle, 5, 6, 7 (UNVERIFIED Bedeutung) | `1060:015E`, `1060:04BF` |
-| +09 | 16 Byte | Ausgangskennungen (Werte 6Eh–72h) | Dump |
-| +19 | 16 Byte | Zieleinträge der Ausgänge (parallel zu +09) | Dump |
-| +29 | … | UNVERIFIED | |
-| +33 | far code | Raumhandler, wird in der Hauptschleife aufgerufen (Raummodul `20BC`…`27A9`) | `1060:0189` |
-| +37 | far char* | Name (DGROUP), z. B. „Kaffee“ | `1060:0287`ff (XP01STAT.DMP) |
-| +3B | far ptr | Aktionstabelle des Raums (Segment `3446`, Format [actions.md](modules/actions.md)), 0 = keine | `19B6:0248` |
-| +3F | far code | zweiter Handler (UNVERIFIED Zweck) | Dump |
-| +43 | byte/word | UNVERIFIED | Dump |
+| +00 (+07) | word | Art: 0 = leer, 1 = Raum, 2 = Flur, 4 = Labyrinthzelle, 5, 7 (UNVERIFIED Bedeutung 5/7) | `1060:015E`, `1060:04BF` |
+| +02 (+09) | 16 Byte | Ausgangskennungen (Werte 6Eh–77h, vgl. `19B6:0379`) | Dump |
+| +12 (+19) | 16 Byte | Zielräume der Ausgänge (parallel zu +02) | Dump |
+| +22 (+29) | 10 Byte | Objekt-/Sprite-Kennung je Sprecher 1–10 (0 = keiner) → `speaker_set_object` | `19B6:0274` |
+| +2C (+33) | far code | Raumhandler (Hauptfunktion des Raums), aus der Hauptschleife | `1060:0189` |
+| +30 (+37) | far char* | Name (DGROUP) | `1060:0287` |
+| +34 (+3B) | far | Aktionstabelle ([modules/actions.md](modules/actions.md)), 0 = keine | `19B6:0248` |
+| +38 (+3F) | far code | Dialogereignis-Handler → `DS:1ECE` (Standard `19B6:1BD2` = `retf`), aufgerufen aus `19B6:186C` | `19B6:02D3`, `19FC` |
+| +3C (+43) | far code | ANI-Ereignis-Handler (Opcode 17) → `DS:1ED2`, aufgerufen aus `19B6:1A75` | `19B6:02FD`, `1B7A` |
+| +40 (+47) | far code | Sequenz-/Objekt-Handler → `DS:2D1C`, aufgerufen aus `13F7:0281`, `16E3:03D3` | `19B6:0338` |
 
-Alle Labyrinthzellen (Art 4) teilen Handler `2746:0226` und Aktionstabelle `3446:0BA4`,
-außer 41 (`2776`) und 46 (`27A9`). Übersicht je Raum: [modules/rooms.md](modules/rooms.md).
+Übersicht aller Räume: [modules/rooms.md](modules/rooms.md). Alle Labyrinthzellen (Art 4)
+teilen Handler `2746:0226` und Aktionstabelle `3446:0BA4`, außer 41 (`2776`) und 46 (`27A9`).
+
+Ablauf eines Raumhandlers (Beispiel Raum 4, `20BC:0196`): `room_enter` → `room_setup`
+(`19B6:0212`, Tabellenfelder übernehmen) → raumspezifische Initialisierung nach
+Spielvariablen `DS:2B98…` → `19B6:00BB` → Schleife `input_get_event` / `19B6:0FB3` /
+`19B6:01E9`, bis `DS:200A ≠ 0` (Raumwechsel) → Animationszustand nach
+`DS:2018 + 32·Raum` sichern (`1F48:0611`) → `19B6:018E` → `room_unload`.
 
 ## Hauptschleife (`XP01 1060:000A`)
 ```

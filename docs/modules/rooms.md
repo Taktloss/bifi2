@@ -2,7 +2,8 @@
 
 Erzeugt aus der Raumtabelle `3181:0000` (Format: [STRUCTURES.md](../STRUCTURES.md)),
 Skript `re/private` (lokal). Spalten: Raum, Art, Name (aus dem Spiel, Kennung), Raumhandler
-(+33), Aktionstabelle (+3B) mit Anzahl Einträge, zweiter Handler (+3F).
+(+2C), Aktionstabelle (+34) mit Anzahl Einträge, Dialogereignis-Handler (+38);
+Offsets relativ zu `3181:0007 + n·0x44`.
 Labyrinthzellen 40–90 (Art 4) nutzen bis auf 41 und 46 alle `2746:0226`/`3446:0BA4`.
 
 | Raum | Art | Name | Handler | Aktionen | Handler 2 |
