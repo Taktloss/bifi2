@@ -25,6 +25,10 @@ Weitere Bits: `8000` Entwicklermodus (lädt `RESOURCE.TMP\…`; wird gelöscht, 
 `RESOURCE.TMP\DIALOG.DLX` fehlt, `1060:02CF`), `4000` (Hauptschleife setzt
 `timer_set_base_rate(0xFFFF)`, `1060:016D`).
 
+## Weitere Schalter
+`/VERSION` (Klartext, `DS:0644`): Versionstext aus PRGVER.DAT ausgeben und beenden
+([formats/resources.md](../formats/resources.md#prgverdat)).
+
 ## Tastenkürzel im Raum (`19B6:10A7`, Tabelle `19B6:139A`)
 Tastencodes nach `key_translate` (Klasse·256 + Code, siehe [input.md](input.md); Klasse 4/5/6
 = Umschalt/Strg/Alt + F1–F10, belegt `2819:097B`):

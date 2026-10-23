@@ -12,6 +12,7 @@ geprüft am 2026-10-23).
 | CMBMOU.DAT | 16 | 0: Teilpalette; 1–14: Mauszeiger (Typ 2, 10×13 … 18×20); 15: UNVERIFIED (11820 Byte, kein Sprite) | XP01 `2819` Cursor |
 | PANELS.DAT | 41 | 0: Bedienleiste 320×60 (Typ 0); 1: Teilpalette; 2–40: Inventarsymbole 24×22 (Typ 0) | `173C:0007 panels_load` |
 | PLAYER.DAT | 27 | Spielfigur 24×42 (Typ 2), Laufphasen; Farben aus der Raumpalette | `1B73:0003 player_load` |
+| PRGVER.DAT | – | Versionstext (verschlüsselt, s. u.) | `1104:10F1 version_check` |
 | DIALOG.DAT | 3 | 0, 1: Texttabellen (Sprechblasen-Texte, s. u.); 2: Block mit Kennung „AN“ (ANI, UNVERIFIED) | `1060:02CF` |
 
 Zuordnung Inventarsymbol ↔ Gegenstandsnummer: UNVERIFIED (vermutlich Eintrag 2 + Nummer).
@@ -79,3 +80,14 @@ Ist im Slot `+0x24` ein fester Wert gesetzt, gilt dieser. `d` landet in Slot `+0
 (`DS:1E18 + 0x4A·slot`) und wird von `dialog_update` (`180C:1109`) heruntergezählt
 (Einheit UNVERIFIED, vermutlich dt-Ticks). Sprechblasen-Slots: `DS:1E18`, 0x4A Byte je
 Slot, Slot 0 = Spielfigur.
+
+## PRGVER.DAT
+Belege: `XP01 1104:10F1` (aufgerufen aus der Initialisierung `1104:006E`).
+Mit dem Schalter `/VERSION` (`DS:0644`) lädt das Programm die Datei, entschlüsselt sie
+und schreibt sie auf die Standardfehlerausgabe (Handle 2); danach Programmende mit
+Meldung `DS:04C0`. Entschlüsselung, in place, `prev = 0`:
+```
+für i = 0 … n−1:  c = b[i];  b[i] ^= (prev + i) & 0xFF;  prev = c
+```
+(`prev` ist das **verschlüsselte** Vorgängerbyte.) Geprüft: ergibt einen lesbaren Text
+mit Projektname, Version 1.02 vom 09.05.1994 und den Größen von XP00/XP01/PSMCFG4.
