@@ -84,8 +84,20 @@ Zone (= Zonenliste von `2819`, Laufzeitfelder in der Datei 0):
 | 10 | uint16: Low-Byte = Kennung zur Verknüpfung mit RDO-Objekten (`12D5:09C4`); High-Byte UNVERIFIED (Werte C0, C1, C5, 90) |
 | 12 | 7 × uint32 Textoffset (0 = keiner) |
 
-Texte: 0 = Name (Statuszeile), 1 = ausführlicher Name, 2–6 = Standardantworten je Verb.
-UNVERIFIED Zuordnung 2–6 zu den Verben; Raum 4 legt nahe: 4 = Ansehen
-(„Das ist der Eingang zu den Filmstudios!“), 6 = Reden („Quatsch!“ beim Kind).
+Texte: 0 = Name (Statuszeile, `19B6:0A6B`), 1 = ausführlicher Name (UNVERIFIED Verwendung),
+2–6 = Standardantworten. Zuordnung belegt über die Standard-Handler der Aktionstabelle
+([actions.md](../modules/actions.md)), die den Text der aktuellen Zone `DS:2D5E` lesen:
+
+| Text | Zonenoffset | Verb (`DS:2D38`) | Handler |
+|---|---|---|---|
+| 2 | +1A | 6 | `1FE3:0733` |
+| 3 | +1E | 4 | `1FE3:068F` |
+| 4 | +22 | 1 | `1FE3:0404` |
+| 5 | +26 | 7 | `1FE3:05F6` |
+| 6 | +2A | 2 | `1FE3:0518` |
+
+Fehlt der Text, spricht die Figur einen globalen Dialogbaum (teils zufällig über
+`rnd_range`). Verbnamen UNVERIFIED; die Texte von Raum 4 passen zu 1 = Ansehen,
+2 = Reden, 4 = Benutzen, 6 = Öffnen, 7 = Schließen.
 Prüfung über alle 32 MBX-Dateien: Kopf immer (8, 0), alle 221 Zonen mit Kopf (0, 0, 1, 0),
 alle Textoffsets innerhalb der Datei.

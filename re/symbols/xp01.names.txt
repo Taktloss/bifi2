@@ -502,7 +502,7 @@
 # ---- Modul 180C (Teil): Dialog/Texte
 180C:1109  dialog_update          void __cdecl16far dialog_update(int dt)  # aus world_update
 180C:15F2  dialog_draw            void __cdecl16far dialog_draw(void)  # aus game_frame
-180C:164C  say                    void __cdecl16far say(int text_id)  # UNVERIFIED (von Raum-/Verbhandlern genutzt)
+
 180C:0006  dlg_slot_invalidate    # near; Bildbereich des Slots neu zeichnen lassen
 180C:008C  dlg_tree_speakers      # near; Sprecher-Bitmaske eines Baums, andere Slots beenden
 180C:01B6  dlg_text_ctrl          # near; Steuercodes 01/02/03 bis \0 oder \r auswerten
@@ -516,3 +516,25 @@
 180C:086D  dlg_prepare_text       # near
 180C:0932  dlg_step               # near; Knoten abarbeiten, Auswahlmenü aufbauen
 180C:0E47  dlg_choose             # near; gewählte Option (DS:1EC8) übernehmen
+
+# ---- Modul 1E40: Aktionstabellen (Assembler). Doku: docs/modules/actions.md
+1E40:000C  actions_set_global     void __cdecl16far actions_set_global(void *table)
+1E40:0031  actions_set_room       void __cdecl16far actions_set_room(void *table)
+1E40:005A  actions_link           # near; Einträge verketten, Standard-Index liefern
+1E40:009C  actions_dispatch       int __cdecl16far actions_dispatch(int events)
+1E40:0141  actions_match          # near; Liste ab SI für Objekt BX durchsuchen
+
+# ---- Modul 180C (Fortsetzung): Dialog-API
+180C:164C  dlg_say                int __cdecl16far dlg_say(int tree)  # tree>=0 Raum-DLG; ~tree<0x4000 DIALOG 1F46; sonst 1F42
+180C:169E  dlg_say_queued         int __cdecl16far dlg_say_queued(int tree)  # Ring DS:1D70/1D90 (16)
+180C:172D  dlg_show_text          int __cdecl16far dlg_show_text(char *s, int mode, ...)  # Slot 0, Dauer 0x7FFF
+180C:17D9  dlg_player_text        int __cdecl16far dlg_player_text(char *s)  # Figur spricht Text direkt (Zonentexte)
+180C:185C  dlg_say_slot1          int __cdecl16far dlg_say_slot1(int tree, int x)
+180C:18B5  dlg_say_slot1_random   int __cdecl16far dlg_say_slot1_random(int lo, int hi, int x)  # rnd_range!
+180C:191F  dlg_slot_end           int __cdecl16far dlg_slot_end(int slot)
+180C:193F  dlg_slot_pause         void __cdecl16far dlg_slot_pause(int slot)
+180C:1950  dlg_slot_resume        void __cdecl16far dlg_slot_resume(int slot)
+180C:1972  speaker_set_object     void __cdecl16far speaker_set_object(int n, int kind, void *obj)
+180C:19B4  speaker_set_object2    void __cdecl16far speaker_set_object2(int n, int kind, void *obj)
+180C:19F8  speaker_set            void __cdecl16far speaker_set(int n, int flags, int x, int y)
+180C:1A24  speaker_set_kind       void __cdecl16far speaker_set_kind(int n, int kind)
