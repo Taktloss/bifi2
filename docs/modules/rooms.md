@@ -63,9 +63,10 @@ Belege: `2746:0226` (Raumhandler), `01FE`/`00F6`/`00A4` (Entfernungen), `0188` (
   („Schlönstadt's Gefängnis“) = 1, dann rekursive Ausbreitung über die Ausgänge 0–3 jeder
   Zelle (Raumtabelle +12): Nachbar erhält `d+1`, wenn sein Wert größer ist
   (`2746:00A4`, Reihenfolge Ausgang 0,1,2,3, Tiefensuche).
-- Danach (`2746:0188`, Räume 0x5B abwärts bis 0x29) je Zelle den **ersten** Ausgang
+- Danach (`2746:0188`, Räume 90 abwärts bis 40) je Zelle den **ersten** Ausgang
   (0–3, 4 = keiner) suchen, der zu einer Zelle mit Wert `d−1` führt, und das Feld damit
-  überschreiben. Ergebnis: Richtung zum Gefängnis je Zelle.
+  überschreiben (über einen Zwischenpuffer, kopiert werden 0x34 Byte – eines mehr als
+  das Feld, `2746:01E5`; UNVERIFIED Auswirkung). Ergebnis: Richtung zum Gefängnis je Zelle.
 - Aktion (`2746:0016`): spricht Dialogbaum `DS:18AC[Richtung]` und markiert bei
   Ausgang 6Eh–71h über `1FE3:088A` (UNVERIFIED Wirkung).
 - Raum 79 (0x4F) beim ersten Besuch (`DS:2BCF = 0`): Figur läuft automatisch zu Objekt
