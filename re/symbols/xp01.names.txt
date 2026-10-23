@@ -382,7 +382,7 @@
 1EE6:0371  cfg_write              void __cdecl16far cfg_write(void)  # nur wenn DS:1F2E
 1EE6:0444  savegame_save          void __cdecl16far savegame_save(void)  # Zustand nach 3374:0014.. packen, schreiben
 1EE6:050F  savegame_goto_loaded   void __cdecl16far savegame_goto_loaded(void)  # DS:200C = 5Bh, DS:200A = 1
-1EE6:0523  savegame_restore       # near; Zustand aus 3374 zurück (letzter Block nur 0x3A Byte!)
+1EE6:0523  savegame_restore       void __cdecl16far savegame_restore(void)  # Raumhandler von Raum 91; Zustand aus 3374 zurück (letzter Block nur 0x3A Byte!)
 1EE6:05D3  mouse_speed_apply      void __cdecl16far mouse_speed_apply(void)  # DS:17CE -> DS:047A/047C
 
 # ---- Modul 1060: Hauptprogramm (C)
