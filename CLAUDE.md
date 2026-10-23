@@ -16,6 +16,10 @@ Norbert Schmidt). Vollständiger Auftrag: `AUFTRAG.md`. Arbeitsstand: `docs/PROG
 - Grundlegende Entscheidungen (Sprache, Architektur, Abweichungen) vorher mit dem Nutzer klären.
 - Kleine Commits mit aussagekräftigen Nachrichten (deutsch).
 
+## Entscheidungen (vom Nutzer bestätigt, 2026-10-23)
+- Port in **C++20**, Plattformschicht **SDL3**, Build **CMake**; OPL-Emulation Nuked OPL3.
+- Lizenz des eigenen Codes: **GPL-3.0-or-later** (`LICENSE`).
+
 ## Adresskonvention
 `SSSS:OOOO` = Ghidra-Adresse im **entpackten** Programm (`re/private/unpacked/*.unp.exe`),
 Ladebasis 1000:0000. Image-Segment = Ghidra-Segment − 0x1000. Immer Programm dazu nennen
@@ -29,6 +33,8 @@ Ladebasis 1000:0000. Image-Segment = Ghidra-Segment − 0x1000. Immer Programm d
 - `tools/re/mz.py` (Info/Disassembly/Suche), `unpak.py` (BIFI.PAK → ZIP),
   `unparsec.py` (PARSEC-Hülle entfernen), `verify_unpack.py` (Emulationsabgleich),
   `omfsig.py` (Turbo-C-Signaturen).
+- `tools/dbx/dbx.py` – Original im gepatchten DOSBox-X unter Xvfb fernsteuern (Bilder, PEEK,
+  Haltepunkte, Maus/Tasten); siehe `tools/dbx/README.md`. Beobachtungen nach `re/private/obs/`.
 - Python-Skripte mit capstone/unicorn **ohne** `-I` starten (User-Site nötig).
 
 ## Fakten (Kurzfassung, Belege in docs/)

@@ -17,8 +17,7 @@
   Symbol-/Segmentlisten in `re/symbols/`.
 
 ### Offen / nächste Schritte (nach OK des Nutzers)
-1. DOSBox-X mit Debugger installieren (Flatpak user oder Build), Originalspiel installiert
-   in DOSBox starten, Referenzbeobachtungen.
+1. ~~DOSBox-X mit Debugger~~ (erledigt, siehe unten).
 2. Phase 2: Ghidra-Analyse XP01/XP00 systematisch (Module gruppieren, Namen vergeben),
    Export nach docs/FUNCTIONS.md, docs/STRUCTURES.md. Gemeinsame Bibliothek XP00/XP01 einmal
    analysieren.
@@ -33,4 +32,25 @@
 - Wofür wird die CPU-Kalibrierschleife `XP01 29C8:1883` verwendet (Timing!)?
 - Funktionen, die Ghidra in DGROUP (`XP01 350A:…`) angelegt hat – Daten oder Code?
 - RTL-Version: einige TC-2.01-Module passen nur teilweise (TC 2.0? angepasste RTL?).
-- Entscheidungen für den Nutzer: Sprache (Empfehlung folgt im Bericht), Lizenz.
+
+## Sitzung 1 (Fortsetzung) – 2026-10-23: nach OK des Nutzers
+
+### Entscheidungen
+- Nutzer-OK zum Phase-1-Bericht; damit gelten die Empfehlungen: C++20 + SDL3 + CMake,
+  Lizenz GPL-3.0-or-later (`LICENSE`, kanonischer Text von gnu.org).
+
+### Erledigt
+- DOSBox-X (heavy debug) aus dem Quellcode gebaut, lokaler Patch für Fernsteuerung
+  (`tools/dbx/`). Das Original läuft damit unsichtbar und reproduzierbar: Setup, Intro,
+  Hauptmenü, Neues Spiel bis in den ersten Raum.
+- Beobachtungen:
+  - `PSMCFG4.EXE` schlägt SB16 (220/IRQ 7/DMA 1, FM 388) vor und schreibt 36 Byte
+    `PSMCFG4.DAT` (Felder noch nicht analysiert).
+  - XP00 bricht ohne `PSMCFG4.DAT` mit „DOS-Fehler : Kann "PSMCFG4.DAT" nicht finden!“ ab.
+  - Maus: XP00/XP01 lesen INT 33h/0Bh (Mickeys) und führen den Cursor selbst
+    (XP00 `1888:0C89`, XP01 `2819:0D79`; Position DGROUP `0270/0272` bzw. `0486/0488`),
+    mit eigener Beschleunigung.
+  - Nach „Neues Spiel beginnen“ zeigte XP01 zuerst das Menü „Spieloptionen“.
+    UNVERIFIED: Normalverhalten oder Folge des durchgereichten Mausklicks?
+- Offener Werkzeugpunkt: Haltepunkt auf `XP01 2819:0D79` hat nicht ausgelöst (Haltepunkte
+  an anderer Stelle funktionieren) – klären, von wo die Routine aufgerufen wird.
