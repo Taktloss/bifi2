@@ -1,0 +1,41 @@
+# Bilder (Sprites)
+
+Belege: XP01 `2EA0:0E5F` (zeichnen mit Clipping), `2EA0:0EC3`, `2EA0:0F16` (ohne Clipping),
+Zeilenhandler `2EA0:052D…05B4` (Sprungtabelle `CS:0002+Opcode`), Rohbild `2EA0:039B`,
+Rohbild transparent `2EA0:04E1`, Umfärben `2EA0:1175`. Referenz: `tools/extract/sprite.py`
+(alle 6225 Bilder der Räume dekodieren konsistent, jede gepackte Zeile füllt exakt w Pixel).
+
+## Kopf (8 Byte)
+| Offset | Typ | Inhalt |
+|---|---|---|
+| 0 | uint16 | Breite w |
+| 2 | uint16 | Höhe h |
+| 4 | uint8 | Typ |
+| 5 | 3 Byte | unbenutzt (vom Zeichner übersprungen) |
+
+## Typen
+- **0** – roh, deckend: h Zeilen à w Byte.
+- **≥ 2** – roh, Farbe 0 transparent.
+- **1** – zeilenweise gepackt. Jede Zeile beginnt mit einem Wort `(len, op)`: `len` = Länge der
+  restlichen Zeilendaten (nur zum Überspringen beim vertikalen Clipping), `op` = Zeilenart.
+  „Lücke“ = transparent (Ziel bleibt), „Pixel“ = Bytes werden kopiert (auch Wert 0).
+
+| op | Zeilenart | weitere Daten |
+|---|---|---|
+| 00 | Bildende | – |
+| 02 | leere Zeile | – |
+| 04 | volle Zeile | w Pixel |
+| 06 | Pixel, Rest Lücke | `(lücke, n)`, n Pixel |
+| 08 | Lücke, Pixel | `(lücke, n)`, n Pixel |
+| 0A | Pixel, Lücke, Pixel | `(lücke, n1)`, n1 Pixel, `n2`, n2 Pixel |
+| 0C | Lücke, Pixel, Lücke | `lücke1`, `(lücke2, n)`, n Pixel |
+| 0E | Lücke, dann k × (Pixel, Lücke) | `(lücke, k)`, k × [`(lücke_danach, n)`, n Pixel] |
+
+`(a, b)` = zwei Bytes in dieser Reihenfolge. Original-Eigenheiten: Breite/Höhe werden in
+mehreren Pfaden nur als Byte verarbeitet (`shr bl,1`, `mov bh,…`) – Bilder ≥ 256 Pixel breit
+oder hoch sind nicht vorgesehen (keine im Datenbestand der Räume). Bei op 0E wird beim Start
+`AH` (High-Byte der Breite) in den Versatz übernommen; für w < 256 ohne Wirkung.
+
+## Zeichenziel
+`2EA0:0E24 sprite_set_target(clip_x, clip_y, clip_w, clip_h, pitch, ?, far ziel)` setzt
+Cliprechteck und Ziel (Standard: A000, 320×200, Zeile 320 – Daten in `CS:00D4…00E2`).
