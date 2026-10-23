@@ -7,7 +7,7 @@ Offsets relativ zum Gruppenanfang; Teile, die mit „NULLPTR“ beginnen, fehlen
 
 | Index | Endung | Inhalt | globaler Zeiger nach dem Laden |
 |---|---|---|---|
-| 0 | NOD | Knoten/Wegegraph (UNVERIFIED) | `DS:2D10` (+ `DS:1792` = NOD+4, `DS:17C2` = NOD+32h) |
+| 0 | NOD | Wegegraphen für Figuren | `DS:2D10` (+ `DS:1792` = NOD+4, `DS:17C2` = NOD+32h) |
 | 1 | ANI | Animationen | `DS:2D18` |
 | 2 | OMP | Labyrinth-/Kartenbeschreibung (UNVERIFIED) | `DS:2D08` (über `1C59:002E`) |
 | 3 | DLG | Dialoge | `DS:2D00` |
@@ -101,3 +101,45 @@ Fehlt der Text, spricht die Figur einen globalen Dialogbaum (teils zufällig üb
 2 = Reden, 4 = Benutzen, 6 = Öffnen, 7 = Schließen.
 Prüfung über alle 32 MBX-Dateien: Kopf immer (8, 0), alle 221 Zonen mit Kopf (0, 0, 1, 0),
 alle Textoffsets innerhalb der Datei.
+
+## NOD – Wegegraphen
+Belege: Relokation `12AF:0000 nod_reloc`, Wegsuche `15DC:0300`, Schrittwahl `15DC:03D1`,
+Laufbeginn `15DC:05C8 walk_start`, Knotensuche `15DC:000E`, Figur zuordnen `15DC:0DF0`.
+Prüfung über alle 33 NOD-Dateien (Skript, 2026-10-23): alle Kanten verweisen auf gültige
+Knoten/Kanten; ein Knoten ohne Kante (Raum 23, Knoten 14, erste Kante −1).
+
+```
++0  uint16 n             Anzahl Graphen
++2  uint16 0             zur Laufzeit: Markierung „reloziert“ (= Segment)
++4  n × Graph (0x2E Byte)
+```
+Graph (Laufzeitfelder in der Datei teils mit Altwerten):
+| Offset | Inhalt |
+|---|---|
+| 00 | uint16 Anzahl Knoten |
+| 02 | uint16 Anzahl Kanten |
+| 04 | uint32 Offset Knotenfeld (wird far) |
+| 08 | uint32 Offset Kantenfeld (wird far) |
+| 0C | far Figur (Laufzeit, `15DC:0E2A`) |
+| 10 | Zustand: 0/1 = steht, 2 = läuft (`15DC:0529`) |
+| 12 | aktuelle Kante; 14 aktueller Knoten; 16 Zielknoten |
+| 18 | Schrittweite = `0x2A000 / (Tempo·Kantenlänge)` (32-Bit-Division `1000:01E2`; Tempo = Byte `+14` der Figur), negativ bei Gegenrichtung |
+| 1A | Fortschritt auf der Kante (0 bzw. 0x7FFF bei Gegenrichtung) |
+| 1C/20/24 | Startpunkt x/y/z der Kante; 1E/22/26 doppelte Differenz zum Endpunkt |
+| 28–2D | UNVERIFIED |
+
+Knoten (16 Byte): `+0 x, +2 y, +4 z` (Weltkoordinaten), `+6` UNVERIFIED (0–3),
+`+8` Kennung (Ziel für `walk_start`; Ausgänge haben die Kennungen 6Eh–77h der
+Raumtabelle), `+A` erste Kante, `+C` Vorgängerkante und `+E` Entfernung (beide Laufzeit).
+
+Kante (16 Byte): `+0` Knoten a, `+2` Knoten b, `+4` nächste Kante an a, `+6` nächste Kante
+an b (zyklische Listen je Knoten), `+8` Zusatzkosten/Sperre, `+A` Länge, `+C` Flag
+(0/1; wählt die Laufrichtung 3/5 statt 4/6 aus, Bedeutung UNVERIFIED), `+E` Ebene der
+Tiefensortierung (Figur wird beim Wechsel umgehängt, `15DC:0039`/`0164`).
+
+Wegsuche (`walk_start`, Zustand 0/1): alle Knoten `pred = dist = 0xFFFF`, Zielknoten
+`dist = 0`, dann rekursive Relaxation `15DC:0300` vom **Ziel** aus:
+`c = dist + (kante.+8 | kante.+A) + 10` (16 Bit ohne Vorzeichen, Überlauf → 0xFFFF);
+ist `c < nachbar.dist`, wird `dist`/`pred` gesetzt und rekursiv weitergemacht. Die Figur
+folgt danach vom aktuellen Knoten aus jeweils `pred` (`15DC:03D1`). Die Reihenfolge der
+Kantenliste bestimmt bei gleichen Kosten den Weg und ist exakt nachzubilden.

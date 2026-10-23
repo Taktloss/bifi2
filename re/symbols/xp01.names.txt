@@ -557,3 +557,11 @@
 19B6:0DB0  room_exit_index        # near; Ausgangskennung -> Index+1 in Raumtabelle
 19B6:0DE4  zone_find_by_id        # near; MBX-Zone mit Kennung (|0x8000)
 19B6:0E40  zone_next_nonexit      # near; für Tab
+15DC:000E  nod_find_node          # near; Knoten mit Kennung suchen (rückwärts)
+15DC:0039  sprite_layer_unlink    # near; Figur aus Ebenenliste RDO+18 lösen
+15DC:0164  sprite_layer_link      # near
+15DC:01C3  actor_set_dir_frames   # near; Bildbereich je Richtung, Spiegelung (Flag 40h)
+15DC:025E  actor_set_mirror       # near
+15DC:02C6  actor_face             # near; Richtung 3..6 setzen
+15DC:0300  nod_relax              # near, rekursiv; Kürzeste-Wege-Baum zum Ziel
+15DC:03D1  walk_next_edge         # near; nächste Kante, Schrittweite, Richtung 3..6
