@@ -32,5 +32,5 @@ Ist `gespeichert < entpackt`, ist der Eintrag RIB-gepackt.
 Ohne Musik (`DS:1F28 = 0`) liefern die Funktionen 0; ohne Samples (`DS:1F26 = 0`)
 wird nur das Stück ohne Samples geladen (`1E5C:049A`, UNVERIFIED Einzelheiten).
 
-Stückformat „MTCVTS“, Patternformat „PLX“ und Sampleformat „SM8“: offen (Abspielroutine
-liegt im nachgeladenen Treiber PSMDRV.DAT, siehe [../modules/](../modules/), Phase 5).
+Patternformat „PLX“ (OPL-Spuren, 9 Kanäle): [../modules/sound.md](../modules/sound.md#stückkopf-teil-plx-0cb4-0e3b),
+Prüfwerkzeug `tools/extract/plx.py`. Stückformat „MTCVTS“ und Sampleformat „SM8“: offen.

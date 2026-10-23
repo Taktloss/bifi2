@@ -25,17 +25,17 @@ Für den Port: Nuked OPL3 mit denselben Registerfolgen ansteuern; Wartezeiten en
 | 1 | 10BD | – | UNVERIFIED |
 | 2 | 10FC | – | UNVERIFIED |
 | 3 | 0282 | – | Tempo-Faktor `CS:0266` setzen (0x10…0x1000, 0x100 = normal), liefert alten |
-| 4 | 02BA | – | Lautstärke-Faktor `CS:0268` setzen (0x10…0x1000), liefert alten |
+| 4 | 02BA | – | Tonhöhen-Faktor `CS:0268` setzen (0x10…0x1000, 0x100 = normal), rechnet laufende Frequenzen neu (`0E8E`), liefert alten |
 | 5 | 02F9 | `snd_play_music` | Stück wählen (far Zeiger, Kennung „PLX“ geprüft in `0E3B`) |
 | 6 | 033D | – | gewähltes Stück abfragen |
 | 7 | 034A | – | Einblenden über Zeit (Schrittweite aus `0x4A9·t / CS:0270`) |
 | 8 | 03E2 | `snd_fade_music` | Ausblenden über Zeit |
 | 9 | 0466 | `snd_fade_music` | aktuelle Blendstufe `CS:0280` (0…0x100) |
-| 10 | 0470 | `snd_play_music` | Abspielen starten (Startposition `CS:026C`) |
-| 11 | 04C9 | `snd_stop_music`, `fatal_exit`, `1C5E` | Anhalten |
-| 12 | 04EE | – | UNVERIFIED |
-| 13 | 04F8 | `snd_fade_music` | UNVERIFIED |
-| 14 | 0502 | – | UNVERIFIED |
+| 10 | 0470 | `snd_play_music` | Abspielen starten; Argument = Wiederholungszahl `CS:026C` |
+| 11 | 04C9 | `snd_stop_music`, `fatal_exit`, `1C5E` | Anhalten (`0DE2`: Timer aus, je Kanal Key-Off und Register `80h+op` beider Operatoren = 0Fh (schnellstes Ausklingen), Rückruf 0) |
+| 12 | 04EE | – | aktuelle Zeile `CS:026E` abfragen |
+| 13 | 04F8 | `snd_fade_music` | Abspielzustand `CS:026A` abfragen (0 = steht) |
+| 14 | 0502 | – | Vorspulen: Stück ohne Portausgabe (`CS:027E = 1`) bis Zeile *n* abspielen, dann alle Schattenregister ≠ 0xFF ausgeben (`0838`) |
 
 ### Tickrate
 `CS:0270 = max(0x200, (Stück-Tempo CS:058A · Tempo-Faktor CS:0266 + 0x80) >> 8)`
@@ -43,14 +43,68 @@ Für den Port: Nuked OPL3 mit denselben Registerfolgen ansteuern; Wartezeiten en
 DTC-Modul) mit Handler `CS:0A71` (`0D29…0DCD`, `0E58`). Einheit UNVERIFIED.
 
 ### Stückkopf (Teil „PLX“, `0CB4`, `0E3B`)
-`+0 "PLX\0"`, `+4` Byte (`CS:05B0`, −1 → `CS:05B1`), `+5` Wort Tempo (`CS:058A`), danach
-8 bzw. 9 Wörter: Offsets der Kanalspuren relativ zum Stückanfang (0 = leer) → `CS:0796`.
+`+0 "PLX\0"`, `+4` Byte Zeilenteiler (`CS:05B0`), `+5` Wort Tempo (`CS:058A`), danach
+`CS:0582 + 1` Wörter (bei 9 Kanälen also 9): Offsets der Kanalspuren relativ zum
+Stückanfang (0 = Kanal leer) → `CS:0796[k]`. Nächste Ereigniszeit je Kanal `CS:07A8[k]`
+(beim Start 0). `CS:0582` = höchster Kanalindex (8 ⇒ 9 Kanäle); ist er beim Start nicht 8,
+wird über den Rückruf `CS:0036` OPL3 (`0x105`, `0x103`) probiert und bei Erfolg auf 8
+gestellt (UNVERIFIED, welche Karten das betrifft).
 Die Bedeutung der Kennung „MTCVTS“ im Kopf aus PSMP2L (Tabelle C) und die Zuordnung der 8
-Samples zum FM-Abspieler sind offen (Samples evtl. für digitale Effekte über das
-DMA-Modul).
+Samples sind offen (Samples evtl. für digitale Effekte über das DMA-Modul).
+
+### Timer-Handler `0A71` (eine Ausführung je Timer-Aufruf)
+1. `CS:026A = 0` (steht) → sofort zurück.
+2. Zeilenteiler: `CS:05B1` dekrementieren. Nur wenn das Ergebnis < 0 ist, wird eine
+   **Zeile** verarbeitet und `CS:05B1 += CS:05B0`. Beim Stückstart ist `05B1 = 05B0 − 1`
+   (`0CC1`). Ergebnis: eine Zeile je `max(1, 05B0)` Aufrufe. Wird `05B1` genau 0,
+   läuft stattdessen der Zähler `CS:0278` herunter (bei 0 Rückruf Funktion 4, neuer
+   Zählerwert = Rückgabe).
+3. Zeile (`0AB7`): Kanäle von `CS:0582` abwärts bis 0. Für jeden Kanal mit Spur ≠ 0 und
+   `07A8[k] ≤ CS:026E` (Zeilenzähler): Ereignisbyte lesen.
+   - `00` → Spur endet (`0868`: Spur = 0, Key-Off falls Bit 20h in `B0h+k` gesetzt).
+   - `80` → kein Ereignis (nur Wartezeit).
+   - sonst Ereignis ausführen (`0890`, siehe unten); Fehler (Carry) → Spur endet.
+   - danach ein Byte Wartezeit: `07A8[k] += Byte`.
+   Danach `CS:026E += 1`. Läuft 026E über oder hatte keine Spur mehr Daten → Stückende.
+4. Stückende (`0B26`): ist `026A > 026C` (Wiederholungen erschöpft), Rückruf Funktion 0
+   und `026A = 0`. Sonst `026A += 1` (ohne Überlauf auf 0), Stück neu starten (`0CB4`)
+   und sofort weiter mit Schritt 3.
+5. Blenden (`0B77`, auch in Aufrufen ohne Zeile): `CS:0272` (Schritt, vorzeichenbehaftet)
+   ≠ 0 → Blendstufe `CS:0280:027F` (8.8) um den Schritt verändern. Bei ≥ 0x100 oder < 0
+   endet die Blende (`0272 = 0`, Stufe 0x100 bzw. 0, Rückruf Funktion 6). Neue Pegel der
+   Trägeroperatoren (`40h + op`) = `KSL | ((Kanalpegel 058C[k] · Stufe >> 8) · Notenpegel
+   059E[k] >> 8) ^ 3Fh` (Einzelheiten der Rundung: Code `0BDE…0C0C`; genaue Formel
+   UNVERIFIED bis zum Test). Stufe 0 → alle Träger auf 3Fh (stumm).
+
+### Ereignisbyte (`0890`), Bits werden in dieser Reihenfolge abgearbeitet
+| Bit | Daten | Wirkung |
+|---|---|---|
+| 01 | Wort: Offset (rel. Stückanfang) eines Instruments | Instrument laden: 1 Byte übersprungen, dann `C0h+k`, Modulator `20h/40h/60h/80h/E0h`, Träger `20h`, Träger-Pegel (→ `059E[k]`, nicht direkt geschrieben), Träger `60h/80h/E0h` (11 Byte); Operatorversatz Modulator `CS:06C4[k]` = 00 01 02 08 09 0A 10 11 12, Träger `CS:06CD[k]` = 03 04 05 0B 0C 0D 13 14 15 (OPL-Standard) |
+| 02 | Byte | Notenpegel `059E[k]` = `(b & C0h) << 8 | ((b & 3Fh) ^ 3Fh)` |
+| 04 | – | Key-Off (Bit 20h in `B0h+k` löschen) |
+| 08 | Byte *n* | Frequenzwort aus Tabelle `CS:06D6 + n` (Byte-Index; in allen Stücken gerade, 24…168). Tabelle: 12 F-Nums je Oktave (0x157…0x287), Block in Bit 10–12 |
+| 10 | Wort | Frequenzwort direkt (`A0h` low, `B0h` Block/F-Num-high); ohne 08/10 bleibt das letzte (`05B2[k]`) |
+| 20 | – | Key-On (zusammen mit 08/10 ausgewertet) |
+| 40 | Wort | (nur wenn keine anderen Bits übrig) neues Tempo `CS:058A`, Tickrate neu (`0E58`) |
+| 80 | – | allein: Pause; in Kombination mit anderen Bits Fehler → Spur endet |
+Ist der Tonhöhen-Faktor `CS:0268 ≠ 0x100`, wird F-Num·Faktor/256 gerechnet und der Block
+so verschoben, dass F-Num < 0x400 bleibt (Block 7 und Überlauf → `0x1FFE`).
+
+### Rückruf `CS:027A` (far, Funktion in BX)
+Standard `CS:057E` (Inhalt UNVERIFIED), setzbar über `0F62`/`109C` (ES:DI).
+0 = Stück beendet/angehalten, 2 = Stück gestartet (AL = `027E`, CX = Blendstufe; Rückgabe
+→ Zähler `0278`), 4 = Zähler `0278` abgelaufen, 6 = Blende beendet bzw. Stufe geändert (CX).
+
+**Geprüft** mit `tools/extract/plx.py` (2026-10-24) an allen 12 Stücken aus PSMP2L Tabelle B:
+jede Spur endet mit `00`, keine Fehlerereignisse, alle Instrument-Offsets im Stück, Spuren
+starten bei `+7` mit 9 Wörtern (Kanäle 0–8). Je Stück genau ein Tempo-Ereignis (40/47/6F,
+meist am Anfang; Position UNVERIFIED), Teiler 22–34, Tempo 5730–5840.
+
+Für den Port: Interpreter 1:1 nachbauen, Timer-Aufrufrate aus `CS:0270` (Einheit noch
+UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
 
 ## Offen
-- Spurformat (Befehle, Noten, Instrumente) – Interpreter um `0A71` (Timer-Handler).
+- Einheit der Tickrate `CS:0270` (DTC-Modul, Rückruf `CS:0046`), Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
 - Auswahl des DMA-Moduls nach PSMCFG4.DAT.
