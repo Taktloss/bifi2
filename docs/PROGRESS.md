@@ -101,8 +101,15 @@
   `DS:2D08` = Raummusik; Labyrinth-Wegweiser (`2746`); PSMP2L (Samples/Patterns/Stücke),
   PSMDRV (Modulköpfe, Stubtabellen), PRGVER (Versionstext, `/VERSION`).
 
+- RNG-Anfangszustand 0 im Original bestätigt (Haltepunkt); erster Verbraucher zeitabhängig
+  (Überblendeffekt im Startmenü) → Zustand bei Spielbeginn schon im Original nicht fix.
+- Raum-/Aktionshandler automatisch benannt (`tools/re/roomnames.py`, 712 Namen in Ghidra),
+  Querverweise der Raummodule `docs/modules/roomxref.md` (`tools/re/roomxref.py`).
+- Raum 91 = Pseudoraum „Spielstand laden“.
+
 ### Nächste Schritte
-1. Raummodule einzeln (Variablen `DS:2B98…`, Aktionen, Dialogereignisse) → GAMELOGIC.md.
-2. ANI-Interpreter (`13F7`) und Sprite-/Objektverwaltung (`16E3`, `1F48`) vervollständigen.
-3. Phase 5 vorbereiten: MUS-/DMA-Treiber disassemblieren (Abspielverhalten).
+1. Restliche Engine-Module: `1B7E` (Überblendungen/Menüs), `1D22` (Textausgabe),
+   `1E17` (Textformatierung), `2EA0` (Schrift), `1284`, `3122`.
+2. Raummodule inhaltlich (Variablen `DS:2B98…` benennen) → GAMELOGIC.md.
+3. Phase 5: MUS-/DMA-Treiber disassemblieren (Abspielverhalten), Timer/Grafik-Abstraktion.
 4. Vor Phase 6 Architektur mit Nutzer abstimmen.
