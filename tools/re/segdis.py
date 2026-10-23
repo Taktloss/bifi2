@@ -39,6 +39,9 @@ def main():
     ap.add_argument("--segments", help="Segmentliste (re/symbols/*.segments.txt): Größe = Blockende + 1")
     ap.add_argument("--names", action="append", default=[],
                     help="Namensdatei(en) (re/symbols/*.names.txt) für Aufrufziel-Kommentare")
+    ap.add_argument("--name-entries", action="store_true",
+                    help="benannte Adressen des Segments aus --names als Einstiege nehmen "
+                         "(ohne \"@\"-Labels); erfasst Handler, die nur über Tabellen erreicht werden")
     ap.add_argument("--raw", action="store_true",
                     help="Datei ist ein rohes 16-Bit-Codemodul (kein MZ); seg dann 1000")
     a = ap.parse_args()
@@ -69,6 +72,16 @@ def main():
                 continue  # von Ghidra fälschlich angelegte Sprungziel-"Funktionen"
             if seg == a.seg:
                 entries.append(off)
+
+    if a.name_entries:
+        for nf in a.names:
+            for line in open(nf, encoding="utf-8"):
+                parts = line.split()
+                if (len(parts) > 1 and ":" in parts[0] and not line.startswith("#")
+                        and not parts[1].startswith("@")):
+                    sg, of = (int(x, 16) for x in parts[0].split(":"))
+                    if sg == a.seg:
+                        entries.append(of)
 
     md = Cs(CS_ARCH_X86, CS_MODE_16)
     md.detail = True
@@ -101,29 +114,8 @@ def main():
                 data.update((o, o + 1))
         return [f for f in found if 0 <= f < size]
 
-    while work:
-        pc = work.pop()
-        while 0 <= pc < size and pc not in insns and pc not in data:
-            ins = next(md.disasm(code[pc:pc + 16], pc), None)
-            if ins is None:
-                break
-            insns[pc] = ins
-            mn = ins.mnemonic
-            if (mn.startswith("j") or mn in ("call", "loop", "loope", "loopne", "jcxz")) and \
-                    ins.operands and ins.operands[0].type == X86_OP_IMM and mn not in ("ljmp", "lcall"):
-                t = ins.operands[0].imm & 0xFFFF
-                labels.setdefault(t, "L")
-                work.append(t)
-            if a.auto:
-                for t in auto_targets(ins):
-                    if t not in labels:
-                        labels[t] = "E"
-                        work.append(t)
-            if mn in ENDS:
-                break
-            pc += ins.size
-
     def run(work):
+        """Linear entlang dekodieren (ohne Sprungtabellen, die folgen danach in tables())."""
         while work:
             pc = work.pop()
             while 0 <= pc < size and pc not in insns and pc not in data:
@@ -137,14 +129,31 @@ def main():
                     t = ins.operands[0].imm & 0xFFFF
                     labels.setdefault(t, "L")
                     work.append(t)
-                if a.auto:
-                    for t in auto_targets(ins):
-                        if t not in labels:
-                            labels[t] = "E"
-                            work.append(t)
                 if mn in ENDS:
                     break
                 pc += ins.size
+
+    done_auto = set()
+
+    def tables():
+        """Sprungtabellen/CS-Zeiger erst auswerten, wenn der bekannte Code dekodiert ist –
+        sonst wachsen Tabellen mit ungenauer Basis in noch nicht dekodierten Code hinein."""
+        while a.auto:
+            new = []
+            for pc in sorted(insns):
+                if pc in done_auto:
+                    continue
+                done_auto.add(pc)
+                for t in auto_targets(insns[pc]):
+                    if t not in labels:
+                        labels[t] = "E"
+                        new.append(t)
+            if not new:
+                break
+            run(new)
+
+    run(work)
+    tables()
 
     while a.sweep:
         new = []
@@ -160,6 +169,7 @@ def main():
         if not new:
             break
         run(new)
+        tables()
 
     names = {}
     for nf in a.names:

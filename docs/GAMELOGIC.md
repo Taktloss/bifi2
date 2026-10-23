@@ -73,10 +73,12 @@ Spielbeginn ist schon im Original nicht reproduzierbar. Für Tests: Zustand nach
 Effekt protokollieren bzw. im Port festlegen (Option), Abweichung dokumentieren.
 ([formats/savegame.md](formats/savegame.md)).
 
-Aufrufer von `rnd_range` in XP01: 68 Stellen (Liste lokal `re/private/rnd_callers.txt`):
-Animationen (`13F7`, `rnd_between`), Dialoge (`180C:18B5`), Raumwechsel-Übergang
-(`19B6:018E`, 1–6), Optionsmenü (`1C5E`), Spielstand (`1EE6`, 4), Standard-Verbhandler
-(`1FE3`, 11, zufällige Antwort-Dialoge) und Raummodule (`20BC`–`27A9`, 47).
+Aufrufer von `rnd_range` in XP01: 79 Stellen (Liste lokal `re/private/rnd_callers.txt`,
+Stand nach Neuerzeugung der Listings mit `--name-entries`, 2026-10-24):
+Animationen (`13F7`, 2), Dialoge (`180C`, 2), Raumwechsel-Übergang (`19B6:018E`, 1–6),
+Optionsmenü (`1C5E`, 1), Spielstand (`1EE6`, 4), Standard-Verbhandler (`1FE3`, 11,
+zufällige Antwort-Dialoge), `303D` selbst (1, `rnd_between`) und Raummodule
+(`20BC`–`27A9`, 57; davon `22C1` allein 10).
 Reihenfolge der Aufrufe innerhalb eines Bildes = Reihenfolge im Original-Code; beim
 Portieren jede Stelle mit `// orig:` kennzeichnen.
 
