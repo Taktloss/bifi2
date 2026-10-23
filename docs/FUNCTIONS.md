@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (410 Einträge)
+## XP01 (449 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -631,7 +631,56 @@ weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `180C:1109` | `dialog_update` | `void __cdecl16far dialog_update(int dt)` | aus world_update |
 | `180C:15F2` | `dialog_draw` | `void __cdecl16far dialog_draw(void)` | aus game_frame |
-| `180C:164C` | `say` | `void __cdecl16far say(int text_id)` | UNVERIFIED (von Raum-/Verbhandlern genutzt) |
+| `180C:0006` | `dlg_slot_invalidate` |  | near; Bildbereich des Slots neu zeichnen lassen |
+| `180C:008C` | `dlg_tree_speakers` |  | near; Sprecher-Bitmaske eines Baums, andere Slots beenden |
+| `180C:01B6` | `dlg_text_ctrl` |  | near; Steuercodes 01/02/03 bis \0 oder \r auswerten |
+| `180C:02A4` | `dlg_bubble_pos` |  | near; Position nach Sprechertabelle DS:1DD0 |
+| `180C:0549` | `dlg_slot_clear` |  | near |
+| `180C:0579` | `dlg_start_tree` |  | near; Baum aus Raum-/globaler/DIALOG-Tabelle |
+| `180C:05F8` | `dlg_set_mode` |  | near |
+| `180C:0628` | `dlg_slot_stop` |  | near |
+| `180C:0666` | `dlg_count_chars` |  | near |
+| `180C:069D` | `dlg_next_bubble` |  | near; Sprechblase + Anzeigedauer |
+| `180C:086D` | `dlg_prepare_text` |  | near |
+| `180C:0932` | `dlg_step` |  | near; Knoten abarbeiten, Auswahlmenü aufbauen |
+| `180C:0E47` | `dlg_choose` |  | near; gewählte Option (DS:1EC8) übernehmen |
+
+### Modul 1E40: Aktionstabellen (Assembler). Doku: docs/modules/actions.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1E40:000C` | `actions_set_global` | `void __cdecl16far actions_set_global(void *table)` |  |
+| `1E40:0031` | `actions_set_room` | `void __cdecl16far actions_set_room(void *table)` |  |
+| `1E40:005A` | `actions_link` |  | near; Einträge verketten, Standard-Index liefern |
+| `1E40:009C` | `actions_dispatch` | `int __cdecl16far actions_dispatch(int events)` |  |
+| `1E40:0141` | `actions_match` |  | near; Liste ab SI für Objekt BX durchsuchen |
+
+### Modul 180C (Fortsetzung): Dialog-API
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `180C:164C` | `dlg_say` | `int __cdecl16far dlg_say(int tree)` | tree>=0 Raum-DLG; ~tree<0x4000 DIALOG 1F46; sonst 1F42 |
+| `180C:169E` | `dlg_say_queued` | `int __cdecl16far dlg_say_queued(int tree)` | Ring DS:1D70/1D90 (16) |
+| `180C:172D` | `dlg_show_text` | `int __cdecl16far dlg_show_text(char *s, int mode, ...)` | Slot 0, Dauer 0x7FFF |
+| `180C:17D9` | `dlg_player_text` | `int __cdecl16far dlg_player_text(char *s)` | Figur spricht Text direkt (Zonentexte) |
+| `180C:185C` | `dlg_say_slot1` | `int __cdecl16far dlg_say_slot1(int tree, int x)` |  |
+| `180C:18B5` | `dlg_say_slot1_random` | `int __cdecl16far dlg_say_slot1_random(int lo, int hi, int x)` | rnd_range! |
+| `180C:191F` | `dlg_slot_end` | `int __cdecl16far dlg_slot_end(int slot)` |  |
+| `180C:193F` | `dlg_slot_pause` | `void __cdecl16far dlg_slot_pause(int slot)` |  |
+| `180C:1950` | `dlg_slot_resume` | `void __cdecl16far dlg_slot_resume(int slot)` |  |
+| `180C:1972` | `speaker_set_object` | `void __cdecl16far speaker_set_object(int n, int kind, void *obj)` |  |
+| `180C:19B4` | `speaker_set_object2` | `void __cdecl16far speaker_set_object2(int n, int kind, void *obj)` |  |
+| `180C:19F8` | `speaker_set` | `void __cdecl16far speaker_set(int n, int flags, int x, int y)` |  |
+| `180C:1A24` | `speaker_set_kind` | `void __cdecl16far speaker_set_kind(int n, int kind)` |  |
+| `19B6:0212` | `room_setup` | `void __cdecl16far room_setup(int room, int arg)` | Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe) |
+| `19B6:186C` | `room_dialog_event` | `int __cdecl16far room_dialog_event(int code, int a, int b)` | Rückruf DS:1EAC, ruft DS:1ECE |
+| `19B6:1A75` | `room_ani_event` | `int __cdecl16far room_ani_event(int value)` | ANI-Opcode 17, ruft DS:1ED2 |
+| `19B6:1BD2` | `room_handler_null` | `void __cdecl16far room_handler_null(void)` |  |
+| `19B6:04CA` | `debug_room_select` |  | near; F2 mit #JumpCheat |
+| `19B6:0A2F` | `object_hover` |  | near; Objekt unter Cursor/Inventar -> DS:2D3C.., Aktionen auswerten |
+| `19B6:0C7A` | `object_select` |  | near |
+| `19B6:0E8E` | `cursor_next_zone` |  | near; Tab |
+| `19B6:0FB3` | `input_process` | `int __cdecl16far input_process(void)` | Verb-/Objektauswahl, Tastenkürzel |
 
 ## XP00 (142 Einträge)
 
