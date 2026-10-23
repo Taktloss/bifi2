@@ -9,7 +9,7 @@ Offsets relativ zum Gruppenanfang; Teile, die mit „NULLPTR“ beginnen, fehlen
 |---|---|---|---|
 | 0 | NOD | Wegegraphen für Figuren | `DS:2D10` (+ `DS:1792` = NOD+4, `DS:17C2` = NOD+32h) |
 | 1 | ANI | Animationen | `DS:2D18` |
-| 2 | OMP | Labyrinth-/Kartenbeschreibung (UNVERIFIED) | `DS:2D08` (über `1C59:002E`) |
+| 2 | OMP | Objekt-/Kartenliste (s. u.); von XP01 nicht ausgewertet | – |
 | 3 | DLG | Dialoge | `DS:2D00` |
 | 4 | MBX | Klickzonen (Hotspots) mit Namen und Standardsätzen | `DS:2D04` |
 | 5 | RDO | Raumbild: Kachelebenen, Objekte, Palette | `DS:2CFC` (Kopf) |
@@ -145,3 +145,14 @@ Schleife über die Kanten eines Knotens endet, wenn die Liste wieder bei der ers
 ankommt **oder** sich `dist` des Knotens während der Rekursion geändert hat (`15DC:03B0`). Die Figur
 folgt danach vom aktuellen Knoten aus jeweils `pred` (`15DC:03D1`). Die Reihenfolge der
 Kantenliste bestimmt bei gleichen Kosten den Weg und ist exakt nachzubilden.
+
+## OMP
+`"OMP\0"`, `uint16 n`, `uint16` (0x3F bei 788-Byte-Dateien), 24 Byte 0, dann n Einträge à
+0x1C Byte; die ersten Wörter wiederholen Kennungen (z. B. 6Eh, 6Eh, 0, 1). Größen: 228,
+788 (50 Dateien) und 816 Byte.
+Befund: `room_load` (`12D5:010A`) verteilt nur die Teile 0 (NOD → `DS:2D10`), 1 (ANI →
+`DS:2D18`), 3 (DLG → `DS:2D00`), 4 (MBX → `DS:2D04`) und 5 (RDO → `DS:2CFC`); Teil 2
+wird nirgends gelesen (Gruppenzeiger `DS:2CF8` wird nur freigegeben, `12D5:1085`).
+`DS:2D08` ist die **Raummusik** (`1C59:002E` über Tabelle `DS:1436` je Raum < 40),
+nicht OMP. Vermutlich Daten des Entwicklungswerkzeugs; für den Port nicht nötig
+(UNVERIFIED, ob XP00 sie nutzt – XP00 enthält keinen Verweis auf BFROOM.DAT).
