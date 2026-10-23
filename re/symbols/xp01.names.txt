@@ -843,3 +843,9 @@
 1D22:01AF  bubble_draw            # UNVERIFIED Parameter
 1D22:0303  menu_clear             void __cdecl16far menu_clear(void *menu)  # Auswahlmenü DS:058A
 1D22:048B  menu_add_option        void __cdecl16far menu_add_option(void *menu, char *text)  # text_flatten + Umbruch
+
+# ---- Modul 1B7E: Bildübergänge, Textboxen, Speicherhandles (C)
+1B7E:0186  draw_frame_bars        # 4 Balken vom Rand (surf_put_image_part)
+1B7E:0215  room_transition        void __cdecl16far room_transition(int colormask)  # docs/modules/frameloop.md
+1B7E:0570  text_draw_centered     # UNVERIFIED Parameter
+1B7E:0B48  handle_check           # "Zugriff auf NULL!"

@@ -29,3 +29,15 @@ dirty_clear_all()       // 2C3C:1FA4
   `19B6:01E9`, `DS:1CEA` lesen) und im Port einspeisen; erst dann sind Zustände Bild für Bild
   vergleichbar.
 - Weitere Zeitquelle: `DS:1CF6` (1/100 s) in 1B7E/1C5E/1D84/Räumen – getrennt analysieren.
+
+## Raumwechsel-Übergang (`1B7E:0215 room_transition`)
+Aufruf aus `room_leave` (`19B6:01D4`) mit `rnd_range(1, 6)` als Farbmaske
+(Bit 0 = Rot, Bit 1 = Grün, Bit 2 = Blau; 0 würde zu 7 = Weiß).
+1. 16 Paletteneinträge `0x50…0x5F` als Rampe 0, 4, …, 60 in den gewählten Kanälen.
+2. Raumbild auf diese Rampe abbilden (`1DE4:0158`, `1DE4:01B7`, Parameter 4/4).
+3. Schleife, bis `di < 0` (Start `di = 0x9B`, je Schritt −5, also 32 Schritte): Palette um
+   den Faktor `si` (Start 0xFC, je Schritt −4) skalieren (`10D7:002B`), auf Retrace warten,
+   setzen, dann vier Balken von den Rändern zeichnen (`1B7E:0186`; Rahmenmaße wachsen je
+   Schritt um 2/10/4). Jeder Schritt dauert mindestens 3/100 s (`DS:1CF6 ≥ 3`, Zähler
+   vorher 0).
+Zeitbedarf damit ≥ 32 · 30 ms ≈ 1 s; mit Retrace-Wartezeit länger.
