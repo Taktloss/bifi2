@@ -64,7 +64,11 @@ Ist `0270` kleiner als die laufende IRQ-Periode, wird der PIT auf `0270` umprogr
 **Abgeleitet** (Normaltempo 0x100): Zeilen/s = 1 193 182 / (Tempo · max(1, Teiler)), für
 Tempo 5730/Teiler 26 also 8,01 Zeilen/s (Stück 0: 672 Zeilen ≈ 84 s). Musikaufrufe liegen
 damit auf dem 2386er-IRQ-Raster (Jitter bis 2 ms) – für den Port denselben Restzähler auf
-dem virtuellen IRQ-Raster führen. UNVERIFIED bis zur Messung im Original.
+dem virtuellen IRQ-Raster führen.
+**Gemessen** (DOSBox-X, XP00-Intro, 2026-10-24, `re/private/obs/mus2`): MUS bei `2AAE`,
+`0270 = 058A = 0x1662`, `05B0 = 26`, Wiederholung `026C = FFFF` (endlos); Zeilenzähler
+`026E` 0xA9 → 0xEA → 0x12B bei 24 434 / 32 534 / 40 635 ms = 65 Zeilen je 8,10 s =
+8,02 Zeilen/s (Vorhersage 8,009).
 
 ### Stückkopf (Teil „PLX“, `0CB4`, `0E3B`)
 `+0 "PLX\0"`, `+4` Byte Zeilenteiler (`CS:05B0`), `+5` Wort Tempo (`CS:058A`), danach
@@ -253,7 +257,7 @@ Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../ST
    SB 16 stereo → Modul 3.
 
 ## Offen
-- Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
+- Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
 - DMA-Einsprung 18 und übrige; Stereo-Zuordnung
