@@ -814,3 +814,16 @@
 27A9:004A  room46_act_v4_o249           # Raum 46: Verb 4, Maske 0004, Objekt 249/0
 27A9:008F  room46_main                  # Raum 46 (Raumtabelle)
 27A9:0192  room46_dialog_event          # Raum 46 (Raumtabelle)
+
+# ---- Modul 2EA0 (Ergänzung): Schrift. Doku: docs/formats/resources.md (Schriftsatz)
+2EA0:0E1E  sprite_target_state    void * __cdecl16far sprite_target_state(void)  # Zeiger auf Zielbeschreibung CS:00D4
+2EA0:0E24  sprite_set_target      void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)
+2EA0:0E5F  sprite_draw_clip       void __cdecl16far sprite_draw_clip(int x, int y, void *spr)
+2EA0:0F16  sprite_draw            void __cdecl16far sprite_draw(int x, int y, void *spr)  # ohne Clipping
+2EA0:0F74  text_draw_char         void __cdecl16far text_draw_char(int x, int y, char c)
+2EA0:0F8F  text_draw              void __cdecl16far text_draw(int x, int y, char *s)
+2EA0:100D  text_width             int __cdecl16far text_width(char *s)
+2EA0:1062  char_width             int __cdecl16far char_width(int c)
+2EA0:108C  font_state             void * __cdecl16far font_state(void)  # CS:0F6A
+2EA0:1143  sprite_recolor_near    # near
+2EA0:1175  sprite_recolor         void __cdecl16far sprite_recolor(void *spr, int delta)

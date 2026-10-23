@@ -9,7 +9,7 @@ geprüft am 2026-10-23).
 
 | Datei | Einträge | Inhalt | Lader |
 |---|---|---|---|
-| CMBMOU.DAT | 16 | 0: Teilpalette; 1–14: Mauszeiger (Typ 2, 10×13 … 18×20); 15: UNVERIFIED (11820 Byte, kein Sprite) | XP01 `2819` Cursor |
+| CMBMOU.DAT | 16 | 0: Teilpalette; 1–14: Mauszeiger (Typ 2, 10×13 … 18×20); 15: Schriftsatz (s. u.) | XP01 `2819` Cursor |
 | PANELS.DAT | 41 | 0: Bedienleiste 320×60 (Typ 0); 1: Teilpalette; 2–40: Inventarsymbole 24×22 (Typ 0) | `173C:0007 panels_load` |
 | PLAYER.DAT | 27 | Spielfigur 24×42 (Typ 2), Laufphasen; Farben aus der Raumpalette | `1B73:0003 player_load` |
 | PRGVER.DAT | – | Versionstext (verschlüsselt, s. u.) | `1104:10F1 version_check` |
@@ -91,3 +91,28 @@ für i = 0 … n−1:  c = b[i];  b[i] ^= (prev + i) & 0xFF;  prev = c
 ```
 (`prev` ist das **verschlüsselte** Vorgängerbyte.) Geprüft: ergibt einen lesbaren Text
 mit Projektname, Version 1.02 vom 09.05.1994 und den Größen von XP00/XP01/PSMCFG4.
+
+## Schriftsatz (CMBMOU.DAT Eintrag 15)
+Belege: Schriftzustand `2EA0:0F6A…0F73` (Zeiger in `DS:19E0`, gesetzt in `1104:03AA…041E`),
+Text zeichnen `2EA0:0F8F`, Textbreite `2EA0:100D`, Zeichenbreite `2EA0:1062`,
+Umfärben `2EA0:1175`. Prüfung: Probetext gerendert, Glyphen korrekt (lokal, 2026-10-24).
+```
++0  uint16  Gesamtgröße (11820)
++2  uint16  erstes Zeichen (0x20)
++4  uint16  Anzahl Zeichen (194, also bis 0xE1, CP437 inkl. Umlaute)
++6  uint16  7   → Schriftzustand +0 (UNVERIFIED: Grundlinie/Abstand)
++8  uint16  12  → Schriftzustand +2 (Zeilenhöhe, UNVERIFIED)
++A  Anzahl × Glyph (8 Byte):
+      +0 uint8  vorhanden (0 = Zeichen wird übersprungen)
+      +1 uint8  aktuell eingefärbter Farbversatz (Laufzeit, Datei 0)
+      +2 uint16 Breite
+      +4 uint16 Höhe (UNVERIFIED Verwendung)
+      +6 uint16 Offset des Glyph-Sprites relativ zu +A
+```
+Glyphen sind Sprites vom Typ 1 mit den Werten 0 (Rand) und 1 (Füllung). Schriftzustand
+(`2EA0:0F6A`): `+4` Farbe (Standard 0x7E), `+5` Zeichenabstand (signed, Standard −1),
+`+6` far Schriftsatz. Beim Zeichnen wird ein Glyph, dessen gespeicherter Versatz (+1) nicht
+der aktuellen Farbe entspricht, **in den Daten** umgefärbt: zu jedem nicht transparenten
+Pixel wird `(Farbe − alter Versatz)` addiert, dann `+1 = Farbe`. Rand also Farbe,
+Füllung Farbe + 1. Vorschub = Spritebreite + Abstand; Textbreite = Σ Breiten +
+Abstand·(n−1) (nur vorhandene Zeichen im Bereich werden gezählt).
