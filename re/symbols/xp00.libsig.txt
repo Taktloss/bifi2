@@ -1,0 +1,10 @@
+# xp00.unp.exe – Turbo-C-2.01-CL.LIB-Treffer (tools/re/omfsig.py --prefix 24 --min 14)
+# lin = linearer Offset im Lade-Image; SEG:OFF normalisiert, Ghidra-Adresse = SEG+1000
+lin 0028C  0028:000C  LXLSH@                 CL.LIB:LLSH len=24 fixed=24 prefix
+lin 002AD  002A:000D  LXURSH@                CL.LIB:LURSH len=24 fixed=24 prefix
+lin 0035B  0035:000B  __setargv              CL.LIB:SETARGV len=24 fixed=16 prefix
+lin 0035B  0035:000B  __wildargv             CL.LIB:WILD len=24 fixed=16 prefix
+lin 00459  0045:0009  __setenvp              CL.LIB:SETENVP len=24 fixed=15 prefix
+lin 00511  0051:0001  __crtinit              CL.LIB:CRTINIT len=24 fixed=22 prefix
+lin 0DD1A  0DD1:000A  _exit                  CL.LIB:EXIT len=52 fixed=34 module
+lin 0DD4D  0DD4:000D  _atexit                CL.LIB:ATEXIT len=47 fixed=37 module

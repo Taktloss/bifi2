@@ -1,0 +1,11 @@
+# psmcfg4.unp.exe – Turbo-C-2.01-CL.LIB-Treffer (tools/re/omfsig.py --prefix 24 --min 14)
+# lin = linearer Offset im Lade-Image; SEG:OFF normalisiert, Ghidra-Adresse = SEG+1000
+lin 00291  0029:0001  __setargv              CL.LIB:SETARGV len=262 fixed=226 module
+lin 00291  0029:0001  __wildargv             CL.LIB:WILD len=24 fixed=16 prefix
+lin 0038F  0038:000F  __setenvp              CL.LIB:SETENVP len=68 fixed=52 module
+lin 00417  0041:0007  __VideoInt             CL.LIB:CRTINIT len=290 fixed=234 module
+lin 00426  0042:0006  __c0crtinit            CL.LIB:CRTINIT len=290 fixed=234 module
+lin 00447  0044:0007  __crtinit              CL.LIB:CRTINIT len=290 fixed=234 module
+lin 027B6  027B:0006  _exit                  CL.LIB:EXIT len=52 fixed=34 module
+lin 027E9  027E:0009  _atexit                CL.LIB:ATEXIT len=47 fixed=37 module
+lin 02818  0281:0008  _getenv                CL.LIB:GETENV len=115 fixed=113 module

@@ -1,0 +1,18 @@
+# xp01.unp.exe – Turbo-C-2.01-CL.LIB-Treffer (tools/re/omfsig.py --prefix 24 --min 14)
+# lin = linearer Offset im Lade-Image; SEG:OFF normalisiert, Ghidra-Adresse = SEG+1000
+lin 001F9  001F:0009  LUMOD@                 CL.LIB:LDIV len=24 fixed=24 prefix
+lin 00290  0029:0000  LXLSH@                 CL.LIB:LLSH len=24 fixed=24 prefix
+lin 002B1  002B:0001  LXRSH@                 CL.LIB:LRSH len=24 fixed=24 prefix
+lin 002D1  002D:0001  LXURSH@                CL.LIB:LURSH len=24 fixed=24 prefix
+lin 0037F  0037:000F  __setargv              CL.LIB:SETARGV len=24 fixed=16 prefix
+lin 0037F  0037:000F  __wildargv             CL.LIB:WILD len=24 fixed=16 prefix
+lin 0047D  0047:000D  __setenvp              CL.LIB:SETENVP len=24 fixed=15 prefix
+lin 004C1  004C:0001  CVTFAK                 CL.LIB:CVTFAK len=24 fixed=20 prefix
+lin 0055C  0055:000C  __crtinit              CL.LIB:CRTINIT len=24 fixed=22 prefix
+lin 210A5  210A:0005  _exit                  CL.LIB:EXIT len=52 fixed=34 module
+lin 210D8  210D:0008  _atexit                CL.LIB:ATEXIT len=47 fixed=37 module
+lin 21107  2110:0007  __LONGTOA              CL.LIB:LTOA len=252 fixed=252 module
+lin 2118B  2118:000B  _itoa                  CL.LIB:LTOA len=252 fixed=252 module
+lin 211B8  211B:0008  _ultoa                 CL.LIB:LTOA len=252 fixed=252 module
+lin 211D8  211D:0008  _ltoa                  CL.LIB:LTOA len=252 fixed=252 module
+lin 21203  2120:0003  _memcpy                CL.LIB:MEMCPY len=38 fixed=38 module
