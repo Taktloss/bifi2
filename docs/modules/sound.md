@@ -140,8 +140,8 @@ Nachrichten laufen die Kette entlang, jeder Handler reicht Unbekanntes weiter (`
 
 ## DMA-Modul als Musik-Rückruf: Sample-Teil „MDH“
 Analysiert an PSMDRV-Eintrag 3 (Listing lokal `re/private/asm/psmdrv/dma3.asm`); die
-Module 1/2/4 haben dieselben Einsprünge an verschobenen Adressen (gleicher Aufbau
-UNVERIFIED). Rückruf `DMA3 27C8`: `jmp cs:[bx + 27CD]` mit der MUS-Funktion in BX:
+Module 1/2/4 haben dieselben Einsprünge an verschobenen Adressen (Unterschiede siehe
+„Ausgabe der DMA-Module“). Rückruf `DMA3 27C8`: `jmp cs:[bx + 27CD]` mit der MUS-Funktion in BX:
 0 → `27D5` (Stimmen stoppen), 2 → `27D9` (Start: MDH-Kopf auswerten, liefert 1),
 4 → `27F2` (Ereignisse lesen, liefert Wartezeit), 6 → `28B5` (Blendstufe CX übernehmen).
 Die Wartezeit zählt MUS in **Zeilen** herunter (`CS:0278`, siehe Timer-Handler Schritt 2).
@@ -152,7 +152,7 @@ DMA-Einsprung 21 (`2A9A`, von `snd_play_music`) merkt sich nur die Zeiger: MDH-B
 
 MDH-Kopf (`29B6…2A78`): `+06` Wort Offset der Ereignisse, `+08` Wort Anzahl *n*, ab
 `+0A` *n* Einträge zu 8 Byte: `+0` (nicht gelesen), `+1` Byte → `1A67[Stimme]`
-(Werte F0/D2/B4/96, Bedeutung UNVERIFIED), `+2` Wort Sample-Platz (0–7 in der
+(Werte F0/D2/B4/96 = **Priorität** bei Überlast, siehe Ausgabe), `+2` Wort Sample-Platz (0–7 in der
 Sampletabelle), `+4` 4 Byte Lautstärkestufen (z. B. 25/50/75/100). Jeder Eintrag bekommt
 eine eigene Stimme ab `CS:1A64`.
 
@@ -196,6 +196,36 @@ links/rechts UNVERIFIED), Stimmen über Handler `1B26[v]` (`1E0B` = leer, `1E11`
 Geräusch (`snd_play_sfx` → DMA-Einsprung 17, `2479`): freie Stimme reihum ab `CS:1620`
 bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → UNVERIFIED (Zweig `2516`).
 
+## Ausgabe der DMA-Module
+| | Modul 1 | Modul 2 | Modul 3 | Modul 4 |
+|---|---|---|---|---|
+| Kartentyp `1D22` | 0, 5 | 3 | 4 | 1, 2 |
+| Rate | Zeitkonstante `CS:04A0` (DSP 40h) | wie 1 | Hz `CS:06A0` (DSP 41h) | wie 1 |
+| Standardrate | tc 0xD0 → 20 833 Hz | wie 1 | 22 050 Hz | wie 1 |
+| Kanäle | mono | mono | stereo | mono |
+| DSP-Ausgabe | 14h (Einzelblock) | 1Ch/48h (Auto-Init) | C6h (8 Bit, Auto-Init) | 1Ch/48h |
+Belege: Musterabgleich der Module (DSP-Befehle, Mischschritt `inc di` vs. `add di, 4`,
+Voreinstellungen im Modulabbild); Kartenzuordnung über die Sprungtabelle in `sys_init`.
+Einzelheiten der Module 1/2/4 sonst UNVERIFIED (Aufbau wie Modul 3 angenommen).
+
+- **Qualität** (Einsprung 24, `DMA3 132D`, `DMA1 0FFD`): *q* in % (≥ 100 = Maximum),
+  liefert die alte. Modul 3: Rate = 11025 + 11025·q/100 (Sprünge kurz unterhalb von
+  Vielfachen von 256 an vier Stellen auf das nächste Vielfache gerundet, `1372…13A8`).
+  Module 1/2/4: tc = 0x90 + 64·q/100, Rate = 1 000 000 / (256 − tc). `sys_init` setzt
+  nur für Kartentyp 0 q = 70 → tc 0xBC = 14 706 Hz.
+  Periode für den Mischer: Modul 3 `1 192 800 / Rate`, Module 1/2/4 `(256 − tc)·11928/10000`
+  (gleiche Einheit 1/1 192 800 s).
+- **Geräuschlautstärke** (Einsprung 22, `DMA3 23E1`): `CS:1D28 = v << CS:0284`
+  (1…0x2000), `sys_init`: v = 0x50. Gilt für Samples mit `+04 = 0x100` (alle).
+- **Ausgabe** (`DMA3 06CE`): Mischpuffer 16 Bit + 0x80, auf 0…255 begrenzt, als 8 Bit
+  vorzeichenlos in den Doppelpuffer (`068C ^= 0690`); 0x80 Ausgabewerte je Stimme und
+  Durchlauf (Modul 3: 0x80 Stereo-Paare = 0x100 Byte). Ohne aktive Stimme Stille (0x80).
+- **Überlast** (`DMA3 1FBA…2032`): Kommt der nächste Puffer-Interrupt, bevor das
+  Mischen fertig ist, wird gezählt; nach 32 Überläufen Rate −1000 Hz (Low-Byte gelöscht,
+  min. 11025, `074E`) und Zähler auf 16; ist die Rate schon minimal, wird die
+  Musik-Stimme mit der kleinsten Priorität (MDH `+1`) abgeschaltet. Hängt von der CPU ab –
+  im Port nicht nachbilden (Option), Abweichung dokumentiert.
+
 ## Auswahl der Treiber (`sys_init`)
 Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../STRUCTURES.md#konfigurationsdatei-psmcfg4dat-36-byte)):
 1. `timer_init`; DTC-Modul (PSMDRV 0) mit `psm_dtc_init` laden, sonst Abbruch (`DS:0733`).
@@ -221,4 +251,5 @@ Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../ST
 - Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
-- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprünge 17/18 (Geräusche), 22/24, Mischung und Ausgabe, Sampleformat SM8, Feld `+1` der MDH-Einträge.
+- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprung 18 und übrige; Stereo-Zuordnung
+  links/rechts in Modul 3; Messungen im Original.
