@@ -35,12 +35,19 @@ def main():
     ap.add_argument("--sweep", action="store_true",
                     help="Bytes direkt nach RET/RETF/IRET/JMP als weitere Einstiege versuchen")
     ap.add_argument("--size", type=lambda x: int(x, 16), default=None,
-                    help="Segmentgröße (Standard: bis zum nächsten Ghidra-Segment / 64 KB)")
+                    help="Segmentgröße (hex); sonst aus --segments bzw. 64 KB")
+    ap.add_argument("--segments", help="Segmentliste (re/symbols/*.segments.txt): Größe = Blockende + 1")
     a = ap.parse_args()
 
     img = MZ(a.exe).image
     base = (a.seg - 0x1000) * 16
-    size = a.size or min(0x10000, len(img) - base)
+    size = a.size
+    if size is None and a.segments:
+        for line in open(a.segments, encoding="utf-8"):
+            parts = line.split()
+            if len(parts) >= 3 and parts[0].startswith("CODE") and int(parts[1].split(":")[0], 16) == a.seg:
+                size = int(parts[2].split(":")[1], 16) + 1
+    size = size or min(0x10000, len(img) - base)
     code = bytes(img[base:base + size])
 
     entries = list(a.entry)
