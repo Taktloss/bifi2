@@ -20,8 +20,11 @@ Zuordnung Inventarsymbol ↔ Gegenstandsnummer: UNVERIFIED (vermutlich Eintrag 2
 Belege: XP01 `180C:0932` (Knoten abarbeiten), `180C:008C` (Sprecher sammeln), `180C:086D`
 (Text vorbereiten), `180C:069D` (Sprechblase + Anzeigedauer), `180C:01B6` (Steuercodes).
 
-Tabelle: `uint32 offset[n]` relativ zum Tabellenanfang; der erste Offset ist zugleich
-4 × Anzahl. Jeder Offset zeigt auf einen Dialogbaum:
+Tabelle = Speichergruppe (`uint32 offset[n]; 0; uint32 size[n]`, relativ zum
+Tabellenanfang). Jeder Eintrag ist ein Dialogbaum oder der Platzhalter `"NULLPTR"` (leerer
+Platz, 7–9 Byte). Prüfung über alle Räume und DIALOG.DAT 0/1 (Skript, 2026-10-23): 451 Bäume,
+2525 Knoten, alle Text- und Folgeverweise im Baum gültig; die übrigen 51 Einträge sind
+Platzhalter.
 
 ```
 +0  "II"
