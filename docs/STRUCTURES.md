@@ -53,5 +53,16 @@ Bildschirm-Puffer der Engine: Zeiger `DGROUP:1D24` (far), Deskriptor 320×200, P
 (`1104:00D9`, `1060:0106`).
 
 ## Konfigurationsdatei `PSMCFG4.DAT` (36 Byte)
-`"PSM2CFG, VERSION 4.00\0"` (22 Byte), danach 7 Wörter. Beobachtet für SB16-Vorschlag:
-`0001 0388 0001 0220 0028 0001 0004` (Bedeutung der Felder UNVERIFIED; Leser: `XP01 1104:010E`ff).
+`"PSM2CFG, VERSION 4.00\0"` (22 Byte), danach 7 Wörter. Gelesen von `sys_init`
+(`XP01 1104:0101…0158`) nach `DS:1D00`; Länge ≠ 0x24 oder falsche Kennung → Abbruch
+(`DS:070A`). Beobachtet für SB16-Vorschlag: `0001 0388 0001 0220 0028 0001 0004`.
+
+| DS | Feld | Wert (Bsp.) | Verwendung in XP01 |
+|---|---|---|---|
+| `1D16` | Musik an | 1 | = 1 → MUS-Modul (PSMDRV 5) laden (`1104:0253`) |
+| `1D18` | FM-Port | 0388 | Argument an `psm_mus_init` |
+| `1D1A` | Digital an | 1 | = 1 → DMA-Modul laden (`1104:028C`) |
+| `1D1C` | DAC-Port | 0220 | Argument an `psm_dma_init` |
+| `1D1E` | ? | 0028 | in XP01 nicht gelesen (UNVERIFIED Bedeutung) |
+| `1D20` | ? | 0001 | in XP01 nicht gelesen (UNVERIFIED) |
+| `1D22` | Kartentyp 0–5 | 4 | wählt das DMA-Modul, siehe [modules/sound.md](modules/sound.md#auswahl-der-treiber-sys_init) |

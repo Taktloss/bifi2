@@ -127,8 +127,29 @@ meist am Anfang; Position UNVERIFIED), Teiler 22–34, Tempo 5730–5840.
 Für den Port: Interpreter 1:1 nachbauen, Timer-Aufrufrate aus `CS:0270` (Einheit noch
 UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
 
+## Auswahl der Treiber (`sys_init`)
+Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../STRUCTURES.md#konfigurationsdatei-psmcfg4dat-36-byte)):
+1. `timer_init`; DTC-Modul (PSMDRV 0) mit `psm_dtc_init` laden, sonst Abbruch (`DS:0733`).
+   DTC-Einsprung 11 (`2975:0343`) ≤ 0xFF → `DS:02AE = 1` (Bedeutung UNVERIFIED); danach
+   wird das DTC-Modul wieder entladen (`psm_dtc_shutdown`, Speicher frei).
+2. Timer: Grundrate 2386, Rückrufstack, Zählerblock (siehe [timer.md](timer.md)).
+3. War `02AE > 0`: `1D16 = 1` → MUS (PSMDRV 5) mit Port `1D18`, Fehler → Abbruch
+   (`DS:075E`); `DS:02AC = 1`.
+4. `1D1A = 1` → DMA-Modul nach Kartentyp `1D22` (Sprungtabelle `1104:0612`):
+
+   | `1D22` | 0 | 1 | 2 | 3 | 4 | 5 | sonst |
+   |---|---|---|---|---|---|---|---|
+   | PSMDRV-Eintrag | 1 | 4 | 4 | 2 | 3 | 1 | Abbruch `DS:070A` |
+
+   `psm_dma_init(modul, 1D1C, 7, 1, 6)` (Bedeutung der Konstanten UNVERIFIED), Fehler →
+   Abbruch (`DS:07DC`). Bei `1D22 = 0` zusätzlich DMA-Einsprung 24 mit 0x46, dann für alle
+   Einsprung 22 mit 0x50; `DS:02B0 = 1` (digitale Ausgabe aktiv).
+   Kartenliste in PSMCFG4.EXE (Reihenfolge der Menütexte): SB 1.x, SB 2.0, SB Pro,
+   SB 16 mono, SB 16 stereo, SB-kompatibel, AdLib, keine. Dass `1D22` dieser Reihenfolge
+   folgt, ist UNVERIFIED (passt zum SB16-Vorschlag `1D22 = 4`).
+
 ## Offen
 - Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
-- Auswahl des DMA-Moduls nach PSMCFG4.DAT.
+- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprünge 17/18/21/22/24, Format „MDH“.
