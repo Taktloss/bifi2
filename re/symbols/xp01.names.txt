@@ -827,3 +827,12 @@
 2EA0:108C  font_state             void * __cdecl16far font_state(void)  # CS:0F6A
 2EA0:1143  sprite_recolor_near    # near
 2EA0:1175  sprite_recolor         void __cdecl16far sprite_recolor(void *spr, int delta)
+
+# ---- Modul 1E17: Textaufbereitung (Assembler)
+1E17:000A  text_len_codes         # near; Länge ohne/mit Steuercodes 01/03 (2 Byte)
+1E17:002D  text_expand            int __cdecl16far text_expand(void *table, char *src, char *dst, int max)  # Code 02 n -> table[n]
+1E17:00B5  text_copy_to_cr        int __cdecl16far text_copy_to_cr(char *src, char *dst, int max)
+1E17:0100  text_copy_line         int __cdecl16far text_copy_line(char *src, char *dst, int max)  # bis \0 \n \r
+1E17:014F  text_copy_word         int __cdecl16far text_copy_word(char *src, char *dst, int max)  # bis Leerzeichen
+1E17:01A0  text_measure           long __cdecl16far text_measure(char *s, int n, int spacing)  # ax=Zeichen, dx=Breite
+1E17:01FB  dev_dlx_load           # Entwickler: RESOURCE.TMP\DIALOG.DLX

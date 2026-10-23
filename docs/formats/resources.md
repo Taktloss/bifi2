@@ -59,7 +59,8 @@ Steuercodes im Text (`180C:01B6`, Sprungtabelle `180C:0288`):
 | Byte | Bedeutung |
 |---|---|
 | 00, 0D | Ende des Textes bzw. der Sprechblase |
-| 01 x, 02 x | ein Parameterbyte, hier übersprungen (Auswertung UNVERIFIED, vermutlich `1D22`) |
+| 01 x | ein Parameterbyte, beim Zählen/Messen übersprungen (Bedeutung UNVERIFIED, Auswertung in `1D22`) |
+| 02 n | Einfügen: beim Aufbereiten (`1E17:002D`) durch Zeichenkette n der Tabelle `DS:1768` (far-Zeiger) ersetzt; belegt ist nur n = 0 → `DS:17D0` (ein Name) |
 | 03 01 | nur Spielfigur: Flag `DS:1E32 |= 1`, `DS:1EC2 = 0` |
 | 03 02 | nur Spielfigur: Flag `DS:1E32 |= 2` |
 | 03 03 / 03 04 | Lesegeschwindigkeit +1 / −1 (für die Anzeigedauer, s. u.) |
@@ -76,7 +77,8 @@ d = [175C] + [175E]·z + ([1760]·c >> 5)        (16 Bit, arithmetisch)
 d = (g > −8) ? (d·(g+8)) >> 3 : [175C]
 d = clamp(d, [175C], [1762])
 ```
-Ist im Slot `+0x24` ein fester Wert gesetzt, gilt dieser. `d` landet in Slot `+0x00`
+Standardwerte (DGROUP, ohne SAVEGAME.CFG): `175C` = 120, `175E` = 8, `1760` = 10,
+`1762` = 1000. Ist im Slot `+0x24` ein fester Wert gesetzt, gilt dieser. `d` landet in Slot `+0x00`
 (`DS:1E18 + 0x4A·slot`) und wird von `dialog_update` (`180C:1109`) heruntergezählt
 (Einheit UNVERIFIED, vermutlich dt-Ticks). Sprechblasen-Slots: `DS:1E18`, 0x4A Byte je
 Slot, Slot 0 = Spielfigur.
