@@ -835,4 +835,11 @@
 1E17:0100  text_copy_line         int __cdecl16far text_copy_line(char *src, char *dst, int max)  # bis \0 \n \r
 1E17:014F  text_copy_word         int __cdecl16far text_copy_word(char *src, char *dst, int max)  # bis Leerzeichen
 1E17:01A0  text_measure           long __cdecl16far text_measure(char *s, int n, int spacing)  # ax=Zeichen, dx=Breite
-1E17:01FB  dev_dlx_load           # Entwickler: RESOURCE.TMP\DIALOG.DLX
+1E17:01FB  text_flatten           void __cdecl16far text_flatten(char *s)  # \n, \r, Code 03 x -> Leerzeichen, Mehrfach-Leerzeichen zusammenfassen (in place); Stringverweis in funcsum war Zufallstreffer (0x0D0A)
+
+# ---- Modul 1D22: Sprechblasen und Auswahlmenü (C)
+1D22:0008  rect_clamp_into        void __cdecl16far rect_clamp_into(int x0, int y0, int x1, int y1, void *rect)  # Rechteck +2/+4 (Pos), +6/+8 (Größe) in Grenzen schieben
+1D22:0082  bubble_layout          int __cdecl16far bubble_layout(char *s, int x, int y, ..., int mode, void *rect)  # Breite = max. Zeile + 8, Höhe = Zeilen·Zeilenhöhe + 6; Lage nach mode 0..3
+1D22:01AF  bubble_draw            # UNVERIFIED Parameter
+1D22:0303  menu_clear             void __cdecl16far menu_clear(void *menu)  # Auswahlmenü DS:058A
+1D22:048B  menu_add_option        void __cdecl16far menu_add_option(void *menu, char *text)  # text_flatten + Umbruch
