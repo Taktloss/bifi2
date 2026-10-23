@@ -53,4 +53,33 @@
   - Nach „Neues Spiel beginnen“ zeigte XP01 zuerst das Menü „Spieloptionen“.
     UNVERIFIED: Normalverhalten oder Folge des durchgereichten Mausklicks?
 - Offener Werkzeugpunkt: Haltepunkt auf `XP01 2819:0D79` hat nicht ausgelöst (Haltepunkte
-  an anderer Stelle funktionieren) – klären, von wo die Routine aufgerufen wird.
+  an anderer Stelle funktionieren). Die Routine läuft im Timer-Interrupt (Slot 0);
+  UNVERIFIED, ob der DOSBox-X-Debugger dort Haltepunkte prüft.
+
+### Phase 2 (begonnen)
+- Werkzeuge: `tools/re/segdis.py` (+`segdis_all.sh`, rekursiv, Sprungtabellen, Namen),
+  `funcsum.py` (Funktionsübersicht), `funcmatch.py` (XP00↔XP01), `strrefs.py`,
+  `emu.py` (Originalfunktionen in Unicorn aufrufen), Ghidra `ApplyNames`/`DumpListing`/
+  `FuncReport`. Namensdatei `re/symbols/xp01.names.txt` → `docs/FUNCTIONS.md` (generiert).
+- Benannt/dokumentiert: Bibliothek (DOS, Strings, Speicher, Heap, Turbo-C-RTL, RNG
+  `303D:0024`), Timerkern 29C8 (docs/modules/timer.md, am Original verifiziert),
+  Eingabe 2819 (docs/modules/input.md; eigene INT-9-Handler – offene Frage gelöst),
+  Grafikprimitive 2B72, Palette/Relokation 10D7, Systemmodul 1104 (Laden, FGROUP, Exit).
+- Hauptschleife und Raumtabelle `3181:0000` (docs/STRUCTURES.md).
+- Dekompilat von Ghidra ist für viele Funktionen unbrauchbar (Far-Segmente über ES,
+  Sprungtabellen) → Listings lesen.
+
+### Phase 3 (begonnen)
+- RIB-Kompression (docs/formats/rib.md) – Python-Nachbau, per Emulation des Originals
+  byte-identisch verifiziert (`tests/re/test_rib_vs_original.py`).
+- FGROUP-Container (docs/formats/fgroup.md), INTROS.DAT dekodiert (Bilder/Teilpaletten).
+- BFROOM: je Raum eine Speicher-Gruppe mit 6 Teilen NOD/ANI/OMP/DLG/MBX/RDO
+  (Endungen aus `DS:04E3`, Entwicklermodus lädt `RESOURCE.TMP\RDAT\ROOMnn.<ext>`).
+  Lader `XP01 12D5:01AA`. Formate der Teile: offen.
+
+### Nächste Schritte
+1. Raumteile RDO/ANI/DLG/NOD/OMP/MBX entschlüsseln (Lader 12D5, Animation 1F48,
+   Dialog 2117/180C), Extraktor `tools/extract` erweitern.
+2. PANELS, PLAYER, CMBMOU, DIALOG, PSMP2L (PSMLST), PSMDRV, PRGVER.
+3. Phase 2 weiterführen: restliche Module mit funcsum benennen, XP00-Namen per funcmatch
+   übertragen, STRUCTURES.md ausbauen.

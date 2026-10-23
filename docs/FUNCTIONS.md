@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (170 Einträge)
+## XP01 (218 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -255,4 +255,62 @@ CS:02EE (far Basis), CS:02F2 Breite (= Zeilenabstand), CS:02F4 Höhe. Bild = {w,
 | `2B72:026A` | `surf_frame_rect` | `void __cdecl16far surf_frame_rect(int x, int y, int w, int h, int color)` |  |
 | `2B72:02AC` | `vga_detect` | `int __cdecl16far vga_detect(void)` | INT 10h/1Bh; <0 = keine VGA |
 | `2B72:031A` | `glyph_row_jumptab` |  | 256 near-Zeiger auf Schnipsel 051B..0C91 (8 Pixel je Bitmuster setzen) |
+
+### Modul 10D7: Palette, Großblock-I/O, Zeiger-Relokation (Assembler, = XP00 11E8)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `10D7:0008` | `vga_set_palette` | `void __cdecl16far vga_set_palette(void *rgb, int start, int count)` | 3C8h/3C9h, 6-Bit-Werte |
+| `10D7:002B` | `pal_scale` | `void __cdecl16far pal_scale(void *src, void *dst, int count, unsigned factor)` | min(63, (v*f>>8) + Bit7(v*f)); f=0 -> 0 |
+| `10D7:0073` | `file_read_huge` | `int __cdecl16far file_read_huge(int handle, void *buf, long n)` | Stücke <= 0x7E00; 1 = alles gelesen |
+| `10D7:00DD` | `file_write_huge` | `int __cdecl16far file_write_huge(int handle, void *buf, long n)` |  |
+| `10D7:0147` | `reloc_offset_list` | `int __cdecl16far reloc_offset_list(long *table)` | 0-terminierte uint32-Offsets (rel. zur Tabelle) -> Far-Zeiger; Anzahl |
+| `10D7:018C` | `reloc_offsets` | `void __cdecl16far reloc_offsets(void *base, long *table, int n)` | n Offsets rel. zu base -> Far-Zeiger |
+| `10D7:01C9` | `reloc_offsets_nz` | `void __cdecl16far reloc_offsets_nz(void *base, long *table, int n)` | wie oben, 0 bleibt NULL |
+| `10D7:020D` | `ptr_normalize` | `void * __cdecl16far ptr_normalize(void *p)` |  |
+| `10D7:0220` | `ptr_add` | `void * __cdecl16far ptr_add(void *p, long off)` | normalisiert |
+| `10D7:0243` | `mem_copy_huge` | `void __cdecl16far mem_copy_huge(void *src, void *dst, long n)` |  |
+| `10D7:02AB` | `video_enable` | `void __cdecl16far video_enable(void)` | INT 10h AX=1200h BL=36h |
+| `10D7:02BB` | `video_disable` | `void __cdecl16far video_disable(void)` | INT 10h AX=1201h BL=36h (Bildschirm aus) |
+| `10D7:02CB` | `break_handler` |  | setzt DS, ruft fatal_exit(0,0) |
+
+### Modul 1104: Systemdienste (C). Init/Exit, Dateien laden/speichern, FGROUP, Kommandozeile.
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1104:000A` | `sys_init` | `void __cdecl16far sys_init(void)` | DOS>=3.30, VGA, PSMCFG4.DAT, PSMDRV, Timer, Sound, Eingabe; Sprungtabelle 1104:0612 (Soundkarten-Fälle) |
+| `1104:061E` | `cursor_set_visible` | `void __cdecl16far cursor_set_visible(int on)` |  |
+| `1104:0640` | `cursor_set_select` | `int __cdecl16far cursor_set_select(int set)` | 1..4: Formsatz DS:02D4/0314/0354/0374 -> aktiv DS:03D4; alter Wert DS:19D6 |
+| `1104:084E` | `fatal_exit` | `void __cdecl16far fatal_exit(char *fmt, ...)` | alles herunterfahren, Meldung ausgeben (NULL = keine), tc_exit |
+| `1104:09C0` | `unpack_in_memory` | `void * __cdecl16far unpack_in_memory(void *src, long srclen, void *dst, long dstmax)` | RIB oder roh; dst NULL -> allozieren |
+| `1104:0AE4` | `file_load` | `void __cdecl16far file_load(void *fileinfo)` | {+00 Name[81], +51 Größe, +55 Max, +59 Puffer}; RIB-Dateien werden entpackt |
+| `1104:0C81` | `fileinfo_alloc` |  | alloziert Puffer für file_load |
+| `1104:0CAB` | `fileinfo_free` |  |  |
+| `1104:0CE7` | `path_make` | `void __cdecl16far path_make(char *name, char *dst, int max)` | '*' am Anfang = Programmverzeichnis (argv[0]); UNVERIFIED Detail |
+| `1104:0D58` | `file_load_into` | `long __cdecl16far file_load_into(char *name, void *buf, long max)` |  |
+| `1104:0E0D` | `file_save` | `void __cdecl16far file_save(char *name, void *buf, long n)` |  |
+| `1104:0E6C` | `cmdline_option` | `char * __cdecl16far cmdline_option(char *name)` | sucht Schalter in argv (Großschreibung); Rest-String |
+| `1104:0F42` | `xalloc` | `void * __cdecl16far xalloc(long size)` | mem_alloc_huge_fill oder fatal „Zuwenig Hauptspeicher frei!“ |
+| `1104:0F71` | `con_printf` |  | Meldung ausgeben (Formatierung, dann con_puts) |
+| `1104:1016` | `con_puts` |  | dos_write(1, s, strlen) |
+| `1104:1045` | `file_exists` | `int __cdecl16far file_exists(char *name)` |  |
+| `1104:106B` | `file_seek_or_die` | `void __cdecl16far file_seek_or_die(char *name, int handle, long pos)` |  |
+| `1104:109C` | `res_load_from_group` |  | ptr_add + unpack_in_memory; UNVERIFIED Parameter |
+| `1104:10F1` | `version_check` |  | /VERSION, RESOURCE\PRGVER.DAT |
+| `1104:11A9` | `fgroup_open` | `void * __cdecl16far fgroup_open(char *name, void *fg)` | docs/formats/fgroup.md |
+| `1104:1556` | `fgroup_load` | `void * __cdecl16far fgroup_load(void *fg, int idx, void *buf, long max)` | lädt + entpackt Eintrag; NULL bei Null-Eintrag |
+| `1104:16FC` | `fgroup_close_file` | `void __cdecl16far fgroup_close_file(void *fg)` |  |
+| `1104:171B` | `fgroup_header_size` | `long __cdecl16far fgroup_header_size(void *fg)` | n*12 + 8 |
+| `1104:172F` | `memgroup_size` | `long __cdecl16far memgroup_size(void *table, int i)` | size[i] einer Speicher-Gruppe |
+| `1104:175E` | `memgroup_get` | `void * __cdecl16far memgroup_get(void *table, int i, void *buf, long max)` |  |
+| `1104:17A5` | `memgroup_reloc` | `int __cdecl16far memgroup_reloc(void *table)` | Offsets -> Zeiger, "NULLPTR"-Einträge -> NULL |
+| `1104:069C` | `snd_play_music` | `void __cdecl16far snd_play_music(void *song, int mode)` | "PLX"-Daten oder Liedstruktur (+10/+14/+34/+38); mode -1 = merken |
+| `1104:0798` | `snd_fade_music` | `void __cdecl16far snd_fade_music(int speed)` | <0: warten bis Ende |
+| `1104:07E9` | `snd_stop_music` | `void __cdecl16far snd_stop_music(void)` |  |
+| `1104:080B` | `snd_play_sfx` | `void __cdecl16far snd_play_sfx(void *sfx, int arg)` |  |
+| `1104:0837` | `snd_stop_sfx` | `void __cdecl16far snd_stop_sfx(void)` |  |
+| `1104:08D1` | `pal_set` | `void __cdecl16far pal_set(void *rgb, int start, int count)` | VGA + Schattenpalette DS:19E8 |
+| `1104:090E` | `pal_load` | `void __cdecl16far pal_load(unsigned char *p)` | {start, count (0=256), rgb[]}; 0..7F zusätzlich transformiert nach 80..FF (12AF:01EF) |
+| `1104:097A` | `ptrlist_append` | `int __cdecl16far ptrlist_append(void **list, void *p)` |  |
+| `1104:09B0` | `con_printf_wrap` | `void __cdecl16far con_printf_wrap(char *fmt, ...)` |  |
 
