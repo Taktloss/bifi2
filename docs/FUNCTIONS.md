@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (218 Einträge)
+## XP01 (313 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -313,4 +313,146 @@ CS:02EE (far Basis), CS:02F2 Breite (= Zeilenabstand), CS:02F4 Höhe. Bild = {w,
 | `1104:090E` | `pal_load` | `void __cdecl16far pal_load(unsigned char *p)` | {start, count (0=256), rgb[]}; 0..7F zusätzlich transformiert nach 80..FF (12AF:01EF) |
 | `1104:097A` | `ptrlist_append` | `int __cdecl16far ptrlist_append(void **list, void *p)` |  |
 | `1104:09B0` | `con_printf_wrap` | `void __cdecl16far con_printf_wrap(char *fmt, ...)` |  |
+
+### Modul 12D5: Raum laden/entladen (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `12D5:0002` | `room_load_devfiles` |  | near; Entwicklermodus: RESOURCE.TMP\RDAT\ROOMnn.{NOD,ANI,OMP,DLG,MBX,RDO} |
+| `12D5:010A` | `room_load` | `void __cdecl16far room_load(void)` | lädt Raum DS:200C (bzw. 25h/26h für Art 2/4) aus BFROOM, verteilt Teile auf Globals |
+| `12D5:0D62` | `room_unload` | `void __cdecl16far room_unload(void)` |  |
+
+### Modul 16E3: Raumdarstellung (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `16E3:0005` | `sprite_draw_entry` |  | near; Sprite-Eintrag (0x20 Byte) zeichnen: Skalierung +0E/+10 (0x100=1), Anker +03 (1 Mitte, 2 Fuß), Dirty-Test 2C3C:20C1 |
+| `16E3:01E1` | `room_redraw` | `void __cdecl16far room_redraw(void)` | je Ebene: Dirty-Kacheln (Typ 1 Byte-Karte, Typ 2 Wort-Maske), statische Sprites (+0C), dynamische Liste (+10) |
+| `16E3:047E` | `room_find_layer_sprite` | `void * __cdecl16far room_find_layer_sprite(int id)` | +13 == id |
+| `16E3:04EF` | `room_find_object` | `void * __cdecl16far room_find_object(int id)` | Objekte (0x30) bzw. Ebenen-Listen |
+
+### Modul 2C3C: Dirty-Blöcke (Assembler, = XP00 1604). Raster 4x4 Pixel, 80x50 Flagbytes in CS:0000..0F9F,
+
+Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `2C3C:1FA4` | `dirty_clear_all` | `void __cdecl16far dirty_clear_all(void)` |  |
+| `2C3C:1FB5` | `dirty_age` | `void __cdecl16far dirty_age(void)` | jedes Flag >>= 1 |
+| `2C3C:1FC4` | `dirty_mark_all` | `void __cdecl16far dirty_mark_all(void)` | alle = 1 |
+| `2C3C:1FD6` | `dirty_rect_blocks` |  | near; Pixelrechteck -> Blockbereich (auf 320x200 begrenzt), CF=1 wenn leer |
+| `2C3C:2036` | `dirty_mark` | `void __cdecl16far dirty_mark(int x, int y, int w, int h)` | = 1 |
+| `2C3C:2063` | `dirty_mark_or` | `void __cdecl16far dirty_mark_or(int x, int y, int w, int h)` | \|= 1 |
+| `2C3C:2094` | `dirty_mark3` | `void __cdecl16far dirty_mark3(int x, int y, int w, int h)` | = 3 (zwei Bilder lang) |
+| `2C3C:20C1` | `dirty_test` | `int __cdecl16far dirty_test(int x, int y, int w, int h)` | != 0, wenn ein Block markiert |
+| `2C3C:20F2` | `dirty_test_spread` | `int __cdecl16far dirty_test_spread(int x, int y, int w, int h)` | markiert ganzes Rechteck (=1), falls ein Block markiert |
+| `2C3C:2134` | `dirty_test_spread_or` | `int __cdecl16far dirty_test_spread_or(int x, int y, int w, int h)` |  |
+| `2C3C:217A` | `dirty_copy_blocks` | `void __cdecl16far dirty_copy_blocks(void *src, void *dst)` | markierte 4x4-Blöcke kopieren (Zeile 320) |
+| `2C3C:21EA` | `dirty_build_spans` | `void __cdecl16far dirty_build_spans(void)` |  |
+| `2C3C:226E` | `dirty_copy_spans` | `void __cdecl16far dirty_copy_spans(void *src, void *dst)` |  |
+| `2C3C:22B6` | `dirty_copy_age` | `void __cdecl16far dirty_copy_age(void *src, void *dst)` | Flag >>= 1, kopieren falls Bit 0 war gesetzt |
+| `2C3C:2326` | `copy_rect_mark` | `void __cdecl16far copy_rect_mark(void *src, void *dst, int x, int y, int w, int h)` |  |
+| `2C3C:23C0` | `dirty_to_tilemap` | `int __cdecl16far dirty_to_tilemap(void *map, int tw, int th, int cols, int rows)` | 4x4-Flags -> Kachel-Dirtykarte; UNVERIFIED Parameterreihenfolge |
+| `2C3C:23F8` | `dirty_to_tilemap_row` |  | near |
+
+### Modul 27C7: Bildskalierung (Assembler, = XP00 1840). DDA mit 8.8-Faktoren, negativ = gespiegelt.
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `27C7:0038` | `scale_core` |  | near; AX = Zielbreite (vorzeichenbehaftet), BX = Zielhöhe; Zeilen-/Spaltenschritt über Tabellen CS:0018/0028 |
+| `27C7:0430` | `scale_block` | `void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)` | UNVERIFIED Parameter |
+| `27C7:0470` | `sprite_scale` | `unsigned __cdecl16far sprite_scale(void *src, void *dst, unsigned max, int sx, int sy)` | neu = (\|s\|*w + 0x7F) >> 8; Rückgabe Größe oder 0; nur Rohbilder |
+
+### Modul 1DE4: Bildeffekte (Assembler, = XP00 1215)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1DE4:0008` | `vga_wait_retrace_near` |  | near; Register erhalten |
+| `1DE4:001C` | `lerp8_clamp` |  | near; AX..BX mit CX/256 (CX>=256 -> BX), gerundet |
+| `1DE4:0022` | `lerp8` |  | near |
+| `1DE4:004E` | `rect_lerp` | `int __cdecl16far rect_lerp(void *r, int t)` | Felder +0/+2/+4 -> +6/+8/+A, Ergebnis +10..+16; UNVERIFIED Semantik |
+| `1DE4:00A0` | `span_image_blit` | `void __cdecl16far span_image_blit(void *img, void *surf)` | nach Retrace; Spanformat UNVERIFIED |
+| `1DE4:00D7` | `checker_fill` | `void __cdecl16far checker_fill(int x, int y, int w, int h, void *surf)` | jedes 2. Pixel Farbe 0 |
+| `1DE4:0123` | `rect_set_bit7` | `void __cdecl16far rect_set_bit7(int x, int y, int w, int h, void *surf)` | Pixel \|= 80h (obere, transformierte Palettenhälfte) |
+| `1DE4:0158` | `image_to_grey` | `void __cdecl16far image_to_grey(void *rgb, int base, void *src, void *dst)` | Index -> base + ((20r+36g+8b)>>8) |
+| `1DE4:01B7` | `image_mosaic` | `void __cdecl16far image_mosaic(void *src, void *dst, int bw, int bh)` | Blockmittelwert der Indizes |
+| `1DE4:0258` | `image_add_rect` | `void __cdecl16far image_add_rect(void *img, int x, int y, int w, int h, int delta)` |  |
+| `1DE4:0289` | `copy_band_interlaced` | `void __cdecl16far copy_band_interlaced(void *src, void *dst, int w)` | 64 Zeilen, Abstand 640, nach Retrace |
+| `1DE4:02EA` | `clear_band_interlaced` | `void __cdecl16far clear_band_interlaced(void *dst, int w)` |  |
+
+### Modul 19B6: Raum-Ablaufsteuerung, Bildschleife, Verb-/Inventarzustand (C). Doku: docs/modules/frameloop.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `19B6:0004` | `room_enter` | `void __cdecl16far room_enter(void)` | Spieler/Raum laden (12D5:010A), Animation DS:2018+Raum*32 |
+| `19B6:0042` | `verb_state_reset` |  | near; DS:2D38..2D64 = 0, DS:2D6E = 2 |
+| `19B6:00BB` | `room_show` | `void __cdecl16far room_show(void)` | erster Aufbau, Musik (DS:2D08), Einblendung |
+| `19B6:018E` | `room_leave` | `void __cdecl16far room_leave(void)` | Ausblenden; zufälliger Übergang rnd_range(1,6) -> 1B7E:0215 |
+| `19B6:01E9` | `game_frame` | `void __cdecl16far game_frame(void)` | dt = DS:1CEA; world_update; zeichnen; present |
+| `19B6:0202` | `frame_present` | `void __cdecl16far frame_present(void)` | 180C:15F2, screen_present, dirty_clear_all |
+| `19B6:1588` | `world_update` | `int __cdecl16far world_update(int dt)` | dt in 1/120 s |
+
+### Modul 1B7E: Bildschirmausgabe, Übergänge, Schrift (C, = XP00 1248)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1B7E:000E` | `screen_present` | `void __cdecl16far screen_present(void)` | Dirty-Spans nach A000, Mauszeiger einblenden; kein VSync |
+
+### Modul 13F7: Sprite-Animation und ANI-Interpreter (C). Doku: docs/formats/ani.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `13F7:0001` | `sprite_mark_dirty` | `void __cdecl16far sprite_mark_dirty(void *spr)` | Flag 80h, Rechteck (mit Skalierung/Anker) als dirty |
+| `13F7:011C` | `sprite_anim_step` |  | near; Bildwechsel je Modus +12 (Tabelle 13F7:02BA) |
+| `13F7:02D0` | `sprites_update` | `void __cdecl16far sprites_update(int dt)` | alle Ebenen-Sprites: Wartezeit +16 -= dt |
+| `13F7:03A0` | `sprite_set_frame` | `void __cdecl16far sprite_set_frame(void *spr, int frame)` | <0: verstecken |
+| `13F7:0436` | `anis_check_trigger` |  | near |
+| `13F7:0532` | `anis_start_sequence` |  | near; Sequenz n starten (Offset +78[n]) |
+| `13F7:05BF` | `anis_jump` |  | near |
+| `13F7:05F2` | `anis_run` |  | near; Zustandsmaschine +07 (Tabelle 0C5D), Opcodes über DS:0514 |
+| `13F7:0C6B` | `anis_step_linked` |  | near |
+| `13F7:0CF9` | `anis_step_parts` |  | near |
+| `13F7:0D37` | `ani_op_end` |  | Opcode 00 |
+| `13F7:0D7D` | `ani_op_return` |  | Opcode 01 |
+| `13F7:0F95` | `ani_op_call` |  | Opcode 03 |
+| `13F7:0FD0` | `ani_op_call2` |  | Opcode 04 |
+| `13F7:1025` | `ani_op_trig0` |  | Opcode 05 |
+| `13F7:1039` | `ani_op_trig1` |  | Opcode 06 |
+| `13F7:104D` | `ani_op_trig2` |  | Opcode 07 |
+| `13F7:1076` | `ani_op_trig3` |  | Opcode 08 |
+| `13F7:10A9` | `ani_op_trig4` |  | Opcode 09 |
+| `13F7:10DF` | `ani_op_priority` |  | Opcode 0A |
+| `13F7:1103` | `ani_op_loop` |  | Opcode 0B |
+| `13F7:116C` | `ani_op_call3` |  | Opcode 0C |
+| `13F7:11A7` | `ani_op_jump` |  | Opcode 0D |
+| `13F7:11C8` | `ani_op_jump_random` |  | Opcode 0E |
+| `13F7:1200` | `ani_op_call_random` |  | Opcode 0F |
+| `13F7:1279` | `ani_op_duration` |  | Opcode 10 |
+| `13F7:129D` | `ani_op_duration_range` |  | Opcode 11 |
+| `13F7:12D3` | `ani_op_move_x` |  | Opcode 12 |
+| `13F7:130D` | `ani_op_move_y` |  | Opcode 13 |
+| `13F7:1347` | `ani_op_pos` |  | Opcode 14 |
+| `13F7:1375` | `ani_op_pos2` |  | Opcode 15 |
+| `13F7:13A3` | `ani_op_zone` |  | Opcode 16 |
+| `13F7:1585` | `ani_op_event` |  | Opcode 17: Rückruf DS:1F3E |
+| `13F7:15BE` | `ani_op_mirror` |  | Opcode 18 |
+| `13F7:163B` | `ani_seq_end` |  | near |
+| `13F7:166E` | `ani_set_frame_dur` |  | near |
+| `13F7:1688` | `ani_set_frame_rnddur` |  | near |
+| `13F7:16AE` | `ani_frame_duration` |  | near; Modus +08 (Tabelle 1792) |
+| `13F7:179E` | `ani_start_frameseq` |  | near |
+| `13F7:181E` | `rnd_between` |  | near; a + rnd_range(0, b-a), a>=b -> a |
+| `13F7:1844` | `ani_push_return` |  | near; Aufrufstapel (max 0x20) |
+| `13F7:187F` | `ani_move_sprite` |  | near |
+| `13F7:18CE` | `anis_update_parts` |  | near; Teil-Sprites positionieren |
+
+### Modul 1F48: ANI laden/verknüpfen (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1F48:000E` | `ani_bind_layer_sprite` |  | near |
+| `1F48:009F` | `ani_find_for_sprite` | `int __cdecl16far ani_find_for_sprite(void *spr)` |  |
+| `1F48:01A1` | `ani_sprite_reset` | `void __cdecl16far ani_sprite_reset(void *spr, int seg)` |  |
+| `1F48:0260` | `ani_room_bind` | `void __cdecl16far ani_room_bind(void *arg)` | ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen |
+| `1F48:082B` | `room_kind` | `int __cdecl16far room_kind(void)` | Art (+07) des aktuellen Raums |
 

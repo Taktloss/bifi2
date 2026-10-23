@@ -322,3 +322,55 @@
 
 # ---- Modul 1B7E: Bildschirmausgabe, Übergänge, Schrift (C, = XP00 1248)
 1B7E:000E  screen_present         void __cdecl16far screen_present(void)  # Dirty-Spans nach A000, Mauszeiger einblenden; kein VSync
+
+# ---- Modul 13F7: Sprite-Animation und ANI-Interpreter (C). Doku: docs/formats/ani.md
+13F7:0001  sprite_mark_dirty      void __cdecl16far sprite_mark_dirty(void *spr)  # Flag 80h, Rechteck (mit Skalierung/Anker) als dirty
+13F7:011C  sprite_anim_step       # near; Bildwechsel je Modus +12 (Tabelle 13F7:02BA)
+13F7:02D0  sprites_update         void __cdecl16far sprites_update(int dt)  # alle Ebenen-Sprites: Wartezeit +16 -= dt
+13F7:03A0  sprite_set_frame       void __cdecl16far sprite_set_frame(void *spr, int frame)  # <0: verstecken
+13F7:0436  anis_check_trigger     # near
+13F7:0532  anis_start_sequence    # near; Sequenz n starten (Offset +78[n])
+13F7:05BF  anis_jump              # near
+13F7:05F2  anis_run               # near; Zustandsmaschine +07 (Tabelle 0C5D), Opcodes über DS:0514
+13F7:0C6B  anis_step_linked       # near
+13F7:0CF9  anis_step_parts        # near
+13F7:0D37  ani_op_end             # Opcode 00
+13F7:0D7D  ani_op_return          # Opcode 01
+13F7:0F95  ani_op_call            # Opcode 03
+13F7:0FD0  ani_op_call2           # Opcode 04
+13F7:1025  ani_op_trig0           # Opcode 05
+13F7:1039  ani_op_trig1           # Opcode 06
+13F7:104D  ani_op_trig2           # Opcode 07
+13F7:1076  ani_op_trig3           # Opcode 08
+13F7:10A9  ani_op_trig4           # Opcode 09
+13F7:10DF  ani_op_priority        # Opcode 0A
+13F7:1103  ani_op_loop            # Opcode 0B
+13F7:116C  ani_op_call3           # Opcode 0C
+13F7:11A7  ani_op_jump            # Opcode 0D
+13F7:11C8  ani_op_jump_random     # Opcode 0E
+13F7:1200  ani_op_call_random     # Opcode 0F
+13F7:1279  ani_op_duration        # Opcode 10
+13F7:129D  ani_op_duration_range  # Opcode 11
+13F7:12D3  ani_op_move_x          # Opcode 12
+13F7:130D  ani_op_move_y          # Opcode 13
+13F7:1347  ani_op_pos             # Opcode 14
+13F7:1375  ani_op_pos2            # Opcode 15
+13F7:13A3  ani_op_zone            # Opcode 16
+13F7:1585  ani_op_event           # Opcode 17: Rückruf DS:1F3E
+13F7:15BE  ani_op_mirror          # Opcode 18
+13F7:163B  ani_seq_end            # near
+13F7:166E  ani_set_frame_dur      # near
+13F7:1688  ani_set_frame_rnddur   # near
+13F7:16AE  ani_frame_duration     # near; Modus +08 (Tabelle 1792)
+13F7:179E  ani_start_frameseq     # near
+13F7:181E  rnd_between            # near; a + rnd_range(0, b-a), a>=b -> a
+13F7:1844  ani_push_return        # near; Aufrufstapel (max 0x20)
+13F7:187F  ani_move_sprite        # near
+13F7:18CE  anis_update_parts      # near; Teil-Sprites positionieren
+
+# ---- Modul 1F48: ANI laden/verknüpfen (C)
+1F48:000E  ani_bind_layer_sprite  # near
+1F48:009F  ani_find_for_sprite    int __cdecl16far ani_find_for_sprite(void *spr)
+1F48:01A1  ani_sprite_reset       void __cdecl16far ani_sprite_reset(void *spr, int seg)
+1F48:0260  ani_room_bind          void __cdecl16far ani_room_bind(void *arg)  # ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen
+1F48:082B  room_kind              int __cdecl16far room_kind(void)  # Art (+07) des aktuellen Raums
