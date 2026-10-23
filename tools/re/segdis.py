@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Rekursiver Disassembler für ein einzelnes Codesegment (16 Bit, near-Flüsse).
+
+Für Assembler-Module, deren Code nur über Zeigertabellen/Interruptvektoren erreicht wird
+(Ghidra erkennt ihn dann nicht). Einstiege: --entry OFF (mehrfach), --table START:END
+(jedes Wort darin ist ein near-Einstieg), --ghidra FUNCTIONS.txt (alle Funktionen des
+Segments als Einstiege).
+
+Aufruf:
+  tools/re/segdis.py EXE SEG [--entry 02AC ...] [--table 0000:0086 ...] [--ghidra F.txt]
+Ausgabe: Listing nach Offset; erkannter Code mit Sprungmarken (L_xxxx), Rest als db.
+"""
+import argparse
+import os
+import sys
+
+from capstone import Cs, CS_ARCH_X86, CS_MODE_16
+from capstone.x86 import X86_OP_IMM
+
+sys.path.insert(0, os.path.dirname(__file__))
+from mz import MZ  # noqa: E402
+
+ENDS = {"ret", "retf", "iret", "jmp", "ljmp"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("exe")
+    ap.add_argument("seg", type=lambda x: int(x, 16))
+    ap.add_argument("--entry", action="append", default=[], type=lambda x: int(x, 16))
+    ap.add_argument("--table", action="append", default=[])
+    ap.add_argument("--ghidra")
+    ap.add_argument("--auto", action="store_true",
+                    help="Ziele aus 'mov cs:[x], imm' und Sprungtabellen 'jmp cs:[reg+T]' sammeln")
+    ap.add_argument("--sweep", action="store_true",
+                    help="Bytes direkt nach RET/RETF/IRET/JMP als weitere Einstiege versuchen")
+    ap.add_argument("--size", type=lambda x: int(x, 16), default=None,
+                    help="Segmentgröße (Standard: bis zum nächsten Ghidra-Segment / 64 KB)")
+    a = ap.parse_args()
+
+    img = MZ(a.exe).image
+    base = (a.seg - 0x1000) * 16
+    size = a.size or min(0x10000, len(img) - base)
+    code = bytes(img[base:base + size])
+
+    entries = list(a.entry)
+    for t in a.table:
+        s, e = (int(x, 16) for x in t.split(":"))
+        for o in range(s, e, 2):
+            entries.append(code[o] | code[o + 1] << 8)
+    if a.ghidra:
+        for line in open(a.ghidra, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.split()
+            seg, off = (int(x, 16) for x in parts[0].split(":"))
+            if parts[2].startswith(("caseD_", "switchD_")):
+                continue  # von Ghidra fälschlich angelegte Sprungziel-"Funktionen"
+            if seg == a.seg:
+                entries.append(off)
+
+    md = Cs(CS_ARCH_X86, CS_MODE_16)
+    md.detail = True
+    insns = {}
+    labels = {e: "E" for e in entries}
+    work = [e for e in entries if 0 <= e < size]
+    data = set()  # als Tabelle erkannte Bytes (nie als Code dekodieren)
+    for t in a.table:
+        st, en = (int(x, 16) for x in t.split(":"))
+        data.update(range(st, en))
+
+    def auto_targets(ins):
+        """Zusätzliche Einstiege aus CS-relativen Zeigern (nur mit --auto)."""
+        found = []
+        ops = ins.operands
+        txt = ins.op_str
+        if ins.mnemonic == "mov" and len(ops) == 2 and txt.startswith("word ptr cs:[") \
+                and ops[1].type == X86_OP_IMM:
+            found.append(ops[1].imm & 0xFFFF)
+        if ins.mnemonic in ("jmp", "call") and txt.startswith("word ptr cs:[") and "+" in txt:
+            t = ops[0].mem.disp & 0xFFFF
+            for k in range(64):
+                o = t + 2 * k
+                if o + 1 >= size:
+                    break
+                v = code[o] | code[o + 1] << 8
+                if not (0x10 <= v < size) or o in insns:
+                    break
+                found.append(v)
+                data.update((o, o + 1))
+        return [f for f in found if 0 <= f < size]
+
+    while work:
+        pc = work.pop()
+        while 0 <= pc < size and pc not in insns and pc not in data:
+            ins = next(md.disasm(code[pc:pc + 16], pc), None)
+            if ins is None:
+                break
+            insns[pc] = ins
+            mn = ins.mnemonic
+            if (mn.startswith("j") or mn in ("call", "loop", "loope", "loopne", "jcxz")) and \
+                    ins.operands and ins.operands[0].type == X86_OP_IMM and mn not in ("ljmp", "lcall"):
+                t = ins.operands[0].imm & 0xFFFF
+                labels.setdefault(t, "L")
+                work.append(t)
+            if a.auto:
+                for t in auto_targets(ins):
+                    if t not in labels:
+                        labels[t] = "E"
+                        work.append(t)
+            if mn in ENDS:
+                break
+            pc += ins.size
+
+    def run(work):
+        while work:
+            pc = work.pop()
+            while 0 <= pc < size and pc not in insns and pc not in data:
+                ins = next(md.disasm(code[pc:pc + 16], pc), None)
+                if ins is None:
+                    break
+                insns[pc] = ins
+                mn = ins.mnemonic
+                if (mn.startswith("j") or mn in ("call", "loop", "loope", "loopne", "jcxz")) and \
+                        ins.operands and ins.operands[0].type == X86_OP_IMM and mn not in ("ljmp", "lcall"):
+                    t = ins.operands[0].imm & 0xFFFF
+                    labels.setdefault(t, "L")
+                    work.append(t)
+                if a.auto:
+                    for t in auto_targets(ins):
+                        if t not in labels:
+                            labels[t] = "E"
+                            work.append(t)
+                if mn in ENDS:
+                    break
+                pc += ins.size
+
+    while a.sweep:
+        new = []
+        for pc, ins in list(insns.items()):
+            nxt = pc + ins.size
+            if ins.mnemonic in ENDS and nxt < size and nxt not in insns:
+                # Füllbytes (00/90) überspringen
+                while nxt < size and (code[nxt] in (0x00, 0x90) or nxt in data) and nxt not in insns:
+                    nxt += 1
+                if nxt < size and nxt not in insns and nxt not in labels and nxt not in data:
+                    labels[nxt] = "S"
+                    new.append(nxt)
+        if not new:
+            break
+        run(new)
+
+    out = sys.stdout
+    pc = 0
+    while pc < size:
+        if pc in labels:
+            out.write("%s_%04x:\n" % (labels[pc], pc))
+        if pc in insns:
+            ins = insns[pc]
+            out.write("%04X:%04X  %-20s %s %s\n" % (a.seg, pc, ins.bytes.hex(), ins.mnemonic, ins.op_str))
+            pc += ins.size
+        else:
+            start = pc
+            buf = []
+            while pc < size and pc not in insns and (pc == start or pc not in labels) and len(buf) < 16:
+                buf.append(code[pc])
+                pc += 1
+            out.write("%04X:%04X  db %s\n" % (a.seg, start, " ".join("%02x" % b for b in buf)))
+
+
+if __name__ == "__main__":
+    main()
