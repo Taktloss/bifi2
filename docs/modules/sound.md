@@ -37,10 +37,34 @@ Für den Port: Nuked OPL3 mit denselben Registerfolgen ansteuern; Wartezeiten en
 | 13 | 04F8 | `snd_fade_music` | Abspielzustand `CS:026A` abfragen (0 = steht) |
 | 14 | 0502 | – | Vorspulen: Stück ohne Portausgabe (`CS:027E = 1`) bis Zeile *n* abspielen, dann alle Schattenregister ≠ 0xFF ausgeben (`0838`) |
 
+### Importe (Modul-Offset `+36`, 7 far Zeiger, vom Linker aus dem Stubkopf `2975:0212` kopiert)
+| Modul-Offset | Ziel in XP01 | Bedeutung |
+|---|---|---|
+| `CS:0036` | `2975:0006` | Dienstkette: BX = 0 Teilnehmer eintragen, 1 austragen, sonst an die Kette weiterreichen (`ljmp cs:[2]`). MUS fragt darüber 0x102 (Port), 0x105/0x103 (OPL3) ab; wer antwortet, UNVERIFIED |
+| `CS:003A` | `29C8:184F` | `timer_calibrate` |
+| `CS:003E` | `29C8:1059` | `tdrv_set_periodic` |
+| `CS:0042` | `29C8:11BE` | `tdrv_set_stack` |
+| `CS:0046` | `29C8:10EE` | `tdrv_set_periodic_stack`: Rückruf ES:BX alle AX **PIT-Takte** |
+| `CS:004A` | `29C8:1958` | `timer_is_installed` |
+| `CS:004E` | `29C8:1965` | `timer_watchdog` |
+Gleiches Muster bei den anderen Stubköpfen (DTC: `184F, 15CC, 1958, 1965`; DMA: `0006,
+184F, 1958, 1965`; SND: `0006, 184F, 0F73, 15CC, 1958, 1965`, jeweils `29C8`/`2975`).
+
 ### Tickrate
 `CS:0270 = max(0x200, (Stück-Tempo CS:058A · Tempo-Faktor CS:0266 + 0x80) >> 8)`
-(Überlauf → 0xFFFF), übergeben an den Timer über den Rückruf `CS:0046` (vermutlich
-DTC-Modul) mit Handler `CS:0A71` (`0D29…0DCD`, `0E58`). Einheit UNVERIFIED.
+(Überlauf → 0xFFFF) = Abstand der Aufrufe von `0A71` in PIT-Takten (1 193 182 Hz),
+eingetragen über `tdrv_set_periodic_stack` (`0DCD`, `0E88`).
+Ausführung im Timerkern (`29C8:0C15`): je IRQ wird der Restzähler `CS:00F0` um die
+IRQ-Periode `CS:0096` (2386) verringert; bei Unterlauf `+= CS:00EE` (= `0270`) und
+Rückruf auf eigenem Stack, AL = Nachholzähler `CS:00ED` (mehrere Aufrufe, falls der
+Rückruf noch läuft oder mehrere Perioden aufgelaufen sind; Einzelheiten UNVERIFIED).
+Ist `0270` kleiner als die laufende IRQ-Periode, wird der PIT auf `0270` umprogrammiert
+(`29C8:111A…1140`); bei den Stücken (≥ 5730) nicht der Fall.
+
+**Abgeleitet** (Normaltempo 0x100): Zeilen/s = 1 193 182 / (Tempo · max(1, Teiler)), für
+Tempo 5730/Teiler 26 also 8,01 Zeilen/s (Stück 0: 672 Zeilen ≈ 84 s). Musikaufrufe liegen
+damit auf dem 2386er-IRQ-Raster (Jitter bis 2 ms) – für den Port denselben Restzähler auf
+dem virtuellen IRQ-Raster führen. UNVERIFIED bis zur Messung im Original.
 
 ### Stückkopf (Teil „PLX“, `0CB4`, `0E3B`)
 `+0 "PLX\0"`, `+4` Byte Zeilenteiler (`CS:05B0`), `+5` Wort Tempo (`CS:058A`), danach
@@ -104,7 +128,7 @@ Für den Port: Interpreter 1:1 nachbauen, Timer-Aufrufrate aus `CS:0270` (Einhei
 UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
 
 ## Offen
-- Einheit der Tickrate `CS:0270` (DTC-Modul, Rückruf `CS:0046`), Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
+- Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
 - Auswahl des DMA-Moduls nach PSMCFG4.DAT.

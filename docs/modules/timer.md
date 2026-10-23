@@ -54,7 +54,9 @@ Kanal 0 neu geladen. Für den Port ohne Bedeutung (kein echter PIT).
 ## Folgen für den Port
 - Zeitbasis = virtueller PIT-Takt (1 193 182 Hz). IRQ-Raster 2386 Takte, solange kein
   Soundtreiber eine andere Rate setzt (`timer_set_base_rate` / Treiber-API; zu prüfen,
-  sobald PSMDRV analysiert ist).
+  sobald PSMDRV analysiert ist). Musik: MUS-Modul meldet über `tdrv_set_periodic_stack`
+  einen Rückruf alle `CS:0270` PIT-Takte an (≥ 0x200, bei den Stücken ≈ 5730), Ausführung
+  per Restzähler auf dem IRQ-Raster (`29C8:0C15`), siehe [sound.md](sound.md#tickrate).
 - Zähler exakt nach obiger Regel aus der IRQ-Folge ableiten (nicht aus Wanduhrzeit runden).
 - Mausabfrage im 50-Hz-Slot nachbilden (Beschleunigung hängt vom Abfrageraster ab, siehe
   Eingabemodul).
