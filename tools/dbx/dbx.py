@@ -309,6 +309,9 @@ def do_action(d, op, arg):
         return d.exec(arg)
     elif op in ("state", "ticks"):
         return d.request(op.upper())
+    elif op == "req":
+        cmd, _, payload = arg.partition(" ")
+        return d.request(cmd.upper(), payload)
     elif op == "quit":
         pass
     else:

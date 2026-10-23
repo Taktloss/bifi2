@@ -62,6 +62,15 @@ Neusetzen des Spiel-RNG (`rnd_seed`, nur drei Stellen, alle in `1EE6`):
 2. **Laden** von `SAVEGAME.SAV`: Seed aus der Datei, danach zwei `rnd_range(1, 0xFFFE)`.
 3. **Speichern**: Seed = aktuelle BIOS-Ticks, danach zwei `rnd_range(1, 0xFFFE)`.
 Folge: Ohne CFG beginnt jede Sitzung mit Zustand 0, sonst mit dem CFG-Seed.
+**Beobachtet** (DOSBox-X, XP01 direkt gestartet, keine CFG, Haltepunkt auf `303D:0024`,
+`re/private/obs/rng4`): beim ersten Aufruf ist der Zustand `00000000`; erster Aufrufer ist
+`1C5E:0650` (Optionsmenü beim Start, `rnd_range(0, 0x5000)`).
+
+**Zeitabhängigkeit:** Dieser erste Aufrufer ist ein Überblendeffekt, der zufällige Pixel
+kopiert, bis der 1/100-s-Zähler `DS:1CF6` den Wert 100 erreicht (`1C5E:064B…0697`). Die
+Anzahl der RNG-Aufrufe hängt also von der CPU-Geschwindigkeit ab; der RNG-Zustand zu
+Spielbeginn ist schon im Original nicht reproduzierbar. Für Tests: Zustand nach dem
+Effekt protokollieren bzw. im Port festlegen (Option), Abweichung dokumentieren.
 ([formats/savegame.md](formats/savegame.md)).
 
 Aufrufer von `rnd_range` in XP01: 68 Stellen (Liste lokal `re/private/rnd_callers.txt`):
