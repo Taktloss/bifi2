@@ -21,9 +21,11 @@ Aktionen im Dauerbetrieb: wait SEK | png NAME | mouse DX DY | moveto X Y | click
 import argparse
 import itertools
 import os
+import pty
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,9 +85,27 @@ class Dbx:
         for c in dos_commands:
             cmd += ["-c", c]
         cmd += self.extra_args
-        self.box = subprocess.Popen(cmd, env=env, cwd=self.out,
-                                    stdout=open(os.path.join(self.out, "stdout.txt"), "w"),
-                                    stderr=subprocess.STDOUT)
+        # Der DOSBox-X-Debugger startet nur mit Terminal (isatty 0/1/2): Pseudo-Terminal anlegen
+        # und dessen Ausgabe (curses-Oberfläche) in eine Datei ableiten, damit nichts blockiert.
+        master, slave = pty.openpty()
+        env["TERM"] = "xterm"
+        env["COLUMNS"], env["LINES"] = "160", "50"
+        self.box = subprocess.Popen(cmd, env=env, cwd=self.out, stdin=slave, stdout=slave,
+                                    stderr=slave, close_fds=True)
+        os.close(slave)
+        log = open(os.path.join(self.out, "stdout.txt"), "wb")
+
+        def drain():
+            while True:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    break
+                if not data:
+                    break
+                log.write(data)
+                log.flush()
+        threading.Thread(target=drain, daemon=True).start()
         srv.settimeout(30)
         self.conn, _ = srv.accept()
         srv.close()

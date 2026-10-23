@@ -15,6 +15,9 @@ Speicher lesen/schreiben, Haltepunkte, Maus/Tastatur einspeisen. Läuft unsichtb
   `PEEK seg off len`, `POKE seg off hex`, `MOUSE dx dy` (relativ, in Mickeys), `BTN n 0|1`,
   `KEY name 0|1`, `VGADUMP pfad` (768 B DAC, 64000 B ab A000:0000, 256 KB rohes VRAM,
   Startadresse und Zeilenoffset des CRTC).
+- DOSBox-X läuft an einem Pseudo-Terminal (`pty`), sonst verweigert es den Debugger
+  („Debugger is not available unless you start DOSBox-X from a terminal“) und Haltepunkte
+  werden ignoriert. Die curses-Ausgabe landet in `stdout.txt`.
 - Patch-Detail: DOSBox-X liefert bei INT 33h/0Bh Mickeys nur bei „gefangener“ Maus; sobald
   per `MOUSE` eingespeist wurde, gilt die Maus als gefangen.
 
