@@ -37,9 +37,11 @@ Aktionstabellen und Dispatcher: [actions.md](actions.md). Gesamtbild: [../GAMELO
 
 Je Bild prüft `verb_poll` (`098D`, Sprungtabelle `0A25`) mit dem Ergebnis von `180C:0F22`
 (Dialog aktiv, UNVERIFIED): Modus 4–6 und Figur auf einem Knoten (`DS:1796 ≠ −1`) und
-Ergebnis ≤ 0 → Ankunft (`08A7`); Modus 7 → 8; Modus 8 → Reset (`064B(0)`), sobald gilt:
-nicht (`2D46 & 0x10` und Ergebnis > 0), nicht (`0x20` und `DS:2D6A = 0`), nicht (`0x100` und
-`DS:2D6C = 0`), nicht (`0x80` und Figur unterwegs) und keine weiteren Bits aus `0x1F0`.
+Ergebnis ≤ 0 → Ankunft (`08A7`); Modus 7 → 8; Modus 8 → Reset (`064B(0)`), sobald
+**eine** Bedingung gilt (`09BE…09FF`, in dieser Reihenfolge geprüft): `2D46 & 0x10` und
+Ergebnis ≤ 0; `0x20` und `DS:2D6A = 0`; `0x100` und `DS:2D6C = 0`; `0x80` und Figur auf
+einem Knoten (`DS:1796 ≠ −1`); kein Bit aus `0x1F0` gesetzt. Bit `0x40` allein wird hier
+nie erfüllt (muss von anderer Stelle gelöscht werden; Stelle UNVERIFIED).
 Übergänge bei Ankunft (`08A7`): Modus 4/5 → 7, Dispatch mit Ereignis **4** (Ausführen); Rückgabe 6 → Modus 3
 (zweites Objekt nötig); Modus 6 → 7, Dispatch mit Ereignis **0x20** (Ausführen mit zwei
 Objekten); ohne Laufziel aber laufender Figur: Ereignis **0x1080**, sonst **0x80**.
