@@ -140,6 +140,8 @@ Tiefensortierung (Figur wird beim Wechsel umgehängt, `15DC:0039`/`0164`).
 Wegsuche (`walk_start`, Zustand 0/1): alle Knoten `pred = dist = 0xFFFF`, Zielknoten
 `dist = 0`, dann rekursive Relaxation `15DC:0300` vom **Ziel** aus:
 `c = dist + (kante.+8 | kante.+A) + 10` (16 Bit ohne Vorzeichen, Überlauf → 0xFFFF);
-ist `c < nachbar.dist`, wird `dist`/`pred` gesetzt und rekursiv weitergemacht. Die Figur
+ist `c < nachbar.dist`, wird `dist`/`pred` gesetzt und rekursiv weitergemacht. Die
+Schleife über die Kanten eines Knotens endet, wenn die Liste wieder bei der ersten Kante
+ankommt **oder** sich `dist` des Knotens während der Rekursion geändert hat (`15DC:03B0`). Die Figur
 folgt danach vom aktuellen Knoten aus jeweils `pred` (`15DC:03D1`). Die Reihenfolge der
 Kantenliste bestimmt bei gleichen Kosten den Weg und ist exakt nachzubilden.
