@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (337 Einträge)
+## XP01 (410 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -494,4 +494,301 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1000:02D1` | `tc_lxursh` |  | LXURSH@ |
 | `1000:02F2` | `tc_ldiv` |  | LDIV@/LUDIV@ UNVERIFIED Variante |
 | `1000:055C` | `video_detect_bios` |  | INT 10h, "COMPAQ"-Prüfung (UNVERIFIED Zweck) |
+
+### Modul 1E5C: PSMP2L.DAT ("PSMLST PSM 2.00") lesen (C, = XP00 147F). Kopf 0x34 Byte nach DS:1EF2:
+
+Kennung[16], dann 3x (uint32 Offset, uint32 Anzahl, uint32 Größe) bei +10/+1C/+28 -> Tabellen DS:1EE6/1EEE/1EEA
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1E5C:0009` | `p2l_open` | `void __cdecl16far p2l_open(int music, int samples)` | öffnet RESOURCE\PSMP2L.DAT, lädt die 3 Tabellen |
+| `1E5C:0119` | `p2l_close` | `void __cdecl16far p2l_close(void)` |  |
+| `1E5C:0176` | `p2l_free` | `void __cdecl16far p2l_free(void *p)` |  |
+| `1E5C:0191` | `p2l_get_b` | `void * __cdecl16far p2l_get_b(long idx, void *buf, long max)` | Tabelle DS:1EEE (12-Byte-Einträge), Anzahl Kopf+20 |
+| `1E5C:0210` | `p2l_get_a` | `void * __cdecl16far p2l_get_a(long idx, void *buf, long max)` | Tabelle DS:1EE6, Anzahl Kopf+14 |
+| `1E5C:028F` | `p2l_get_c` | `void * __cdecl16far p2l_get_c(long idx, ...)` | Tabelle DS:1EEA (16-Byte-Einträge); UNVERIFIED Parameter |
+| `1E5C:049A` | `p2l_get_c2` |  | UNVERIFIED |
+| `1E5C:056C` | `p2l_load_entry` |  | near; Eintrag lesen + ggf. RIB-entpacken (2E84) |
+| `1E5C:05E2` | `p2l_read_at` |  | near; seek + read (Fehler "P2L: Kann ...") |
+
+### Modul 2975: PSM-Treiberanbindung (Assembler). Stub-Tabellen (je 5 Byte, zur Laufzeit
+
+durch "jmp far" in den Treiber aus PSMDRV.DAT ersetzt): SND ab 2975:0122, MUS ab 0212,
+weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `2975:0060` | `psm_link_module` |  | near; Modulkopf prüfen (5 Wörter + "NS"), relozieren, Stubs patchen |
+| `2975:00F6` | `psm_unlink_stubs` |  | near; Stubs wieder auf 2975:0110 |
+| `2975:0110` | `psm_stub_null` | `long __cdecl16far psm_stub_null(void)` | 0 |
+| `2975:017C` | `psm_snd_init` | `int __cdecl16far psm_snd_init(void *module, ...)` | UNVERIFIED Parameter |
+| `2975:01E5` | `psm_snd_shutdown` | `void __cdecl16far psm_snd_shutdown(void)` |  |
+| `2975:0267` | `psm_mus_init` | `int __cdecl16far psm_mus_init(void *module, ...)` |  |
+| `2975:02D4` | `psm_mus_shutdown` | `void __cdecl16far psm_mus_shutdown(void)` |  |
+| `2975:0348` | `psm_mod3_init` | `int __cdecl16far psm_mod3_init(void *module, ...)` | UNVERIFIED (DMA?) |
+| `2975:03A9` | `psm_mod3_shutdown` | `void __cdecl16far psm_mod3_shutdown(void)` |  |
+| `2975:0459` | `psm_mod4_init` | `int __cdecl16far psm_mod4_init(void *module, ...)` | UNVERIFIED (DTC?) |
+| `2975:04BA` | `psm_mod4_init2` |  | UNVERIFIED |
+| `2975:050B` | `psm_mod4_shutdown` | `void __cdecl16far psm_mod4_shutdown(void)` |  |
+
+### Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `12AF:0000` | `nod_reloc` | `int __cdecl16far nod_reloc(void *nod)` | +0 Anzahl, ab +4 Einträge à 0x2E (Offsets +4/+8 -> far); +2 = Markierung "schon reloziert" |
+| `12AF:0035` | `nod_depth_scale` | `int __cdecl16far nod_depth_scale(void *obj, int v)` | 16.16-Interpolation über Koeffizienten +18..+26 -> +28/+2A/+2C; UNVERIFIED Semantik |
+| `12AF:01A0` | `pal_ramp_build` | `void __cdecl16far pal_ramp_build(int ramp, int start, int n)` | Tabelle CS:00A0 + 64*ramp (0..3) |
+| `12AF:01EF` | `pal_ramp_apply` | `void __cdecl16far pal_ramp_apply(void *src, void *dst, int count)` | RGB über Rampe 0 umsetzen (obere Palettenhälfte) |
+| `12AF:0217` | `pal_ramp_apply3` | `void __cdecl16far pal_ramp_apply3(void *src, void *dst, int r, int g, int b, int count)` | je Kanal eigene Rampe |
+
+### Modul 15DC: Spielfigur laufen/Wegesystem über NOD (C). Zustand DS:1D36..1D40. Details UNVERIFIED
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `15DC:05C8` | `walk_start` | `void __cdecl16far walk_start(void)` |  |
+| `15DC:0838` | `walk_update` | `void __cdecl16far walk_update(int dt)` | aus world_update |
+| `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void)` |  |
+| `15DC:0B92` | `walk_to` | `void __cdecl16far walk_to(void)` | UNVERIFIED Parameter |
+| `15DC:0FF2` | `walk_to_node` | `void __cdecl16far walk_to_node(void)` |  |
+
+### Modul 173C: Bedienleiste laden (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `173C:0007` | `panels_load` | `void __cdecl16far panels_load(void)` | RESOURCE\PANELS.DAT, Palette |
+| `173C:012D` | `panels_palette` | `void __cdecl16far panels_palette(void)` |  |
+
+### Modul 1B73: Spielfigur laden (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1B73:0003` | `player_load` | `void __cdecl16far player_load(int a, int b)` | RESOURCE\PLAYER.DAT |
+| `1B73:007F` | `player_free` | `void __cdecl16far player_free(void)` |  |
+
+### Modul 1C59: Raummusik
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1C59:002E` | `room_music_get` | `void * __cdecl16far room_music_get(int room)` | über p2l |
+| `1EC8:0005` | `sample_file_load` |  | SMP\BFnn.SMP (Entwickler) bzw. P2L |
+| `1EC8:00FA` | `room_samples_load` | `void __cdecl16far room_samples_load(int room)` |  |
+| `1EC8:0187` | `room_samples_free` | `void __cdecl16far room_samples_free(void)` |  |
+| `1EC8:01CC` | `global_samples_load` | `void __cdecl16far global_samples_load(void)` |  |
+
+### Modul 206F: Ressourcenpfade (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `206F:0004` | `res_load_named` |  | near |
+| `206F:006C` | `res_load_tmp` | `void * __cdecl16far res_load_tmp(char *name)` | RESOURCE.TMP\ + name |
+| `206F:0092` | `res_load` | `void * __cdecl16far res_load(char *name)` |  |
+
+### Modul 1751: Bedienleiste und Inventar (C). Inventar DS:1662 (Anzahl/Liste, UNVERIFIED Layout), Leistenzustand DS:0578..0588
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1751:000D` | `panel_init` | `void __cdecl16far panel_init(void)` |  |
+| `1751:0067` | `panel_draw` | `void __cdecl16far panel_draw(void)` | aus game_frame; Layoutdaten Far-Segment 330B |
+| `1751:0381` | `panel_draw_label` |  | UNVERIFIED |
+| `1751:0494` | `panel_draw_items` |  | UNVERIFIED |
+| `1751:057D` | `panel_mode_set` | `void __cdecl16far panel_mode_set(int mode)` |  |
+| `1751:05D6` | `panel_reset` | `void __cdecl16far panel_reset(void)` |  |
+| `1751:0635` | `panel_hide` | `void __cdecl16far panel_hide(void)` | UNVERIFIED |
+| `1751:0655` | `panel_show` | `void __cdecl16far panel_show(int mode)` | UNVERIFIED |
+| `1751:0673` | `panel_hit` | `int __cdecl16far panel_hit(void)` | Ereignis DS:19A6 auf Leiste abbilden |
+| `1751:06A4` | `inv_item_at` |  | UNVERIFIED |
+| `1751:07BF` | `panel_cursor_to` |  | UNVERIFIED |
+| `1751:089B` | `inv_hit` |  | UNVERIFIED |
+| `1751:090E` | `inv_add` | `void __cdecl16far inv_add(int item)` |  |
+| `1751:099D` | `inv_remove` | `void __cdecl16far inv_remove(int item)` |  |
+| `1751:0A43` | `inv_replace` | `void __cdecl16far inv_replace(int old, int neu)` |  |
+| `1751:0A58` | `inv_scroll` |  | UNVERIFIED |
+| `1751:0ACD` | `inv_has` | `int __cdecl16far inv_has(int item)` |  |
+| `1751:0B06` | `panel_text` | `void __cdecl16far panel_text(char *s)` | Statuszeile |
+| `1751:0B93` | `panel_text_clear` | `void __cdecl16far panel_text_clear(void)` |  |
+
+### Modul 1C5E: Optionsmenü "Spieloptionen" (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1C5E:0009` | `options_draw_frame` |  | UNVERIFIED |
+| `1C5E:00BD` | `options_confirm` | `int __cdecl16far options_confirm(void)` | Ja/Nein-Abfrage; UNVERIFIED |
+| `1C5E:0436` | `options_menu` | `void __cdecl16far options_menu(void)` | Musik, Maus, Text, Spielerbewegung, Speichern, Laden, Beenden |
+| `1C5E:08C7` | `options_music_toggle` |  | UNVERIFIED |
+| `1C5E:094E` | `options_save` |  | -> savegame_save |
+| `1C5E:0975` | `options_load` |  | -> savegame_goto_loaded |
+| `1C5E:099A` | `options_quit` |  | UNVERIFIED |
+| `1C5E:09EF` | `options_settings` |  | Maus/Text/Bewegung -> DS:175C..1762, DS:17CE |
+
+### Modul 1FE3: allgemeine Spielreaktionen/Verbhandler (C); Handler-Tabelle UNVERIFIED
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+
+### Modul 180C (Teil): Dialog/Texte
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `180C:1109` | `dialog_update` | `void __cdecl16far dialog_update(int dt)` | aus world_update |
+| `180C:15F2` | `dialog_draw` | `void __cdecl16far dialog_draw(void)` | aus game_frame |
+| `180C:164C` | `say` | `void __cdecl16far say(int text_id)` | UNVERIFIED (von Raum-/Verbhandlern genutzt) |
+
+## XP00 (142 Einträge)
+
+### Module (aus XP01 übertragen)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1000:02AD` | `tc_lxursh` |  | = XP01 1000:02D1; LXURSH@ |
+| `1000:0511` | `video_detect_bios` |  | = XP01 1000:055C; INT 10h, "COMPAQ"-Prüfung (UNVERIFIED Zweck) |
+| `1076:065A` | `snd_play_music` | `void __cdecl16far snd_play_music(void *song, int mode)` | = XP01 1104:069C; "PLX"-Daten oder Liedstruktur (+10/+14/+34/+38); mode -1 = merken |
+| `1076:0756` | `snd_fade_music` | `void __cdecl16far snd_fade_music(int speed)` | = XP01 1104:0798; <0: warten bis Ende |
+| `1076:07A7` | `snd_stop_music` | `void __cdecl16far snd_stop_music(void)` | = XP01 1104:07E9 |
+| `1076:07F5` | `snd_stop_sfx` | `void __cdecl16far snd_stop_sfx(void)` | = XP01 1104:0837 |
+| `1076:080C` | `fatal_exit` | `void __cdecl16far fatal_exit(char *fmt, ...)` | = XP01 1104:084E; alles herunterfahren, Meldung ausgeben (NULL = keine), tc_exit |
+| `1076:088F` | `pal_set` | `void __cdecl16far pal_set(void *rgb, int start, int count)` | = XP01 1104:08D1; VGA + Schattenpalette DS:19E8 |
+| `1076:0907` | `ptrlist_append` | `int __cdecl16far ptrlist_append(void **list, void *p)` | = XP01 1104:097A |
+| `1076:093D` | `con_printf_wrap` | `void __cdecl16far con_printf_wrap(char *fmt, ...)` | = XP01 1104:09B0 |
+| `1076:094D` | `unpack_in_memory` | `void * __cdecl16far unpack_in_memory(void *src, long srclen, void *dst, long dstmax)` | = XP01 1104:09C0; RIB oder roh; dst NULL -> allozieren |
+| `1076:0C0E` | `fileinfo_alloc` |  | = XP01 1104:0C81; alloziert Puffer für file_load |
+| `1076:0CE5` | `file_load_into` | `long __cdecl16far file_load_into(char *name, void *buf, long max)` | = XP01 1104:0D58 |
+| `1076:0DF9` | `cmdline_option` | `char * __cdecl16far cmdline_option(char *name)` | = XP01 1104:0E6C; sucht Schalter in argv (Großschreibung); Rest-String |
+| `1076:0ECF` | `xalloc` | `void * __cdecl16far xalloc(long size)` | = XP01 1104:0F42; mem_alloc_huge_fill oder fatal „Zuwenig Hauptspeicher frei!“ |
+| `1076:0FA3` | `con_puts` |  | = XP01 1104:1016; dos_write(1, s, strlen) |
+| `1076:0FD2` | `file_exists` | `int __cdecl16far file_exists(char *name)` | = XP01 1104:1045 |
+| `1076:0FF8` | `file_seek_or_die` | `void __cdecl16far file_seek_or_die(char *name, int handle, long pos)` | = XP01 1104:106B |
+| `1076:1029` | `res_load_from_group` |  | = XP01 1104:109C; ptr_add + unpack_in_memory; UNVERIFIED Parameter |
+| `1076:107E` | `version_check` |  | = XP01 1104:10F1; /VERSION, RESOURCE\PRGVER.DAT |
+| `1076:161E` | `fgroup_close_file` | `void __cdecl16far fgroup_close_file(void *fg)` | = XP01 1104:16FC |
+| `1076:163D` | `fgroup_header_size` | `long __cdecl16far fgroup_header_size(void *fg)` | = XP01 1104:171B; n*12 + 8 |
+| `1076:1651` | `memgroup_size` | `long __cdecl16far memgroup_size(void *table, int i)` | = XP01 1104:172F; size[i] einer Speicher-Gruppe |
+| `1076:1680` | `memgroup_get` | `void * __cdecl16far memgroup_get(void *table, int i, void *buf, long max)` | = XP01 1104:175E |
+| `1076:16C7` | `memgroup_reloc` | `int __cdecl16far memgroup_reloc(void *table)` | = XP01 1104:17A5; Offsets -> Zeiger, "NULLPTR"-Einträge -> NULL |
+| `11E8:0004` | `vga_set_palette` | `void __cdecl16far vga_set_palette(void *rgb, int start, int count)` | = XP01 10D7:0008; 3C8h/3C9h, 6-Bit-Werte |
+| `11E8:0027` | `pal_scale` | `void __cdecl16far pal_scale(void *src, void *dst, int count, unsigned factor)` | = XP01 10D7:002B; min(63, (v*f>>8) + Bit7(v*f)); f=0 -> 0 |
+| `11E8:0143` | `reloc_offset_list` | `int __cdecl16far reloc_offset_list(long *table)` | = XP01 10D7:0147; 0-terminierte uint32-Offsets (rel. zur Tabelle) -> Far-Zeiger; Anzahl |
+| `11E8:01C5` | `reloc_offsets_nz` | `void __cdecl16far reloc_offsets_nz(void *base, long *table, int n)` | = XP01 10D7:01C9; wie oben, 0 bleibt NULL |
+| `11E8:021C` | `ptr_add` | `void * __cdecl16far ptr_add(void *p, long off)` | = XP01 10D7:0220; normalisiert |
+| `11E8:023F` | `mem_copy_huge` | `void __cdecl16far mem_copy_huge(void *src, void *dst, long n)` | = XP01 10D7:0243 |
+| `1215:0006` | `vga_wait_retrace_near` |  | = XP01 1DE4:0008; near; Register erhalten |
+| `1215:0256` | `image_add_rect` | `void __cdecl16far image_add_rect(void *img, int x, int y, int w, int h, int delta)` | = XP01 1DE4:0258 |
+| `1215:0287` | `copy_band_interlaced` | `void __cdecl16far copy_band_interlaced(void *src, void *dst, int w)` | = XP01 1DE4:0289; 64 Zeilen, Abstand 640, nach Retrace |
+| `1215:02E8` | `clear_band_interlaced` | `void __cdecl16far clear_band_interlaced(void *dst, int w)` | = XP01 1DE4:02EA |
+| `147F:0004` | `p2l_open` | `void __cdecl16far p2l_open(int music, int samples)` | = XP01 1E5C:0009; öffnet RESOURCE\PSMP2L.DAT, lädt die 3 Tabellen |
+| `147F:0171` | `p2l_free` | `void __cdecl16far p2l_free(void *p)` | = XP01 1E5C:0176 |
+| `147F:028A` | `p2l_get_c` | `void * __cdecl16far p2l_get_c(long idx, ...)` | = XP01 1E5C:028F; Tabelle DS:1EEA (16-Byte-Einträge); UNVERIFIED Parameter |
+| `147F:0567` | `p2l_load_entry` |  | = XP01 1E5C:056C; near; Eintrag lesen + ggf. RIB-entpacken (2E84) |
+| `147F:05DD` | `p2l_read_at` |  | = XP01 1E5C:05E2; near; seek + read (Fehler "P2L: Kann ...") |
+| `1604:1FD6` | `dirty_rect_blocks` |  | = XP01 2C3C:1FD6; near; Pixelrechteck -> Blockbereich (auf 320x200 begrenzt), CF=1 wenn leer |
+| `1604:226E` | `dirty_copy_spans` | `void __cdecl16far dirty_copy_spans(void *src, void *dst)` | = XP01 2C3C:226E |
+| `1604:2326` | `copy_rect_mark` | `void __cdecl16far copy_rect_mark(void *src, void *dst, int x, int y, int w, int h)` | = XP01 2C3C:2326 |
+| `1840:0430` | `scale_block` | `void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)` | = XP01 27C7:0430; UNVERIFIED Parameter |
+| `1888:0000` | `cursor_anim_reset` |  | = XP01 2819:00C0; near |
+| `1888:001B` | `input_build_event` |  | = XP01 2819:00DB; near; füllt Ereignis DS:19A6 (Typ), 19A8 (Shift), 19AA (Code), 19AC.. (Pos/Hotspot), 19B8 (Zone) |
+| `1888:00F0` | `input_get_event` | `void * __cdecl16far input_get_event(void)` | = XP01 2819:01B0; inkl. Tastaturübersetzung, BIOS 0040:0017 & 1F |
+| `1888:0150` | `zone_remove` | `void __cdecl16far zone_remove(void *zone)` | = XP01 2819:0210 |
+| `1888:01B0` | `cursor_save_bg` |  | = XP01 2819:0270; near; aus A000 in Puffer [DS:045A + (DS:0458^4)] |
+| `1888:01F6` | `cursor_clip` |  | = XP01 2819:02B6; near |
+| `1888:0278` | `cursor_draw` |  | = XP01 2819:0338; near; Farbe 0 transparent |
+| `1888:02BF` | `cursor_restore_bg` |  | = XP01 2819:037F; near |
+| `1888:02F8` | `cursor_restore_bg_cur` |  | = XP01 2819:03B8; near |
+| `1888:0349` | `cursor_draw_to` | `void __cdecl16far cursor_draw_to(void *shape, void *dst)` | = XP01 2819:0409; UNVERIFIED Parameter |
+| `1888:049F` | `kbd_set_keymap` | `void __cdecl16far kbd_set_keymap(unsigned char *scancodes12)` | = XP01 2819:055F |
+| `1888:04D0` | `kbd_gamekeys_mode` | `int __cdecl16far kbd_gamekeys_mode(int on)` | = XP01 2819:0590; <0 nur abfragen |
+| `1888:06E1` | `kbd_buffered_install` |  | = XP01 2819:07A1; near |
+| `1888:06F3` | `kbd_buffered_flush` |  | = XP01 2819:07B3; near |
+| `1888:0758` | `kbd_get_near` |  | = XP01 2819:0818; near |
+| `1888:08F0` | `zone_find_prev` |  | = XP01 2819:09E0; near |
+| `1888:0917` | `zone_unlink` |  | = XP01 2819:0A07; near |
+| `1888:0930` | `zone_push_front` |  | = XP01 2819:0A20; near |
+| `1888:09C0` | `cursor_show` | `int __cdecl16far cursor_show(void)` | = XP01 2819:0AB0 |
+| `1888:0A12` | `cursor_hide` | `int __cdecl16far cursor_hide(void)` | = XP01 2819:0B02 |
+| `1888:0A3A` | `cursor_hide_in_rect` | `int __cdecl16far cursor_hide_in_rect(int x, int y, int w, int h)` | = XP01 2819:0B2A |
+| `1888:0AAA` | `cursor_unfreeze` | `int __cdecl16far cursor_unfreeze(void)` | = XP01 2819:0B9A |
+| `1888:0B90` | `input_init` | `int __cdecl16far input_init(void)` | = XP01 2819:0C80; Maus da? (INT-33h-Vektor, Reset), Rückgabe DS:0394 |
+| `1888:0BFE` | `input_shutdown` | `void __cdecl16far input_shutdown(void)` | = XP01 2819:0CEE |
+| `1888:0C42` | `input_tick` |  | = XP01 2819:0D32; near |
+| `1888:0C89` | `mouse_read_accel` |  | = XP01 2819:0D79; near; INT 33h/0Bh + 05h, Beschleunigung, Teiler DS:047A/047C, Grenzen DS:03AA..03B0 |
+| `1888:0DAB` | `input_zones_and_anim` |  | = XP01 2819:0E9B; near; Zonen-Treffertest (Liste DS:0496), Cursorform/Animation |
+| `1888:1108` | `cursor_select_shape` |  | = XP01 2819:11F8; near |
+| `1888:11D3` | `cursor_move_overlap` |  | = XP01 2819:12C3; near; Neuzeichnen bei überlappender Bewegung |
+| `1888:1457` | `input_reset` |  | = XP01 2819:1547; near |
+| `19D4:000A` | `surf_get_image` | `void __cdecl16far surf_get_image(int x, int y, int w, int h, void *dst)` | = XP01 2B72:0008; schreibt w,h + Pixel |
+| `19D4:004A` | `surf_put_image` | `void __cdecl16far surf_put_image(int x, int y, void *img)` | = XP01 2B72:0048; deckend |
+| `19D4:0084` | `surf_put_image_part` | `void __cdecl16far surf_put_image_part(int x, int y, void *img, int sx, int sy, int w, int h)` | = XP01 2B72:0082 |
+| `19D4:010C` | `surf_clear` | `void __cdecl16far surf_clear(int color)` | = XP01 2B72:010A |
+| `19D4:0132` | `vga_wait_vretrace` | `void __cdecl16far vga_wait_vretrace(void)` | = XP01 2B72:0130; 3DAh Bit 3: Ende abwarten, dann Beginn |
+| `19D4:01E0` | `video_set_mode13` | `int __cdecl16far video_set_mode13(void)` | = XP01 2B72:020E; liefert alten Modus |
+| `19D4:01F6` | `surf_set` | `void __cdecl16far surf_set(void *desc)` | = XP01 2B72:0224; NULL -> A000:0000, 320x200 |
+| `19D4:023C` | `vga_detect` | `int __cdecl16far vga_detect(void)` | = XP01 2B72:02AC; INT 10h/1Bh; <0 = keine VGA |
+| `1AB4:0060` | `psm_link_module` |  | = XP01 2975:0060; near; Modulkopf prüfen (5 Wörter + "NS"), relozieren, Stubs patchen |
+| `1AB4:00F6` | `psm_unlink_stubs` |  | = XP01 2975:00F6; near; Stubs wieder auf 2975:0110 |
+| `1B07:0E57` | `timer_reconfigure` |  | = XP01 29C8:0E57; near; CX = Feature-Flags -> wählt Handlerkette (CS:009C/009E/00BE/00DC/00E2...) |
+| `1B07:11DA` | `timer_set_cb_stack` | `long __cdecl16far timer_set_cb_stack(void *stack_top)` | = XP01 29C8:11DA; NULL -> Slots löschen |
+| `1B07:12A8` | `timer_slot_clear` | `long __cdecl16far timer_slot_clear(int slot)` | = XP01 29C8:12A8 |
+| `1B07:12D0` | `timer_slot_set_internal` |  | = XP01 29C8:12D0; near; BX = Slot (10 Byte ab CS:0116), AX = Rate, [BP+8] = Rückruf |
+| `1B07:1402` | `timer_slot_set` | `long __cdecl16far timer_slot_set(int slot, void *callback, int rate)` | = XP01 29C8:1402; Rate in 1/100 s (Teiler von 11930 PIT) |
+| `1B07:1429` | `timer_set_hook17a` | `long __cdecl16far timer_set_hook17a(void *fn)` | = XP01 29C8:1429; UNVERIFIED Zweck |
+| `1B07:1461` | `timer_set_hook188` | `long __cdecl16far timer_set_hook188(void *fn)` | = XP01 29C8:1461; UNVERIFIED Zweck |
+| `1B07:14BB` | `timer_catch_up` |  | = XP01 29C8:14BB; near; aufgelaufene Takte CS:00CC/00CE auf Zählerblock und Slots verteilen |
+| `1B07:15CC` | `tdrv_exclusive_rate` |  | = XP01 29C8:15CC; Treiber-API: AX = PIT-Teiler, ES:BX = Rückruf (exklusiv); AX=0 beendet |
+| `1B07:166D` | `timer_set_base_rate` | `int __cdecl16far timer_set_base_rate(unsigned pit_divisor)` | = XP01 29C8:166D; < 100 ignoriert |
+| `1B07:170F` | `timer_set_counters` | `void * __cdecl16far timer_set_counters(void *block)` | = XP01 29C8:170F; Block: ms, 3x 1/120 s, 4x 1/100 s, 4x 1/10 s (Wörter) |
+| `1B07:17F4` | `timer_calib_once` |  | = XP01 29C8:17F4; near |
+| `1B07:184F` | `timer_calibrate` | `int __cdecl16far timer_calibrate(void)` | = XP01 29C8:184F; Schleifendurchläufe je 0x4000 PIT-Takte (8 Messungen gemittelt) |
+| `1B07:1883` | `timer_init` | `void __cdecl16far timer_init(void)` | = XP01 29C8:1883; BIOS-Tick-Schleife (CS:019F), INT 8 umbiegen, kalibrieren -> CS:00AA, CS:0092 = /2 |
+| `1B07:18FB` | `timer_shutdown` | `int __cdecl16far timer_shutdown(void)` | = XP01 29C8:18FB; PIT0 = 65536, INT 8 zurück, Lautsprecher aus |
+| `1B07:1965` | `timer_watchdog` | `int __cdecl16far timer_watchdog(void)` | = XP01 29C8:1965; IRQ ausgeblieben + PIT steht -> PIT neu laden |
+| `1B07:1A20` | `cpu_speed_index` | `int __cdecl16far cpu_speed_index(int bios_ticks)` | = XP01 29C8:1A20; von XP01 nicht aufgerufen |
+| `1CEC:0003` | `dos_open` | `int __cdecl16far dos_open(char *name, int mode)` | = XP01 2FF3:0005; INT 21h/3Dh; merkt Handle in CS:0108 |
+| `1CEC:0038` | `dos_create` | `int __cdecl16far dos_create(char *name, int attr)` | = XP01 2FF3:003A; INT 21h/3Ch; merkt Handle |
+| `1CEC:006F` | `dos_close` | `int __cdecl16far dos_close(int handle)` | = XP01 2FF3:0071; INT 21h/3Eh; trägt Handle aus |
+| `1CEC:009D` | `dos_read` | `int __cdecl16far dos_read(int handle, void *buf, unsigned n)` | = XP01 2FF3:009F; INT 21h/3Fh |
+| `1CEC:00BC` | `dos_write` | `int __cdecl16far dos_write(int handle, void *buf, unsigned n)` | = XP01 2FF3:00BE; INT 21h/40h; n=0 -> 0 |
+| `1CEC:00DF` | `dos_close_all` | `void __cdecl16far dos_close_all(void)` | = XP01 2FF3:00E1; schließt alle gemerkten Handles |
+| `1CEC:014C` | `dos_seek` | `long __cdecl16far dos_seek(int handle, long pos)` | = XP01 2FF3:01AA; INT 21h/4200h (ab Dateianfang) |
+| `1D03:0007` | `dos_file_size` | `long __cdecl16far dos_file_size(char *name)` | = XP01 3017:0015; FindFirst (Attr 17h) mit eigener DTA; Größe oder -Fehlercode |
+| `1D1A:000C` | `video_set_mode` | `void __cdecl16far video_set_mode(int mode)` | = XP01 3035:0004; INT 10h/00h; mode 8 = Hercules (CRTC 3B4, Tabelle ab 3035:003D, BIOS 0449=7) |
+| `1D22:000A` | `wstrlen` | `int __cdecl16far wstrlen(short *s)` | = XP01 3044:000C; Anzahl 16-Bit-Wörter bis 0-Wort |
+| `1D22:0030` | `str_rfind` | `char * __cdecl16far str_rfind(char *s, char c)` | = XP01 3044:0032; letztes c; nicht gefunden -> s+strlen(s); leer -> s |
+| `1D22:0060` | `str_find_index` | `int __cdecl16far str_find_index(char *s, char c)` | = XP01 3044:0090; Index von c bzw. strlen(s) |
+| `1D22:008A` | `str_copy_n` | `void __cdecl16far str_copy_n(char *src, char *dst, unsigned n)` | = XP01 3044:00BA; kopiert min(strlen+1, n) Bytes |
+| `1D22:00B8` | `str_copy` | `void __cdecl16far str_copy(char *src, char *dst)` | = XP01 3044:00E8 |
+| `1D22:00DE` | `str_cmp` | `int __cdecl16far str_cmp(char *a, char *b)` | = XP01 3044:010E; -1/0/1, vergleicht bis min(Länge+1) |
+| `1D22:021C` | `str_upper` | `char * __cdecl16far str_upper(char *s)` | = XP01 3044:0272; In-place über Tabelle 3044:0172 (CP437, Umlaute -> Großbuchstaben) |
+| `1D22:0240` | `str_len` | `int __cdecl16far str_len(char *s)` | = XP01 3044:0296 |
+| `1D47:000A` | `mem_set` | `void __cdecl16far mem_set(void *dst, char v, unsigned n)` | = XP01 306F:0000 |
+| `1D47:0028` | `mem_copy` | `void __cdecl16far mem_copy(void *src, void *dst, unsigned n)` | = XP01 306F:001E; Quelle zuerst! |
+| `1D47:004C` | `mem_cmp_len` | `int __cdecl16far mem_cmp_len(void *a, void *b, int n)` | = XP01 306F:0042; Länge des gleichen Präfixes (n<0: rückwärts), UNVERIFIED Details |
+| `1D4F:0036` | `heap_setup_internal` |  | = XP01 307D:0036; near; DOS 4Ah (Programmblock verkleinern), Kopf in DGROUP:0000.. |
+| `1D4F:0300` | `heap_alloc_internal` |  | = XP01 307D:0300; near; AX = Größe (Einheit UNVERIFIED, vermutlich Bytes) -> ES = Blockkopf |
+| `1D4F:0720` | `mem_free` | `int __cdecl16far mem_free(void *p)` | = XP01 307D:0720; prüft Zeiger, gibt frei |
+| `1D4F:0750` | `mem_alloc` | `void * __cdecl16far mem_alloc(unsigned size)` | = XP01 307D:0750; ohne Füllen; Ergebnis seg:0000 |
+| `1D4F:0790` | `mem_alloc_huge_fill` | `void * __cdecl16far mem_alloc_huge_fill(long size)` | = XP01 307D:07D0; > 64 KB möglich, füllt |
+| `1D4F:0800` | `mem_free2` | `int __cdecl16far mem_free2(void *p)` | = XP01 307D:0840; wie mem_free (zweiter Einstieg, Unterschied UNVERIFIED) |
+| `1DD1:000A` | `tc_exit` | `void __cdecl16far tc_exit(int code)` | = XP01 310A:0005; atexit-Tabelle DGROUP:2FA8 (32), Zähler 18BC; Hooks 18B0/18B4/18B8; dann _exit |
+| `1DD1:003D` | `tc_atexit` | `int __cdecl16far tc_atexit(void *fn)` | = XP01 310A:0038 |
+
+### Modul 105C: XP00-Hauptprogramm (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `105C:0008` | `xp00_main` | `void __cdecl16far xp00_main(void)` | Schalter /JUKEBOX, "/?"-Scherz, SAVEGAME.SAV vorhanden -> "Altes Spiel fortsetzen" |
+| `105C:00BF` | `xp00_exit` |  | UNVERIFIED |
+| `105C:00E4` | `xp00_load_cfg` |  | SAVEGAME.CFG lesen |
+
+### Modul 1311: Intro, Hauptmenü, Jukebox (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1311:0002` | `intro_poll_abort` |  | Taste/Klick -> Abbruch |
+| `1311:001E` | `intro_fade_step` |  | pal_scale + Retrace + pal_set |
+| `1311:0056` | `intro_fade` |  | UNVERIFIED Richtung/Parameter |
+| `1311:0134` | `intro_show_image` |  | INTROS-Eintrag laden, Palette, einblenden |
+| `1311:0342` | `main_menu` | `int __cdecl16far main_menu(void)` | "Neues Spiel beginnen" / "Altes Spiel fortsetzen" / "Spiel sofort beenden" |
+| `1311:059D` | `intro_sequence` | `void __cdecl16far intro_sequence(void)` | Logos, Musik, Titel, Menü |
+| `1311:0789` | `jukebox` | `void __cdecl16far jukebox(void)` | "Willkommen zur Bifi-Jukebox!" |
+| `1311:0BB5` | `outro_sequence` |  | UNVERIFIED |
+| `1311:0DBF` | `dev_load_panel_idc` |  | Entwickler: RESOURCE.TMP\PANEL0.IDC/BOX |
+| `1311:0E38` | `credits_sequence` |  | UNVERIFIED (INTROS-Eintrag 8) |
 
