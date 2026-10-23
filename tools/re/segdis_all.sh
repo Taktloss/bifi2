@@ -8,5 +8,5 @@ grep -E '^CODE' "$here/re/symbols/$p.segments.txt" | awk '{print $2}' | cut -d: 
   S=$(echo "$s" | tr a-f A-F)
   python3 "$here/tools/re/segdis.py" "$here/re/private/unpacked/$p.unp.exe" "$S" \
     --segments "$here/re/symbols/$p.segments.txt" --ghidra "$here/re/private/${p}_funcs2.txt" \
-    --auto --sweep > "$here/re/private/asm/$p/$S.sd.asm"
+    --names "$here/re/symbols/$p.names.txt" --auto --sweep > "$here/re/private/asm/$p/$S.sd.asm"
 done

@@ -37,6 +37,8 @@ def main():
     ap.add_argument("--size", type=lambda x: int(x, 16), default=None,
                     help="Segmentgröße (hex); sonst aus --segments bzw. 64 KB")
     ap.add_argument("--segments", help="Segmentliste (re/symbols/*.segments.txt): Größe = Blockende + 1")
+    ap.add_argument("--names", action="append", default=[],
+                    help="Namensdatei(en) (re/symbols/*.names.txt) für Aufrufziel-Kommentare")
     a = ap.parse_args()
 
     img = MZ(a.exe).image
@@ -157,6 +159,45 @@ def main():
             break
         run(new)
 
+    names = {}
+    for nf in a.names:
+        for line in open(nf, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.split()
+            if ":" in parts[0] and len(parts) > 1:
+                sg, of = (int(x, 16) for x in parts[0].split(":"))
+                names[(sg, of)] = parts[1].lstrip("@")
+    if a.ghidra:
+        for line in open(a.ghidra, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.split()
+            sg, of = (int(x, 16) for x in parts[0].split(":"))
+            names.setdefault((sg, of), parts[2])
+
+    def annotate(ins):
+        """Kommentar: Namen von Aufrufzielen, Ghidra-Segment bei Segmentkonstanten."""
+        mn, ops = ins.mnemonic, ins.operands
+        if mn == "lcall" and len(ops) == 2 and ops[0].type == X86_OP_IMM:
+            g = ((ops[0].imm & 0xFFFF) + 0x1000, ops[1].imm & 0xFFFF)
+            return "; %04X:%04X %s" % (g[0], g[1], names.get(g, ""))
+        if mn == "call" and ops and ops[0].type == X86_OP_IMM:
+            g = (a.seg, ops[0].imm & 0xFFFF)
+            return "; %s" % names.get(g, "") if g in names else ""
+        if mn == "mov" and len(ops) == 2 and ops[1].type == X86_OP_IMM and ins.op_str[:2] in ("ax", "bx", "cx", "dx"):
+            v = ops[1].imm & 0xFFFF
+            off = ins.address
+            # Relokierte Segmentkonstante? (Fixup an Operandenposition)
+            if (base + off + ins.size - 2) in relocs:
+                return "; Segment %04X" % (v + 0x1000)
+        if mn == "push" and ops and ops[0].type == X86_OP_IMM and (base + ins.address + ins.size - 2) in relocs:
+            return "; Segment %04X" % ((ops[0].imm & 0xFFFF) + 0x1000)
+        return ""
+
+    mz = MZ(a.exe)
+    relocs = set(sg * 16 + of for sg, of in mz.relocs)
+
     out = sys.stdout
     pc = 0
     while pc < size:
@@ -164,7 +205,9 @@ def main():
             out.write("%s_%04x:\n" % (labels[pc], pc))
         if pc in insns:
             ins = insns[pc]
-            out.write("%04X:%04X  %-20s %s %s\n" % (a.seg, pc, ins.bytes.hex(), ins.mnemonic, ins.op_str))
+            note = annotate(ins)
+            out.write("%04X:%04X  %-20s %s %s%s\n" % (a.seg, pc, ins.bytes.hex(), ins.mnemonic, ins.op_str,
+                                                     ("    " + note) if note else ""))
             pc += ins.size
         else:
             start = pc
