@@ -97,8 +97,12 @@
   CFG-Seed beim Start, Laden/Speichern).
 - Kandidat Original-Bug: Dialog-Merker `DS:2BEA…` werden nicht gespeichert.
 
+- Verb-/Objektsteuerung `docs/modules/verbs.md`; NOD-Wegegraphen + Wegsuche, OMP ungenutzt,
+  `DS:2D08` = Raummusik; Labyrinth-Wegweiser (`2746`); PSMP2L (Samples/Patterns/Stücke),
+  PSMDRV (Modulköpfe, Stubtabellen), PRGVER (Versionstext, `/VERSION`).
+
 ### Nächste Schritte
-1. Zustandsautomat Verb/Objekt (`19B6`, `DS:2D3A`), Inventar/Leiste (`1751`).
-2. NOD/Laufen (`15DC`), OMP/Labyrinth (`2746`), PSMP2L-Tabellen, PSMDRV, PRGVER.
-3. Raummodule einzeln (Variablen `DS:2B98…`, Aktionen, Dialogereignisse) → GAMELOGIC.md.
+1. Raummodule einzeln (Variablen `DS:2B98…`, Aktionen, Dialogereignisse) → GAMELOGIC.md.
+2. ANI-Interpreter (`13F7`) und Sprite-/Objektverwaltung (`16E3`, `1F48`) vervollständigen.
+3. Phase 5 vorbereiten: MUS-/DMA-Treiber disassemblieren (Abspielverhalten).
 4. Vor Phase 6 Architektur mit Nutzer abstimmen.

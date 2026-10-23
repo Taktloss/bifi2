@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (449 Einträge)
+## XP01 (474 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -504,9 +504,9 @@ Kennung[16], dann 3x (uint32 Offset, uint32 Anzahl, uint32 Größe) bei +10/+1C/
 | `1E5C:0009` | `p2l_open` | `void __cdecl16far p2l_open(int music, int samples)` | öffnet RESOURCE\PSMP2L.DAT, lädt die 3 Tabellen |
 | `1E5C:0119` | `p2l_close` | `void __cdecl16far p2l_close(void)` |  |
 | `1E5C:0176` | `p2l_free` | `void __cdecl16far p2l_free(void *p)` |  |
-| `1E5C:0191` | `p2l_get_b` | `void * __cdecl16far p2l_get_b(long idx, void *buf, long max)` | Tabelle DS:1EEE (12-Byte-Einträge), Anzahl Kopf+20 |
-| `1E5C:0210` | `p2l_get_a` | `void * __cdecl16far p2l_get_a(long idx, void *buf, long max)` | Tabelle DS:1EE6, Anzahl Kopf+14 |
-| `1E5C:028F` | `p2l_get_c` | `void * __cdecl16far p2l_get_c(long idx, ...)` | Tabelle DS:1EEA (16-Byte-Einträge); UNVERIFIED Parameter |
+| `1E5C:0191` | `p2l_get_b` | `void * __cdecl16far p2l_get_b(long idx, void *buf, long max)` | Tabelle B (PLX), Anzahl Kopf+20 (=0) |
+| `1E5C:0210` | `p2l_get_a` | `void * __cdecl16far p2l_get_a(long idx, void *buf, long max)` | Tabelle A (SM8-Samples), Index < Kopf+14 (50) |
+| `1E5C:028F` | `p2l_get_song` | `void * __cdecl16far p2l_get_song(long idx, void *buf, long max)` | Tabelle C: Stück + PLX + 8 Samples zusammensetzen |
 | `1E5C:049A` | `p2l_get_c2` |  | UNVERIFIED |
 | `1E5C:056C` | `p2l_load_entry` |  | near; Eintrag lesen + ggf. RIB-entpacken (2E84) |
 | `1E5C:05E2` | `p2l_read_at` |  | near; seek + read (Fehler "P2L: Kann ...") |
@@ -514,7 +514,7 @@ Kennung[16], dann 3x (uint32 Offset, uint32 Anzahl, uint32 Größe) bei +10/+1C/
 ### Modul 2975: PSM-Treiberanbindung (Assembler). Stub-Tabellen (je 5 Byte, zur Laufzeit
 
 durch "jmp far" in den Treiber aus PSMDRV.DAT ersetzt): SND ab 2975:0122, MUS ab 0212,
-weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
+DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
@@ -525,11 +525,11 @@ weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs
 | `2975:01E5` | `psm_snd_shutdown` | `void __cdecl16far psm_snd_shutdown(void)` |  |
 | `2975:0267` | `psm_mus_init` | `int __cdecl16far psm_mus_init(void *module, ...)` |  |
 | `2975:02D4` | `psm_mus_shutdown` | `void __cdecl16far psm_mus_shutdown(void)` |  |
-| `2975:0348` | `psm_mod3_init` | `int __cdecl16far psm_mod3_init(void *module, ...)` | UNVERIFIED (DMA?) |
-| `2975:03A9` | `psm_mod3_shutdown` | `void __cdecl16far psm_mod3_shutdown(void)` |  |
-| `2975:0459` | `psm_mod4_init` | `int __cdecl16far psm_mod4_init(void *module, ...)` | UNVERIFIED (DTC?) |
-| `2975:04BA` | `psm_mod4_init2` |  | UNVERIFIED |
-| `2975:050B` | `psm_mod4_shutdown` | `void __cdecl16far psm_mod4_shutdown(void)` |  |
+| `2975:0348` | `psm_dtc_init` | `int __cdecl16far psm_dtc_init(void *module, ...)` | Stubs DTC 2975:0302 |
+| `2975:03A9` | `psm_dtc_shutdown` | `void __cdecl16far psm_dtc_shutdown(void)` |  |
+| `2975:0459` | `psm_dma_init` | `int __cdecl16far psm_dma_init(void *module, ...)` | Stubs DMA 2975:03D2 |
+| `2975:04BA` | `psm_dma_init2` |  | UNVERIFIED |
+| `2975:050B` | `psm_dma_shutdown` | `void __cdecl16far psm_dma_shutdown(void)` |  |
 
 ### Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
 
@@ -681,6 +681,36 @@ weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs
 | `19B6:0C7A` | `object_select` |  | near |
 | `19B6:0E8E` | `cursor_next_zone` |  | near; Tab |
 | `19B6:0FB3` | `input_process` | `int __cdecl16far input_process(void)` | Verb-/Objektauswahl, Tastenkürzel |
+| `19B6:064B` | `verb_cancel_running` |  | near; Abbruch-Rückruf DS:2D66 bei Modus >= 4, dann Reset |
+| `19B6:068A` | `walk_to_object` |  | near; Zonenwort +10 auswerten, walk_start |
+| `19B6:0768` | `verb_check_second` |  | near; Ereignis 8 / 0x2030 |
+| `19B6:07EF` | `verb_start_walk` |  | near; Modus 4/5/6 |
+| `19B6:085E` | `verb_apply_result` |  | near; Rückgabe 8..12 -> DS:2D46-Bits |
+| `19B6:08A7` | `verb_on_arrival` |  | near; Ausführen (Ereignis 4/0x20/0x80) |
+| `19B6:098D` | `verb_poll` |  | near; Modus-abhängige Prüfung je Bild |
+| `19B6:0DB0` | `room_exit_index` |  | near; Ausgangskennung -> Index+1 in Raumtabelle |
+| `19B6:0DE4` | `zone_find_by_id` |  | near; MBX-Zone mit Kennung (\|0x8000) |
+| `19B6:0E40` | `zone_next_nonexit` |  | near; für Tab |
+| `15DC:000E` | `nod_find_node` |  | near; Knoten mit Kennung suchen (rückwärts) |
+| `15DC:0039` | `sprite_layer_unlink` |  | near; Figur aus Ebenenliste RDO+18 lösen |
+| `15DC:0164` | `sprite_layer_link` |  | near |
+| `15DC:01C3` | `actor_set_dir_frames` |  | near; Bildbereich je Richtung, Spiegelung (Flag 40h) |
+| `15DC:025E` | `actor_set_mirror` |  | near |
+| `15DC:02C6` | `actor_face` |  | near; Richtung 3..6 setzen |
+| `15DC:0300` | `nod_relax` |  | near, rekursiv; Kürzeste-Wege-Baum zum Ziel |
+| `15DC:03D1` | `walk_next_edge` |  | near; nächste Kante, Schrittweite, Richtung 3..6 |
+
+### Modul 2746: Labyrinth (C). Doku: docs/modules/rooms.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `2746:0016` | `maze_hint` |  | Dialog DS:18AC[Richtung] |
+| `2746:006E` | `maze_enter_prison` |  | DS:2BCF/2BCE setzen |
+| `2746:00A4` | `maze_relax_exit` |  | near |
+| `2746:00F6` | `maze_flood` |  | near, rekursiv |
+| `2746:0188` | `maze_compute_dirs` |  | near |
+| `2746:01FE` | `maze_init` |  | near |
+| `2746:0226` | `maze_room_handler` | `void __cdecl16far maze_room_handler(void)` |  |
 
 ## XP00 (142 Einträge)
 
