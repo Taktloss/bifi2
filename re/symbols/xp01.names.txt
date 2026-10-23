@@ -374,3 +374,33 @@
 1F48:01A1  ani_sprite_reset       void __cdecl16far ani_sprite_reset(void *spr, int seg)
 1F48:0260  ani_room_bind          void __cdecl16far ani_room_bind(void *arg)  # ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen
 1F48:082B  room_kind              int __cdecl16far room_kind(void)  # Art (+07) des aktuellen Raums
+
+# ---- Modul 1EE6: Spielstand/Optionen (C). Doku: docs/formats/savegame.md
+1EE6:000E  cfg_checksum           # near; rnd_seed(+0A); acc=Seed; 5 Wörter: acc+=w; acc*=0x3E5
+1EE6:0079  savegame_load_all      void __cdecl16far savegame_load_all(void)  # SAVEGAME.CFG + SAVEGAME.SAV (falls vorhanden und gültig)
+1EE6:023F  savegame_write         void __cdecl16far savegame_write(void)  # nur wenn DS:180E; Seed = BIOS-Ticks
+1EE6:0371  cfg_write              void __cdecl16far cfg_write(void)  # nur wenn DS:1F2E
+1EE6:0444  savegame_save          void __cdecl16far savegame_save(void)  # Zustand nach 3374:0014.. packen, schreiben
+1EE6:050F  savegame_goto_loaded   void __cdecl16far savegame_goto_loaded(void)  # DS:200C = 5Bh, DS:200A = 1
+1EE6:0523  savegame_restore       # near; Zustand aus 3374 zurück (letzter Block nur 0x3A Byte!)
+1EE6:05D3  mouse_speed_apply      void __cdecl16far mouse_speed_apply(void)  # DS:17CE -> DS:047A/047C
+
+# ---- Modul 1060: Hauptprogramm (C)
+1060:000A  xp01_main              void __cdecl16far xp01_main(void)  # Hauptschleife über Raumtabelle 3181
+1060:02CF  game_init_resources    # near; DIALOG/BFROOM/GLOBAL.ANI laden, Debugflags
+1060:04BF  main_special_state     # Sonderzustände der Raumtabelle (Art 1..5); UNVERIFIED
+1060:054A  main_room_repeat       # near
+1060:05A3  main_room_back         # near
+1060:05BA  optname_decode         # near; Baustein decodieren (a=rückwärts, b=-1, c=Großbuchstabe)
+1060:067C  optname_check          # near; "#"+A+B in argv? -> Flag
+1060:06C7  debug_flags_from_cmdline int __cdecl16far debug_flags_from_cmdline(void)  # docs/modules/debugflags.md
+
+# ---- Modul 1000: Turbo-C-Startup (modifiziert "Palladix")
+1000:0000  c0_entry               # Startup: PSP/Umgebung, Heap, main() über DS:19BE?, exit
+1000:0118  c0_exit_dos            # INT 21h/4Ch
+1000:01C8  tc_lxmul               # 32-Bit-Multiplikation (LXMUL@)
+1000:0290  tc_lxlsh               # LXLSH@
+1000:02B1  tc_lxrsh               # LXRSH@
+1000:02D1  tc_lxursh              # LXURSH@
+1000:02F2  tc_ldiv                # LDIV@/LUDIV@ UNVERIFIED Variante
+1000:055C  video_detect_bios      # INT 10h, "COMPAQ"-Prüfung (UNVERIFIED Zweck)

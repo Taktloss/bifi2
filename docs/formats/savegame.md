@@ -1,0 +1,53 @@
+# Spielstand (SAVEGAME.SAV) und Optionen (SAVEGAME.CFG)
+
+Belege: XP01 `1EE6:023F` (SAV schreiben), `1EE6:0079` (beide laden), `1EE6:0371` (CFG
+schreiben), `1EE6:0444` (Zustand packen), `1EE6:0523` (Zustand entpacken), `1EE6:000E`
+(CFG-Prüfsumme), `1EE6:05D3` (Mausgeschwindigkeit). Dateien im Programmverzeichnis
+(`*`-Präfix im Namen = Programmverzeichnis, `path_make`).
+
+Es gibt **einen** Spielstand (keine Slots). Beide Dateien sind unverschlüsselt, aber mit
+Prüfsummen versehen, deren Startwerte aus dem Spiel-Zufallsgenerator stammen.
+**Wichtig für den Port:** Speichern und Laden setzen den globalen Zufallsgenerator neu
+(`rnd_seed`), beim Speichern mit dem BIOS-Tickzähler (`0040:006C`). Der weitere Spielverlauf
+hängt damit vom Speicherzeitpunkt ab; für bitgenaue Tests muss dieser Wert einspeisbar sein.
+
+## SAVEGAME.SAV (0xD15 = 3349 Byte)
+Puffer = Far-Segment `3374:0000` (wird vor dem Laden genullt).
+
+| Offset | Typ | Inhalt |
+|---|---|---|
+| 000 | 8 Byte | `"BiFiSAV\0"` (Wörter 6942 6946 4153 0056) |
+| 008 | uint16 | `DS:17E4` (UNVERIFIED Bedeutung, auch in CFG) |
+| 00A | uint32 | Seed = BIOS-Ticks beim Speichern |
+| 00E | int32 | Summe: `rnd_range(1, 0xFFFE)` (nach `rnd_seed(Seed)`) + Σ vorzeichenbehaftete Wörter 014…D13 |
+| 012 | uint16 | XOR: zweites `rnd_range(1, 0xFFFE)` ^ alle Wörter 014…D13 |
+| 014 | 0x4E | `DS:2B98…2BE5` Spielvariablen |
+| 062 | 0xB80 | `DS:2018…2B97` Raumzustände (92 × 32 Byte, Raum n bei `2018 + 32n`) |
+| BE2 | 8 | `DS:2010…2017` Raumverlauf (Zähler + Raumnummern) |
+| BEA | 0x30 | `DS:176E…179D` Spielfigur |
+| C1A | 0xFA | `DS:1662…175B` beim Speichern; **beim Laden nur 0x3A Byte** (`1662…169B`) zurück |
+| D14 | 1 | 0 |
+
+Prüfung beim Laden: Kennung, Summe und XOR müssen stimmen, sonst Abbruch mit Meldung
+`DS:17E6`. Die Summe nutzt `cwd` (Vorzeichenerweiterung) je Wort.
+Vor dem Speichern (`1EE6:0444`) wird der aktuelle Raum (`DS:200E`) per `1F48:0611`
+gesichert und auf den Verlauf gelegt; nach dem Laden (`1EE6:0523`) wird der oberste
+Verlaufseintrag zum Zielraum (`DS:200C`), `DS:200A = -1`.
+
+## SAVEGAME.CFG (0x1D = 29 Byte)
+| Offset | Typ | Inhalt |
+|---|---|---|
+| 00 | 8 Byte | `"BiFiCFG\0"` |
+| 08 | uint16 | `DS:17E4` |
+| 0A | uint32 | Seed = BIOS-Ticks beim Schreiben |
+| 0E | uint32 | Prüfsumme (s. u.) |
+| 12 | uint16 | Mausgeschwindigkeit `DS:17CE` (0–4) |
+| 14 | 8 Byte | Optionen `DS:175C…1763` (UNVERIFIED Felder) |
+| 1C | 1 | 0 |
+
+Prüfsumme (`1EE6:000E`): `rnd_seed(Seed)`; `acc = Seed`; für die 5 Wörter ab Offset 12:
+`acc += w` (32 Bit, ohne Vorzeichen), `acc *= 0x3E5` (32 Bit). Ergebnis = `acc`.
+(Auch hier wird der Zufallsgenerator neu gesetzt.)
+
+Mausgeschwindigkeit → Teiler (`DS:047A` x, `DS:047C` y, siehe [input.md](../modules/input.md)):
+0 → 10/10, 1 → 20/20 („normal“, Standard bei ungültigem Wert), 2 → 40/40, 3 → 20/40, 4 → 40/20.
