@@ -488,7 +488,7 @@
 1751:0B06  panel_text             void __cdecl16far panel_text(char *s)  # Statuszeile
 1751:0B93  panel_text_clear       void __cdecl16far panel_text_clear(void)
 
-# ---- Modul 1C5E: Optionsmenü "Spieloptionen" (C)
+# ---- Modul 1C5E: Optionsmenü (C)
 1C5E:0009  options_draw_frame     # UNVERIFIED
 1C5E:00BD  options_confirm        int __cdecl16far options_confirm(void)  # Ja/Nein-Abfrage; UNVERIFIED
 1C5E:0436  options_menu           void __cdecl16far options_menu(void)  # Musik, Maus, Text, Spielerbewegung, Speichern, Laden, Beenden

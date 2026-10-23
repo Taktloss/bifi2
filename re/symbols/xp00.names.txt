@@ -131,7 +131,7 @@
 1DD1:003D  tc_atexit              int __cdecl16far tc_atexit(void *fn)  # = XP01 310A:0038
 
 # ---- Modul 105C: XP00-Hauptprogramm (C)
-105C:0008  xp00_main              void __cdecl16far xp00_main(void)  # Schalter /JUKEBOX, "/?"-Scherz, SAVEGAME.SAV vorhanden -> "Altes Spiel fortsetzen"
+105C:0008  xp00_main              void __cdecl16far xp00_main(void)  # Schalter /JUKEBOX und /?; mit SAVEGAME.SAV zusätzlicher Menüpunkt Fortsetzen
 105C:00BF  xp00_exit              # UNVERIFIED
 105C:00E4  xp00_load_cfg          # SAVEGAME.CFG lesen
 
@@ -140,9 +140,9 @@
 1311:001E  intro_fade_step        # pal_scale + Retrace + pal_set
 1311:0056  intro_fade             # UNVERIFIED Richtung/Parameter
 1311:0134  intro_show_image       # INTROS-Eintrag laden, Palette, einblenden
-1311:0342  main_menu              int __cdecl16far main_menu(void)  # "Neues Spiel beginnen" / "Altes Spiel fortsetzen" / "Spiel sofort beenden"
+1311:0342  main_menu              int __cdecl16far main_menu(void)  # Hauptmenü: Neu / Fortsetzen / Beenden
 1311:059D  intro_sequence         void __cdecl16far intro_sequence(void)  # Logos, Musik, Titel, Menü
-1311:0789  jukebox                void __cdecl16far jukebox(void)  # "Willkommen zur Bifi-Jukebox!"
+1311:0789  jukebox                void __cdecl16far jukebox(void)  # versteckte Musikauswahl
 1311:0BB5  outro_sequence         # UNVERIFIED
 1311:0DBF  dev_load_panel_idc     # Entwickler: RESOURCE.TMP\PANEL0.IDC/BOX
 1311:0E38  credits_sequence       # UNVERIFIED (INTROS-Eintrag 8)

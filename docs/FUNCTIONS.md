@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (735 Einträge)
+## XP01 (739 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -607,7 +607,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1751:0B06` | `panel_text` | `void __cdecl16far panel_text(char *s)` | Statuszeile |
 | `1751:0B93` | `panel_text_clear` | `void __cdecl16far panel_text_clear(void)` |  |
 
-### Modul 1C5E: Optionsmenü "Spieloptionen" (C)
+### Modul 1C5E: Optionsmenü (C)
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
@@ -988,6 +988,15 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1D22:0303` | `menu_clear` | `void __cdecl16far menu_clear(void *menu)` | Auswahlmenü DS:058A |
 | `1D22:048B` | `menu_add_option` | `void __cdecl16far menu_add_option(void *menu, char *text)` | text_flatten + Umbruch |
 
+### Modul 1B7E: Bildübergänge, Textboxen, Speicherhandles (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1B7E:0186` | `draw_frame_bars` |  | 4 Balken vom Rand (surf_put_image_part) |
+| `1B7E:0215` | `room_transition` | `void __cdecl16far room_transition(int colormask)` | docs/modules/frameloop.md |
+| `1B7E:0570` | `text_draw_centered` |  | UNVERIFIED Parameter |
+| `1B7E:0B48` | `handle_check` |  | "Zugriff auf NULL!" |
+
 ## XP00 (142 Einträge)
 
 ### Module (aus XP01 übertragen)
@@ -1128,7 +1137,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `105C:0008` | `xp00_main` | `void __cdecl16far xp00_main(void)` | Schalter /JUKEBOX, "/?"-Scherz, SAVEGAME.SAV vorhanden -> "Altes Spiel fortsetzen" |
+| `105C:0008` | `xp00_main` | `void __cdecl16far xp00_main(void)` | Schalter /JUKEBOX und /?; mit SAVEGAME.SAV zusätzlicher Menüpunkt Fortsetzen |
 | `105C:00BF` | `xp00_exit` |  | UNVERIFIED |
 | `105C:00E4` | `xp00_load_cfg` |  | SAVEGAME.CFG lesen |
 
@@ -1140,9 +1149,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1311:001E` | `intro_fade_step` |  | pal_scale + Retrace + pal_set |
 | `1311:0056` | `intro_fade` |  | UNVERIFIED Richtung/Parameter |
 | `1311:0134` | `intro_show_image` |  | INTROS-Eintrag laden, Palette, einblenden |
-| `1311:0342` | `main_menu` | `int __cdecl16far main_menu(void)` | "Neues Spiel beginnen" / "Altes Spiel fortsetzen" / "Spiel sofort beenden" |
+| `1311:0342` | `main_menu` | `int __cdecl16far main_menu(void)` | Hauptmenü: Neu / Fortsetzen / Beenden |
 | `1311:059D` | `intro_sequence` | `void __cdecl16far intro_sequence(void)` | Logos, Musik, Titel, Menü |
-| `1311:0789` | `jukebox` | `void __cdecl16far jukebox(void)` | "Willkommen zur Bifi-Jukebox!" |
+| `1311:0789` | `jukebox` | `void __cdecl16far jukebox(void)` | versteckte Musikauswahl |
 | `1311:0BB5` | `outro_sequence` |  | UNVERIFIED |
 | `1311:0DBF` | `dev_load_panel_idc` |  | Entwickler: RESOURCE.TMP\PANEL0.IDC/BOX |
 | `1311:0E38` | `credits_sequence` |  | UNVERIFIED (INTROS-Eintrag 8) |

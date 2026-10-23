@@ -37,7 +37,7 @@ Tastencodes nach `key_translate` (Klasse·256 + Code, siehe [input.md](input.md)
 |---|---|---|---|
 | Esc | 0100 | – | Optionsmenü (`19B6:10FB`, Verb 0Eh) |
 | Tab | 0105 | – | Mauszeiger zur nächsten Zone (`19B6:0E8E`) |
-| F2 | 0302 | Bit 0001 | Raumwahl „Raum nn : Name [Esc] [Enter]“ (`19B6:04CA`) |
+| F2 | 0302 | Bit 0001 | Raumwahl mit Raumnummer und -name, Esc/Enter (`19B6:04CA`) |
 | F10 | 030A | Bit 0001 | Spiel sofort verlassen (`DS:200C = −2`) |
 | Umschalt+F1 | 0401 | – | `timer_set_base_rate(0xFFFF)` (`19B6:0DA7`, Wirkung UNVERIFIED) |
 | Umschalt+F2 | 0402 | Bit 0004 | alle Gegenstände 1–47 ins Inventar (`inv_add`, `19B6:1157`) |
