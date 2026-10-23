@@ -23,6 +23,21 @@ Aktionstabellen und Dispatcher: [actions.md](actions.md). Gesamtbild: [../GAMELO
 
 `verb_state_reset` (`0042`) setzt alles auf 0, `2D46 &= 0xFE0E`, `2D6E = 2`.
 
+## Verbnummern
+Belegt über die Formattabelle der Statuszeile `DS:116A` (14 far Zeiger, Index `2D38`,
+`19B6:14CD…14D8`); hier funktional umschrieben:
+| Verb | Bedeutung | Verb | Bedeutung |
+|---|---|---|---|
+| 1 | ansehen | 8 | einschalten |
+| 2 | nehmen | 9 | geben (Objekt 1 an Objekt 2) |
+| 3 | sprechen mit | 10 | essen |
+| 4 | benutzen | 11 | werfen |
+| 5 | benutzen mit (zwei Objekte) | 12 | durchgehen (Ausgang) |
+| 6 | öffnen | 13 | drücken |
+| 7 | schließen | 14 | Sonderfall Optionsmenü (Text statt Format) |
+Verb 4 → 5 bei Ein-Objekt-Fehlschlag siehe unten. Die Zonen-Standardtexte 2–6 passen dazu
+(Verben 6, 4, 1, 7, 2 = öffnen, benutzen, ansehen, schließen, nehmen).
+
 ## Modus `2D3A`
 | Wert | Bedeutung (aus den Übergängen) |
 |---|---|
