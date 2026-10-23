@@ -199,7 +199,7 @@ bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → UNVERIFIED (
 ## Ausgabe der DMA-Module
 | | Modul 1 | Modul 2 | Modul 3 | Modul 4 |
 |---|---|---|---|---|
-| Kartentyp `1D22` | 0, 5 | 3 | 4 | 1, 2 |
+| Kartentyp `1D22` | 0, 5 (SB 1.x, kompatibel) | 3 (SB 16 mono) | 4 (SB 16 stereo) | 1, 2 (SB 2.0, Pro) |
 | Rate | Zeitkonstante `CS:04A0` (DSP 40h) | wie 1 | Hz `CS:06A0` (DSP 41h) | wie 1 |
 | Standardrate | tc 0xD0 → 20 833 Hz | wie 1 | 22 050 Hz | wie 1 |
 | Kanäle | mono | mono | stereo | mono |
@@ -243,13 +243,18 @@ Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../ST
    `psm_dma_init(modul, 1D1C, 7, 1, 6)` (Bedeutung der Konstanten UNVERIFIED), Fehler →
    Abbruch (`DS:07DC`). Bei `1D22 = 0` zusätzlich DMA-Einsprung 24 mit 0x46, dann für alle
    Einsprung 22 mit 0x50; `DS:02B0 = 1` (digitale Ausgabe aktiv).
-   Kartenliste in PSMCFG4.EXE (Reihenfolge der Menütexte): SB 1.x, SB 2.0, SB Pro,
-   SB 16 mono, SB 16 stereo, SB-kompatibel, AdLib, keine. Dass `1D22` dieser Reihenfolge
-   folgt, ist UNVERIFIED (passt zum SB16-Vorschlag `1D22 = 4`).
+   Kartentyp-Kodierung, belegt in PSMCFG4.EXE (Anzeige der gewählten Karte,
+   image-relativ `0000:0A96…0B3C`, Sprungtabelle `CS:05CC` mit CS = 0050): Musik aus
+   (`DS:14AA = 0`) → „keine Karte“; Digital aus (`DS:14AE ≠ 1`) → AdLib; sonst nach
+   `DS:14B6` = 0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo,
+   5 SB-kompatibel (> 5: nichts). Die Wörter `14AA…14B6` entsprechen in Reihenfolge und
+   Bedeutung `1D16…1D22` in XP01 (Gleichsetzung über die Dateiposition UNVERIFIED).
+   Damit: SB 1.x/kompatibel → Modul 1, SB 2.0/Pro → Modul 4, SB 16 mono → Modul 2,
+   SB 16 stereo → Modul 3.
 
 ## Offen
 - Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
-- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprung 18 und übrige; Stereo-Zuordnung
+- DMA-Einsprung 18 und übrige; Stereo-Zuordnung
   links/rechts in Modul 3; Messungen im Original.

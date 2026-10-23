@@ -65,4 +65,4 @@ Bildschirm-Puffer der Engine: Zeiger `DGROUP:1D24` (far), Deskriptor 320×200, P
 | `1D1C` | DAC-Port | 0220 | Argument an `psm_dma_init` |
 | `1D1E` | ? | 0028 | in XP01 nicht gelesen (UNVERIFIED Bedeutung) |
 | `1D20` | ? | 0001 | in XP01 nicht gelesen (UNVERIFIED) |
-| `1D22` | Kartentyp 0–5 | 4 | wählt das DMA-Modul, siehe [modules/sound.md](modules/sound.md#auswahl-der-treiber-sys_init) |
+| `1D22` | Kartentyp 0–5 (0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo, 5 kompatibel) | 4 | wählt das DMA-Modul, siehe [modules/sound.md](modules/sound.md#auswahl-der-treiber-sys_init) |
