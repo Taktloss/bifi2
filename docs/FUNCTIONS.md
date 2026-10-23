@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (739 Einträge)
+## XP01 (742 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -391,6 +391,9 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `19B6:01E9` | `game_frame` | `void __cdecl16far game_frame(void)` | dt = DS:1CEA; world_update; zeichnen; present |
 | `19B6:0202` | `frame_present` | `void __cdecl16far frame_present(void)` | 180C:15F2, screen_present, dirty_clear_all |
 | `19B6:1588` | `world_update` | `int __cdecl16far world_update(int dt)` | dt in 1/120 s |
+| `19B6:15DB` | `dlg_say_next` |  | (char far *zaehler, int baum0, ..., -1): Baum [zaehler] sprechen (dlg_say), zaehler++ bis zum letzten; Baum-ID > 0x32 -> Abbruch DS:0615 |
+| `19B6:164D` | `dlg_say_next_obj` |  | (int obj, int b, char far *zaehler, int baum0, ..., -1): wie dlg_say_next, Ausgabe über 19B6:16C4(obj, b, baum) |
+| `19B6:16C4` | `verb_set_target` |  | UNVERIFIED Zweck: obj >= 0x30 Zone im Raum (DS:2D04), sonst Gegenstand (DS:10AA); setzt DS:2D3C, DS:2D44 = 3 |
 
 ### Modul 1B7E: Bildschirmausgabe, Übergänge, Schrift (C, = XP00 1248)
 

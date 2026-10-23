@@ -81,7 +81,8 @@ Reihenfolge der Aufrufe innerhalb eines Bildes = Reihenfolge im Original-Code; b
 Portieren jede Stelle mit `// orig:` kennzeichnen.
 
 ## 7. Spielvariablen
-`DS:2B98…2BE5` (0x4E Byte, Bytes je Rätselzustand, z. B. `2B99`, `2B9A`, `2B9D`, `2BD1`),
+`DS:2B98…2BE5` (0x4E Byte, Bytes je Rätselzustand; erzeugte Zugriffstabelle mit Räumen,
+Werten und Dialogzählern: [modules/gamevars.md](modules/gamevars.md)),
 Raumzustände `DS:2018 + 32·Raum`, Inventar `DS:1662…`. Gespeichert wie in
 [formats/savegame.md](formats/savegame.md). Bedeutung je Variable: beim Durchgehen der
 Raummodule erfassen (offen).
