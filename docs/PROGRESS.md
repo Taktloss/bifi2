@@ -113,8 +113,21 @@
 - Phase 5 begonnen: MUS-Modul = OPL-FM-Abspieler (`docs/modules/sound.md`),
   `segdis.py --raw` für Treibermodule.
 
+### Erledigt 2026-10-24 (Phase 5, Klang)
+- Raumnamen in `rooms.md` bleiben (Entscheidung des Nutzers).
+- MUS: PLX-Spurformat, Timer-Handler `0A71`, Instrumente, Frequenztabelle, Blenden,
+  Wiederholung, Einsprünge (4 = Tonhöhe, nicht Lautstärke – korrigiert); Importe; Tickrate
+  = PIT-Takte (≈ 8 Zeilen/s), Ausführung per Restzähler im Timerkern.
+- Liedstruktur MTCVTS (PLX + 8 Samples + MDH); Sample-Teil MDH (DMA-Modul als
+  Musik-Rückruf, Wartezeiten in Zeilen); Dienstkette `2975:0006` zwischen den Modulen.
+- SM8-Format, DMA-Mischer (Rate, Schritt, Lautstärke, Wiederholung), Geräusch-Einsprung.
+- PSMCFG4-Felder und Treiberwahl in `sys_init`.
+- Werkzeug `tools/extract/plx.py`: prüft PLX und MDH aller 12 Stücke fehlerfrei.
+
 ### Nächste Schritte
-1. Phase 5: MUS-Spurformat und Timer-Handler (`CS:0A71`), DTC-/DMA-Module, Geräusche.
+1. Phase 5 Rest: Ausgabe der DMA-Module (Rate je Kartentyp, Puffer, Stereo-Zuordnung),
+   Module 1/2/4 gegen 3 abgleichen, Feld `+1` der MDH-Einträge, Kartentyp-Kodierung in
+   PSMCFG4.EXE; Messung Zeilenrate/Mischung im Original (DOSBox-X).
 2. Raummodule inhaltlich (Variablen `DS:2B98…` benennen) → GAMELOGIC.md.
 3. Restliche kleine Module (`1284`, `3122`, `2FB8`, Rest `1B7E`/`180C`/`19B6`).
 4. Vor Phase 6 Architektur mit Nutzer abstimmen.
