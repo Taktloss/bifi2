@@ -404,3 +404,65 @@
 1000:02D1  tc_lxursh              # LXURSH@
 1000:02F2  tc_ldiv                # LDIV@/LUDIV@ UNVERIFIED Variante
 1000:055C  video_detect_bios      # INT 10h, "COMPAQ"-Prüfung (UNVERIFIED Zweck)
+
+# ---- Modul 1E5C: PSMP2L.DAT ("PSMLST PSM 2.00") lesen (C, = XP00 147F). Kopf 0x34 Byte nach DS:1EF2:
+# Kennung[16], dann 3x (uint32 Offset, uint32 Anzahl, uint32 Größe) bei +10/+1C/+28 -> Tabellen DS:1EE6/1EEE/1EEA
+1E5C:0009  p2l_open               void __cdecl16far p2l_open(int music, int samples)  # öffnet RESOURCE\PSMP2L.DAT, lädt die 3 Tabellen
+1E5C:0119  p2l_close              void __cdecl16far p2l_close(void)
+1E5C:0176  p2l_free               void __cdecl16far p2l_free(void *p)
+1E5C:0191  p2l_get_b              void * __cdecl16far p2l_get_b(long idx, void *buf, long max)  # Tabelle DS:1EEE (12-Byte-Einträge), Anzahl Kopf+20
+1E5C:0210  p2l_get_a              void * __cdecl16far p2l_get_a(long idx, void *buf, long max)  # Tabelle DS:1EE6, Anzahl Kopf+14
+1E5C:028F  p2l_get_c              void * __cdecl16far p2l_get_c(long idx, ...)  # Tabelle DS:1EEA (16-Byte-Einträge); UNVERIFIED Parameter
+1E5C:049A  p2l_get_c2             # UNVERIFIED
+1E5C:056C  p2l_load_entry         # near; Eintrag lesen + ggf. RIB-entpacken (2E84)
+1E5C:05E2  p2l_read_at            # near; seek + read (Fehler "P2L: Kann ...")
+
+# ---- Modul 2975: PSM-Treiberanbindung (Assembler). Stub-Tabellen (je 5 Byte, zur Laufzeit
+# durch "jmp far" in den Treiber aus PSMDRV.DAT ersetzt): SND ab 2975:0122, MUS ab 0212,
+# weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
+2975:0060  psm_link_module        # near; Modulkopf prüfen (5 Wörter + "NS"), relozieren, Stubs patchen
+2975:00F6  psm_unlink_stubs       # near; Stubs wieder auf 2975:0110
+2975:0110  psm_stub_null          long __cdecl16far psm_stub_null(void)  # 0
+2975:017C  psm_snd_init           int __cdecl16far psm_snd_init(void *module, ...)  # UNVERIFIED Parameter
+2975:01E5  psm_snd_shutdown       void __cdecl16far psm_snd_shutdown(void)
+2975:0267  psm_mus_init           int __cdecl16far psm_mus_init(void *module, ...)
+2975:02D4  psm_mus_shutdown       void __cdecl16far psm_mus_shutdown(void)
+2975:0348  psm_mod3_init          int __cdecl16far psm_mod3_init(void *module, ...)  # UNVERIFIED (DMA?)
+2975:03A9  psm_mod3_shutdown      void __cdecl16far psm_mod3_shutdown(void)
+2975:0459  psm_mod4_init          int __cdecl16far psm_mod4_init(void *module, ...)  # UNVERIFIED (DTC?)
+2975:04BA  psm_mod4_init2         # UNVERIFIED
+2975:050B  psm_mod4_shutdown      void __cdecl16far psm_mod4_shutdown(void)
+
+# ---- Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
+12AF:0000  nod_reloc              int __cdecl16far nod_reloc(void *nod)  # +0 Anzahl, ab +4 Einträge à 0x2E (Offsets +4/+8 -> far); +2 = Markierung "schon reloziert"
+12AF:0035  nod_depth_scale        int __cdecl16far nod_depth_scale(void *obj, int v)  # 16.16-Interpolation über Koeffizienten +18..+26 -> +28/+2A/+2C; UNVERIFIED Semantik
+12AF:01A0  pal_ramp_build         void __cdecl16far pal_ramp_build(int ramp, int start, int n)  # Tabelle CS:00A0 + 64*ramp (0..3)
+12AF:01EF  pal_ramp_apply         void __cdecl16far pal_ramp_apply(void *src, void *dst, int count)  # RGB über Rampe 0 umsetzen (obere Palettenhälfte)
+12AF:0217  pal_ramp_apply3        void __cdecl16far pal_ramp_apply3(void *src, void *dst, int r, int g, int b, int count)  # je Kanal eigene Rampe
+
+# ---- Modul 15DC: Spielfigur laufen/Wegesystem über NOD (C). Zustand DS:1D36..1D40. Details UNVERIFIED
+15DC:05C8  walk_start             void __cdecl16far walk_start(void)
+15DC:0838  walk_update            void __cdecl16far walk_update(int dt)  # aus world_update
+15DC:0B56  walk_stop              void __cdecl16far walk_stop(void)
+15DC:0B92  walk_to                void __cdecl16far walk_to(void)  # UNVERIFIED Parameter
+15DC:0FF2  walk_to_node           void __cdecl16far walk_to_node(void)
+
+# ---- Modul 173C: Bedienleiste laden (C)
+173C:0007  panels_load            void __cdecl16far panels_load(void)  # RESOURCE\PANELS.DAT, Palette
+173C:012D  panels_palette         void __cdecl16far panels_palette(void)
+
+# ---- Modul 1B73: Spielfigur laden (C)
+1B73:0003  player_load            void __cdecl16far player_load(int a, int b)  # RESOURCE\PLAYER.DAT
+1B73:007F  player_free            void __cdecl16far player_free(void)
+
+# ---- Modul 1C59: Raummusik
+1C59:002E  room_music_get         void * __cdecl16far room_music_get(int room)  # über p2l
+1EC8:0005  sample_file_load       # SMP\BFnn.SMP (Entwickler) bzw. P2L
+1EC8:00FA  room_samples_load      void __cdecl16far room_samples_load(int room)
+1EC8:0187  room_samples_free      void __cdecl16far room_samples_free(void)
+1EC8:01CC  global_samples_load    void __cdecl16far global_samples_load(void)
+
+# ---- Modul 206F: Ressourcenpfade (C)
+206F:0004  res_load_named         # near
+206F:006C  res_load_tmp           void * __cdecl16far res_load_tmp(char *name)  # RESOURCE.TMP\ + name
+206F:0092  res_load               void * __cdecl16far res_load(char *name)
