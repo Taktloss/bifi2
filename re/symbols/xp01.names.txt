@@ -542,3 +542,8 @@
 19B6:186C  room_dialog_event      int __cdecl16far room_dialog_event(int code, int a, int b)  # Rückruf DS:1EAC, ruft DS:1ECE
 19B6:1A75  room_ani_event         int __cdecl16far room_ani_event(int value)  # ANI-Opcode 17, ruft DS:1ED2
 19B6:1BD2  room_handler_null      void __cdecl16far room_handler_null(void)
+19B6:04CA  debug_room_select      # near; F2 mit #JumpCheat
+19B6:0A2F  object_hover           # near; Objekt unter Cursor/Inventar -> DS:2D3C.., Aktionen auswerten
+19B6:0C7A  object_select          # near
+19B6:0E8E  cursor_next_zone       # near; Tab
+19B6:0FB3  input_process          int __cdecl16far input_process(void)  # Verb-/Objektauswahl, Tastenkürzel
