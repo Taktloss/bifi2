@@ -107,9 +107,14 @@
   Querverweise der Raummodule `docs/modules/roomxref.md` (`tools/re/roomxref.py`).
 - Raum 91 = Pseudoraum „Spielstand laden“.
 
+- Schriftsatz (CMBMOU Eintrag 15) + Textausgabe `2EA0`, Textaufbereitung `1E17`, Sprechblasen
+  `1D22`; Anzeigedauer korrigiert (zählt Zeichen); Optionsfelder der CFG belegt.
+- Raumwechsel-Übergang (`1B7E:0215`, Farbe zufällig 1–6).
+- Phase 5 begonnen: MUS-Modul = OPL-FM-Abspieler (`docs/modules/sound.md`),
+  `segdis.py --raw` für Treibermodule.
+
 ### Nächste Schritte
-1. Restliche Engine-Module: `1B7E` (Überblendungen/Menüs), `1D22` (Textausgabe),
-   `1E17` (Textformatierung), `2EA0` (Schrift), `1284`, `3122`.
+1. Phase 5: MUS-Spurformat und Timer-Handler (`CS:0A71`), DTC-/DMA-Module, Geräusche.
 2. Raummodule inhaltlich (Variablen `DS:2B98…` benennen) → GAMELOGIC.md.
-3. Phase 5: MUS-/DMA-Treiber disassemblieren (Abspielverhalten), Timer/Grafik-Abstraktion.
+3. Restliche kleine Module (`1284`, `3122`, `2FB8`, Rest `1B7E`/`180C`/`19B6`).
 4. Vor Phase 6 Architektur mit Nutzer abstimmen.
