@@ -46,7 +46,7 @@ Hauptschleife.
 | 0A | uint32 | Seed = BIOS-Ticks beim Schreiben |
 | 0E | uint32 | Prüfsumme (s. u.) |
 | 12 | uint16 | Mausgeschwindigkeit `DS:17CE` (0–4) |
-| 14 | 4 × int16 | Textanzeige `DS:175C…1763`: Mindestdauer, je Zeile, je Zeichen (·1/32), Höchstdauer (Standard 120, 8, 10, 1000; Formel in [resources.md](resources.md#anzeigedauer-einer-sprechblase-180c069d)) |
+| 14 | 4 × int16 | Textanzeige `DS:175C…1763`: Mindestdauer, je Zeichen, je Zeichen ·1/32, Höchstdauer (Standard 120, 8, 10, 1000; Formel in [resources.md](resources.md#anzeigedauer-einer-sprechblase-180c069d)) |
 | 1C | 1 | 0 |
 
 Prüfsumme (`1EE6:000E`): `rnd_seed(Seed)`; `acc = Seed`; für die 5 Wörter ab Offset 12:

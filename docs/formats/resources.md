@@ -70,10 +70,13 @@ Steuercodes im Text (`180C:01B6`, Sprungtabelle `180C:0288`):
 `\n` = Zeilenumbruch in der Sprechblase; `\r` = nächste Sprechblase desselben Knotens.
 
 ### Anzeigedauer einer Sprechblase (`180C:069D`)
-Mit `z` = Zeilen (Ergebnis `1D22:0082`), `c` = Zeichen bis `\r` (`180C:0666`, max. 1000),
-`g` = Geschwindigkeit aus den Steuercodes und den Optionen `DS:175C…1762` (aus SAVEGAME.CFG):
+`n1` = Rückgabe von `bubble_layout` (`1D22:0082`), `n2` = Rückgabe von `180C:0666`
+(auf 1000 begrenzt). Beide zählen die Zeichen der Sprechblase bis `\r` einschließlich der
+Zeilenumbrüche, minus 1 (`1D22:0082`: Σ Zeichen je Zeile + Anzahl Zeilen − 1;
+`180C:0666`: dasselbe mit `text_measure`), sind also normalerweise gleich. `g` =
+Geschwindigkeit aus den Steuercodes 03 03/03 04. Optionen `DS:175C…1762` (aus SAVEGAME.CFG):
 ```
-d = [175C] + [175E]·z + ([1760]·c >> 5)        (16 Bit, arithmetisch)
+d = [175C] + [175E]·n1 + ([1760]·n2 >> 5)      (16 Bit, imul, arithmetisch)
 d = (g > −8) ? (d·(g+8)) >> 3 : [175C]
 d = clamp(d, [175C], [1762])
 ```
