@@ -1,0 +1,33 @@
+# Originalspiel fernsteuern (DOSBox-X)
+
+Ziel: reproduzierbare Beobachtungen am Original – pixelgenaue Bilder (VGA-Speicher + DAC),
+Speicher lesen/schreiben, Haltepunkte, Maus/Tastatur einspeisen. Läuft unsichtbar unter Xvfb.
+
+## Aufbau
+- `~/.local/opt/dosbox-x` – DOSBox-X mit `--enable-debug=heavy` und dem Patch
+  `patches/dosbox-x-mcp-erweiterung.patch` (Build: `docs/SETUP.md`).
+- DOSBox-X verbindet sich über die eingebaute Option `[dosbox] mcp_server=<port>` als
+  TCP-Client mit `dbx.py`. Protokoll zeilenbasiert: `REQ <id> <CMD> [args]` →
+  `BEGIN <id> OK|ERR`, Ausgabezeilen, `END <id>`.
+- Original-Befehle: `PING`, `BREAK`, `EXEC <Debuggerbefehl>` (z. B. `BP seg:off`, `BPDEL *`,
+  `RUN`, `MEMDUMPBIN …`).
+- Ergänzt durch den Patch: `STATE` (RUNNING / STOPPED cs:ip), `REGS`, `TICKS`, `PSP`,
+  `PEEK seg off len`, `POKE seg off hex`, `MOUSE dx dy` (relativ, in Mickeys), `BTN n 0|1`,
+  `KEY name 0|1`, `VGADUMP pfad` (768 B DAC, 64000 B ab A000:0000, 256 KB rohes VRAM,
+  Startadresse und Zeilenoffset des CRTC).
+- Patch-Detail: DOSBox-X liefert bei INT 33h/0Bh Mickeys nur bei „gefangener“ Maus; sobald
+  per `MOUSE` eingespeist wurde, gilt die Maus als gefangen.
+
+## Benutzung
+Laufverzeichnis: Kopie des installierten Spiels in `re/private/run/c` (mit `PSMCFG4.DAT`
+aus dem Original-Setup und einer `BIFI.BAT` wie vom Installer erzeugt).
+```sh
+tools/dbx/dbx.py serve --game re/private/run/c --out re/private/obs/X --run bifi.bat &
+tools/dbx/dbx.py send re/private/obs/X "wait 14" "moveto 150 159" "click" "wait 6" "png bild"
+tools/dbx/dbx.py send re/private/obs/X "peek 350A:0486 4" "exec BP 203D:0D79" "state" quit
+```
+`peek` nimmt Ghidra-Adressen (Basis 1000) und rechnet über das PSP auf das Laufzeitsegment
+um; `exec` erwartet Laufzeitadressen. `moveto X Y [XP00|XP01]` regelt den Spielcursor über
+dessen eigene Positionsvariablen (`CURSOR_VARS` in `dbx.py`).
+
+Alle Ausgaben (Bilder, Logs) gehören nach `re/private/obs/` – nie ins Repo.

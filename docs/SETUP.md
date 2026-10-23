@@ -64,9 +64,22 @@ unzip -q tc201.zip    # Disk3/CL.LIB, C0L.OBJ, …
 SHA-1 `tc201.zip`: `e884afd3063ce67b393d4281a40a3b217627d4db` (stimmt mit archive.org-Metadaten überein).
 Wird **nicht** ins Repo übernommen.
 
+## DOSBox-X mit Debugger + lokaler Steuer-Erweiterung
+Für Laufzeitbeobachtungen am Original (Bilder, Speicher, Haltepunkte, Eingaben).
+Benötigte Pakete (waren vorhanden): `sdl2-compat-devel SDL2_net-devel ncurses-devel
+libpng-devel freetype-devel autoconf automake libtool`.
+```sh
+cd ~/.local/src && git clone --depth 1 https://github.com/joncampbell123/dosbox-x.git
+cd dosbox-x    # getestet mit Commit 029bd65c5dcc7cdc7f2e14e35278620d9707d969
+git apply ~/Projects/Bifi2/tools/dbx/patches/dosbox-x-mcp-erweiterung.patch
+./autogen.sh
+./configure --prefix=$HOME/.local/opt/dosbox-x --enable-sdl2 --enable-debug=heavy --disable-alsa-midi
+make -j$(nproc) && make install
+```
+Zusätzlich gebraucht: `Xvfb`, Python-Pakete `pillow` (für PNG), `pip install --user pyte pexpect
+numpy` (optional). Bedienung: `tools/dbx/README.md`.
+
 ## Noch offen / geplant
-- **DOSBox-X mit Debugger** (für Phase 4/7: Laufzeitbeobachtung, RAM-Dumps pro Tick).
-  Ohne sudo: Flatpak `com.dosbox_x.DOSBox-X` (user) oder Build aus dem Quellcode.
 - Optional `sudo dnf install rizin nasm` (beides in den Nobara-Repos verfügbar) –
   bisher nicht nötig, capstone + Ghidra decken alles ab.
 

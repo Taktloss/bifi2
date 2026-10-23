@@ -1,0 +1,236 @@
+diff --git a/src/debug/debug_mcp.cpp b/src/debug/debug_mcp.cpp
+index 64eb329..dad0da8 100644
+--- a/src/debug/debug_mcp.cpp
++++ b/src/debug/debug_mcp.cpp
+@@ -7,6 +7,13 @@
+          (defined(C_SDL2_NET) && C_SDL2_NET))
+ 
+ #include "debug.h"
++#include "regs.h"
++#include "mem.h"
++#include "mouse.h"
++#include "keyboard.h"
++#include "vga.h"
++#include "pic.h"
++#include "dos_inc.h"
+ 
+ #if defined(C_SDL2_NET) && C_SDL2_NET
+ #include <SDL2/SDL_net.h>
+@@ -17,6 +24,8 @@
+ #include <atomic>
+ #include <chrono>
+ #include <climits>
++#include <cstring>
++#include <strings.h>
+ #include <cstdio>
+ #include <deque>
+ #include <mutex>
+@@ -24,6 +33,10 @@
+ #include <thread>
+ #include <vector>
+ 
++extern bool user_cursor_locked;
++extern bool mcp_mouse_injected;
++bool IsDebuggerActive(void);
++
+ namespace {
+ 
+ constexpr const char* CONTROL_HOST = "127.0.0.1";
+@@ -485,7 +498,17 @@ bool ParseControlRequest(const std::string& line,
+ 
+     if (request.command != "PING" &&
+             request.command != "BREAK" &&
+-            request.command != "EXEC") {
++            request.command != "EXEC" &&
++            request.command != "STATE" &&
++            request.command != "MOUSE" &&
++            request.command != "BTN" &&
++            request.command != "KEY" &&
++            request.command != "VGADUMP" &&
++            request.command != "TICKS" &&
++            request.command != "PSP" &&
++            request.command != "REGS" &&
++            request.command != "PEEK" &&
++            request.command != "POKE") {
+         error = "unknown request command";
+         return false;
+     }
+@@ -542,6 +565,147 @@ void WaitForOutgoingDrain()
+     }
+ }
+ 
++
++// ---- Lokale Erweiterung (Bi-Fi-2-Analyse): Eingabe einspeisen, VGA auslesen ----
++
++struct KeyName { const char* name; KBD_KEYS key; };
++const KeyName KEY_NAMES[] = {
++    {"1",KBD_1},{"2",KBD_2},{"3",KBD_3},{"4",KBD_4},{"5",KBD_5},{"6",KBD_6},{"7",KBD_7},
++    {"8",KBD_8},{"9",KBD_9},{"0",KBD_0},
++    {"q",KBD_q},{"w",KBD_w},{"e",KBD_e},{"r",KBD_r},{"t",KBD_t},{"y",KBD_y},{"u",KBD_u},
++    {"i",KBD_i},{"o",KBD_o},{"p",KBD_p},{"a",KBD_a},{"s",KBD_s},{"d",KBD_d},{"f",KBD_f},
++    {"g",KBD_g},{"h",KBD_h},{"j",KBD_j},{"k",KBD_k},{"l",KBD_l},{"z",KBD_z},{"x",KBD_x},
++    {"c",KBD_c},{"v",KBD_v},{"b",KBD_b},{"n",KBD_n},{"m",KBD_m},
++    {"f1",KBD_f1},{"f2",KBD_f2},{"f3",KBD_f3},{"f4",KBD_f4},{"f5",KBD_f5},{"f6",KBD_f6},
++    {"f7",KBD_f7},{"f8",KBD_f8},{"f9",KBD_f9},{"f10",KBD_f10},{"f11",KBD_f11},{"f12",KBD_f12},
++    {"esc",KBD_esc},{"tab",KBD_tab},{"backspace",KBD_backspace},{"enter",KBD_enter},
++    {"space",KBD_space},{"lalt",KBD_leftalt},{"lctrl",KBD_leftctrl},{"lshift",KBD_leftshift},
++    {"rshift",KBD_rightshift},{"minus",KBD_minus},{"equals",KBD_equals},{"period",KBD_period},
++    {"comma",KBD_comma},{"slash",KBD_slash},{"semicolon",KBD_semicolon},{"quote",KBD_quote},
++    {"insert",KBD_insert},{"home",KBD_home},{"pageup",KBD_pageup},{"delete",KBD_delete},
++    {"end",KBD_end},{"pagedown",KBD_pagedown},
++    {"left",KBD_left},{"up",KBD_up},{"down",KBD_down},{"right",KBD_right},
++    {"kpenter",KBD_kpenter},{"kpplus",KBD_kpplus},{"kpminus",KBD_kpminus},
++};
++
++bool ExecuteLocalCommand(const ControlRequest& request, std::vector<std::string>& out)
++{
++    char buf[256];
++    const char* arg = request.payload.c_str();
++
++    if (request.command == "STATE") {
++        if (IsDebuggerActive())
++            snprintf(buf, sizeof(buf), "STOPPED %04X:%08X", (unsigned)SegValue(cs), (unsigned)reg_eip);
++        else
++            snprintf(buf, sizeof(buf), "RUNNING");
++        out.emplace_back(buf);
++        return true;
++    }
++    if (request.command == "TICKS") {
++        snprintf(buf, sizeof(buf), "%lu %.6f", (unsigned long)PIC_Ticks, (double)PIC_FullIndex());
++        out.emplace_back(buf);
++        return true;
++    }
++    if (request.command == "PSP") {
++        snprintf(buf, sizeof(buf), "%04X", (unsigned)dos.psp());
++        out.emplace_back(buf);
++        return true;
++    }
++    if (request.command == "REGS") {
++        snprintf(buf, sizeof(buf),
++                 "CS=%04X IP=%04X DS=%04X ES=%04X SS=%04X SP=%04X AX=%04X BX=%04X CX=%04X DX=%04X SI=%04X DI=%04X BP=%04X FL=%04X",
++                 (unsigned)SegValue(cs), (unsigned)reg_ip, (unsigned)SegValue(ds), (unsigned)SegValue(es),
++                 (unsigned)SegValue(ss), (unsigned)reg_sp, (unsigned)reg_ax, (unsigned)reg_bx,
++                 (unsigned)reg_cx, (unsigned)reg_dx, (unsigned)reg_si, (unsigned)reg_di,
++                 (unsigned)reg_bp, (unsigned)reg_flags);
++        out.emplace_back(buf);
++        return true;
++    }
++    if (request.command == "PEEK") {
++        // PEEK seg off len  (hex) -> Hex-Bytes
++        unsigned seg = 0, off = 0, len = 0;
++        if (sscanf(arg, "%x %x %x", &seg, &off, &len) != 3 || len > 0x10000) {
++            out.emplace_back("usage: PEEK seg off len (hex)");
++            return false;
++        }
++        std::string hex;
++        hex.reserve(len * 2);
++        static const char digits[] = "0123456789abcdef";
++        for (unsigned i = 0; i < len; i++) {
++            const uint8_t b = mem_readb(((uint32_t)seg << 4) + ((off + i) & 0xFFFF));
++            hex.push_back(digits[b >> 4]);
++            hex.push_back(digits[b & 15]);
++        }
++        out.emplace_back(hex);
++        return true;
++    }
++    if (request.command == "POKE") {
++        // POKE seg off hexbytes
++        unsigned seg = 0, off = 0;
++        char hex[1024] = {0};
++        if (sscanf(arg, "%x %x %1023s", &seg, &off, hex) != 3 || (strlen(hex) & 1)) {
++            out.emplace_back("usage: POKE seg off hexbytes");
++            return false;
++        }
++        for (size_t i = 0; hex[i * 2]; i++) {
++            unsigned b = 0;
++            sscanf(hex + i * 2, "%2x", &b);
++            mem_writeb(((uint32_t)seg << 4) + ((off + (unsigned)i) & 0xFFFF), (uint8_t)b);
++        }
++        return true;
++    }
++    if (request.command == "MOUSE") {
++        float dx = 0, dy = 0;
++        if (sscanf(arg, "%f %f", &dx, &dy) != 2) { out.emplace_back("usage: MOUSE dx dy"); return false; }
++        // Relative Bewegung wie bei gefangener Maus (das Spiel liest Mickeys, INT 33h/0Bh).
++        const bool locked = user_cursor_locked;
++        mcp_mouse_injected = true;
++        user_cursor_locked = true;
++        Mouse_CursorMoved(dx, dy, 0, 0, true);
++        user_cursor_locked = locked;
++        return true;
++    }
++    if (request.command == "BTN") {
++        int b = 0, down = 0;
++        if (sscanf(arg, "%d %d", &b, &down) != 2) { out.emplace_back("usage: BTN n 0|1"); return false; }
++        if (down) Mouse_ButtonPressed((uint8_t)b); else Mouse_ButtonReleased((uint8_t)b);
++        return true;
++    }
++    if (request.command == "KEY") {
++        char name[32] = {0};
++        int down = 0;
++        if (sscanf(arg, "%31s %d", name, &down) != 2) { out.emplace_back("usage: KEY name 0|1"); return false; }
++        for (const auto& k : KEY_NAMES) {
++            if (strcasecmp(k.name, name) == 0) {
++                KEYBOARD_AddKey(k.key, down != 0);
++                return true;
++            }
++        }
++        out.emplace_back("unknown key");
++        return false;
++    }
++    if (request.command == "VGADUMP") {
++        // Datei: 768 Byte DAC (6 Bit je Kanal), 64000 Byte ab A000:0000 (über die
++        // VGA-Speicherlogik gelesen), 256 KB rohes VRAM (4 Ebenen verschränkt),
++        // danach 4 Byte Start-Adresse und Zeilenoffset (CRTC).
++        FILE* f = fopen(request.payload.c_str(), "wb");
++        if (!f) { out.emplace_back("cannot open file"); return false; }
++        for (int i = 0; i < 256; i++) {
++            fputc(vga.dac.rgb[i].red, f); fputc(vga.dac.rgb[i].green, f); fputc(vga.dac.rgb[i].blue, f);
++        }
++        for (uint32_t i = 0; i < 64000; i++)
++            fputc(mem_readb(0xA0000 + i), f);
++        fwrite(vga.mem.linear, 1, 256 * 1024, f);
++        const uint16_t start = (uint16_t)vga.config.real_start;
++        const uint16_t offset = vga.crtc.offset;
++        fwrite(&start, 2, 1, f);
++        fwrite(&offset, 2, 1, f);
++        fclose(f);
++        return true;
++    }
++    return false;
++}
++
+ void ProcessControlCommand(const std::string& line)
+ {
+     ControlRequest request;
+@@ -565,6 +729,13 @@ void ProcessControlCommand(const std::string& line)
+         return;
+     }
+ 
++    if (request.command != "BREAK" && request.command != "EXEC") {
++        std::vector<std::string> out;
++        const bool ok = ExecuteLocalCommand(request, out);
++        SendResponse(request.id, ok, out);
++        return;
++    }
++
+     BeginCapture();
+ 
+     bool ok = true;
+diff --git a/src/ints/mouse.cpp b/src/ints/mouse.cpp
+index 84ada2d..8889860 100644
+--- a/src/ints/mouse.cpp
++++ b/src/ints/mouse.cpp
+@@ -1583,8 +1583,11 @@ void Mouse_Used(void) {
+     }
+ }
+ 
++// Lokale Erweiterung: über die MCP-Steuerung eingespeiste Bewegungen gelten als gefangene Maus.
++bool mcp_mouse_injected = false;
++
+ void Mouse_Read_Motion_Data() {
+-    const auto locked = MOUSE_IsLocked();
++    const auto locked = MOUSE_IsLocked() || mcp_mouse_injected;
+     reg_cx = (uint16_t)static_cast<int16_t>(locked ? mouse.mickey_x : 0);
+     reg_dx = (uint16_t)static_cast<int16_t>(locked ? mouse.mickey_y : 0);
+     mouse.mickey_x = 0;
