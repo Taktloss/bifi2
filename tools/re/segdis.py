@@ -39,9 +39,11 @@ def main():
     ap.add_argument("--segments", help="Segmentliste (re/symbols/*.segments.txt): Größe = Blockende + 1")
     ap.add_argument("--names", action="append", default=[],
                     help="Namensdatei(en) (re/symbols/*.names.txt) für Aufrufziel-Kommentare")
+    ap.add_argument("--raw", action="store_true",
+                    help="Datei ist ein rohes 16-Bit-Codemodul (kein MZ); seg dann 1000")
     a = ap.parse_args()
 
-    img = MZ(a.exe).image
+    img = open(a.exe, "rb").read() if a.raw else MZ(a.exe).image
     base = (a.seg - 0x1000) * 16
     size = a.size
     if size is None and a.segments:
@@ -195,8 +197,7 @@ def main():
             return "; Segment %04X" % ((ops[0].imm & 0xFFFF) + 0x1000)
         return ""
 
-    mz = MZ(a.exe)
-    relocs = set(sg * 16 + of for sg, of in mz.relocs)
+    relocs = set() if a.raw else set(sg * 16 + of for sg, of in MZ(a.exe).relocs)
 
     out = sys.stdout
     pc = 0
