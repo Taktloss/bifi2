@@ -77,9 +77,17 @@
   (Endungen aus `DS:04E3`, Entwicklermodus lädt `RESOURCE.TMP\RDAT\ROOMnn.<ext>`).
   Lader `XP01 12D5:01AA`. Formate der Teile: offen.
 
+### Stand nach weiterer Arbeit (2026-10-23)
+- Spielstand/Optionen vollständig: `docs/formats/savegame.md` (Prüfsummen setzen den RNG neu!).
+- Versteckte Schalter: `docs/modules/debugflags.md`.
+- Ressourcen CMBMOU/PANELS/PLAYER/DIALOG: `docs/formats/resources.md`; Dekodierung per
+  `tools/extract/export_png.py` optisch geprüft (Räume, Cursor, Leiste, Figur).
+- Benannt (XP01, 410 Namen in Ghidra): zusätzlich 1000, 1060, 12AF, 15DC (grob), 173C, 1751,
+  1B73, 1C59, 1C5E, 1E5C (PSMP2L), 1EC8, 1EE6, 206F, 2975 (PSM-Stubs), Einstiege 180C.
+- XP00: 129 Namen per `tools/re/transfer_names.py` übertragen + 105C/1311 (Intro/Menü/Jukebox).
+
 ### Nächste Schritte
-1. Raumteile RDO/ANI/DLG/NOD/OMP/MBX entschlüsseln (Lader 12D5, Animation 1F48,
-   Dialog 2117/180C), Extraktor `tools/extract` erweitern.
-2. PANELS, PLAYER, CMBMOU, DIALOG, PSMP2L (PSMLST), PSMDRV, PRGVER.
-3. Phase 2 weiterführen: restliche Module mit funcsum benennen, XP00-Namen per funcmatch
-   übertragen, STRUCTURES.md ausbauen.
+1. Dialogmodul 180C und Textanzeige belegen (Sprechernummern, `\r`, Zwischenwörter).
+2. NOD/OMP/MBX-Felder vollständig (Laufen 15DC, Zonen), PSMP2L-Tabellen, PSMDRV, PRGVER.
+3. Raumskripte 2117–27A9 (Verbhandler je Raum) sichten → Phase 4 GAMELOGIC.md.
+4. Vor Phase 6 Architektur mit Nutzer abstimmen.
