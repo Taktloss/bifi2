@@ -21,8 +21,10 @@ Eintrag nochmals RIB-gepackt ([rib.md](rib.md)). Lokal entpackt nach
 +18  uint16[n] Offsets der Einsprünge
 ```
 Einbinden (`psm_link_module`, XP01 `2975:0060`): Die ersten 5 Wörter des Modulkopfs
-müssen mit dem Stub-Kopf in XP01 übereinstimmen (Stubtabellen ab `2975:0122` `"SND"`?,
-`0212` `"MUS"`, `0302`, `03D2`), am Offset `+0A` muss `"NS"` stehen. Ist der Modulanfang
+müssen mit dem Stub-Kopf in XP01 übereinstimmen, am Offset `+0A` muss `"NS"` stehen.
+Stubtabellen in XP01 (Kennung, Version, Einsprünge, weitere): `2975:0122` SND 1.00/16/6,
+`0212` MUS 1.00/15/7, `0302` DTC 1.00/12/4, `03D2` DMA 1.02/25/4. Für SND gibt es in
+PSMDRV.DAT kein Modul (Herkunft UNVERIFIED, evtl. ungenutzt). Ist der Modulanfang
 nicht an 16 Byte ausgerichtet, wird er verschoben; danach werden die Stubs (je 5 Byte)
 zu `jmp far Segment:Offset[i]` umgeschrieben (`2975:00C8`). Entladen setzt die Stubs
 zurück auf `2975:0110` (liefert 0).

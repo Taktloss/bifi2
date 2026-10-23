@@ -419,7 +419,7 @@
 
 # ---- Modul 2975: PSM-Treiberanbindung (Assembler). Stub-Tabellen (je 5 Byte, zur Laufzeit
 # durch "jmp far" in den Treiber aus PSMDRV.DAT ersetzt): SND ab 2975:0122, MUS ab 0212,
-# weitere ab 0302 und 03D2 (Zuordnung DTC/DMA UNVERIFIED). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
+# DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs -> 2975:0110 (liefert 0).
 2975:0060  psm_link_module        # near; Modulkopf prüfen (5 Wörter + "NS"), relozieren, Stubs patchen
 2975:00F6  psm_unlink_stubs       # near; Stubs wieder auf 2975:0110
 2975:0110  psm_stub_null          long __cdecl16far psm_stub_null(void)  # 0
@@ -427,11 +427,11 @@
 2975:01E5  psm_snd_shutdown       void __cdecl16far psm_snd_shutdown(void)
 2975:0267  psm_mus_init           int __cdecl16far psm_mus_init(void *module, ...)
 2975:02D4  psm_mus_shutdown       void __cdecl16far psm_mus_shutdown(void)
-2975:0348  psm_mod3_init          int __cdecl16far psm_mod3_init(void *module, ...)  # UNVERIFIED (DMA?)
-2975:03A9  psm_mod3_shutdown      void __cdecl16far psm_mod3_shutdown(void)
-2975:0459  psm_mod4_init          int __cdecl16far psm_mod4_init(void *module, ...)  # UNVERIFIED (DTC?)
-2975:04BA  psm_mod4_init2         # UNVERIFIED
-2975:050B  psm_mod4_shutdown      void __cdecl16far psm_mod4_shutdown(void)
+2975:0348  psm_dtc_init           int __cdecl16far psm_dtc_init(void *module, ...)  # Stubs DTC 2975:0302
+2975:03A9  psm_dtc_shutdown       void __cdecl16far psm_dtc_shutdown(void)
+2975:0459  psm_dma_init           int __cdecl16far psm_dma_init(void *module, ...)  # Stubs DMA 2975:03D2
+2975:04BA  psm_dma_init2          # UNVERIFIED
+2975:050B  psm_dma_shutdown       void __cdecl16far psm_dma_shutdown(void)
 
 # ---- Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
 12AF:0000  nod_reloc              int __cdecl16far nod_reloc(void *nod)  # +0 Anzahl, ab +4 Einträge à 0x2E (Offsets +4/+8 -> far); +2 = Markierung "schon reloziert"
