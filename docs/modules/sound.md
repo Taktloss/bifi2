@@ -169,6 +169,33 @@ Ist beim Aufruf AL (= MUS `027E`, Vorspulen) ≠ 0, werden Auslösungen überspr
 `20 00`, alle Sample-Nummern < *n*, Endzeile = Länge der PLX-Spuren (8 Stücke exakt,
 4 Stücke 1–3 Zeilen früher).
 
+## Samples „SM8“ und Mischer (DMA3)
+SM8 (PSMP2L Tabelle A; Belege `DMA3 2479…2583`, `1E11…1F68`):
+```
++00 "SM8\0"
++04 int16  Lautstärke: 0x100 → Standard CS:1D28 (= 0x80); ≤ 0 → Sonderweg direkt über DMA
+           (`24D2`, UNVERIFIED); sonst Wert als Lautstärke
++06 uint16 Anzahl Samplebytes (= Größe − 10; an allen 78 Einträgen geprüft, +04 überall 0x100)
++08 uint16 Periode p in Einheiten von 1/1 192 800 s (Abtastrate = 1 192 800 / p;
+           Werte 0x35…0xF0 ⇒ ca. 5–22,5 kHz)
++0A uint8[] Samples, vorzeichenlos (0x80 = Ruhe)
+```
+Mischer `1D83` (je Puffer 0x80 Ausgabewerte): Mischpuffer `CS:1420` (16 Bit, 2 Kanäle
+verschachtelt, Abstand 4 Byte; Stimme mit Bit 1 im Index → zweiter Kanal; Zuordnung
+links/rechts UNVERIFIED), Stimmen über Handler `1B26[v]` (`1E0B` = leer, `1E11` = spielen).
+- Ausgaberate `CS:06A0` in Hz (mindestens 0x2B11 = 11025; Wahl abhängig von der Karte,
+  UNVERIFIED); `CS:069E:069C` = 1 192 800 / Rate als 16.16-Festkomma.
+- Schritt je Ausgabewert = `(069E:069C) / p` (16.16). Sample langsamer als Ausgabe
+  (`069E < p`): Phasenakku, neues Byte bei Übertrag, sonst letzter Wert wiederholt
+  (Halteglied, keine Interpolation). Verhältnis 1…2: ein Byte je Ausgabe, bei Übertrag ein
+  zusätzliches übersprungen. Verhältnis ≥ 2: Schritt fest 0xFFFF (≈ 2), d. h. solche
+  Samples spielen zu tief – Original-Verhalten (`1EB1…1F0A`), so nachbilden.
+- Mischwert = `((s − 0x80) · Lautstärke) >> 8` (vorzeichenbehaftet, `imul`), aufaddiert.
+- Wiederholungen: `1CA6[v]` (Geräusch: Argument + 1); am Sampleende Neustart ab `+0A`,
+  bis der Zähler 0 ist.
+Geräusch (`snd_play_sfx` → DMA-Einsprung 17, `2479`): freie Stimme reihum ab `CS:1620`
+bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → UNVERIFIED (Zweig `2516`).
+
 ## Auswahl der Treiber (`sys_init`)
 Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../STRUCTURES.md#konfigurationsdatei-psmcfg4dat-36-byte)):
 1. `timer_init`; DTC-Modul (PSMDRV 0) mit `psm_dtc_init` laden, sonst Abbruch (`DS:0733`).
