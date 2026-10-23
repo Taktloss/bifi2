@@ -503,3 +503,16 @@
 180C:1109  dialog_update          void __cdecl16far dialog_update(int dt)  # aus world_update
 180C:15F2  dialog_draw            void __cdecl16far dialog_draw(void)  # aus game_frame
 180C:164C  say                    void __cdecl16far say(int text_id)  # UNVERIFIED (von Raum-/Verbhandlern genutzt)
+180C:0006  dlg_slot_invalidate    # near; Bildbereich des Slots neu zeichnen lassen
+180C:008C  dlg_tree_speakers      # near; Sprecher-Bitmaske eines Baums, andere Slots beenden
+180C:01B6  dlg_text_ctrl          # near; Steuercodes 01/02/03 bis \0 oder \r auswerten
+180C:02A4  dlg_bubble_pos         # near; Position nach Sprechertabelle DS:1DD0
+180C:0549  dlg_slot_clear         # near
+180C:0579  dlg_start_tree         # near; Baum aus Raum-/globaler/DIALOG-Tabelle
+180C:05F8  dlg_set_mode           # near
+180C:0628  dlg_slot_stop          # near
+180C:0666  dlg_count_chars        # near
+180C:069D  dlg_next_bubble        # near; Sprechblase + Anzeigedauer
+180C:086D  dlg_prepare_text       # near
+180C:0932  dlg_step               # near; Knoten abarbeiten, Auswahlmenü aufbauen
+180C:0E47  dlg_choose             # near; gewählte Option (DS:1EC8) übernehmen

@@ -16,21 +16,63 @@ geprüft am 2026-10-23).
 
 Zuordnung Inventarsymbol ↔ Gegenstandsnummer: UNVERIFIED (vermutlich Eintrag 2 + Nummer).
 
-## Texttabellen (DIALOG.DAT 0/1, Raumteil DLG)
+## Dialogbäume (DIALOG.DAT 0/1, Raumteil DLG)
+Belege: XP01 `180C:0932` (Knoten abarbeiten), `180C:008C` (Sprecher sammeln), `180C:086D`
+(Text vorbereiten), `180C:069D` (Sprechblase + Anzeigedauer), `180C:01B6` (Steuercodes).
+
 Tabelle: `uint32 offset[n]` relativ zum Tabellenanfang; der erste Offset ist zugleich
-4 × Anzahl. Jeder Offset zeigt auf einen Textblock:
+4 × Anzahl. Jeder Offset zeigt auf einen Dialogbaum:
 
 ```
 +0  "II"
-+2  uint16 n            Anzahl Zeilen
-+4  n × { uint16 sprecher; uint16 0; uint16 text_start; uint16 text_ende }   (relativ zum Block)
-…   Texte, Zeichensatz Codepage 437 (0x81 = ü, 0x84 = ä …)
++2  uint16 n                    Anzahl Knoten
++4  n × Knoten (8 Byte):
+      +0 uint16 flags
+      +2 uint16 ereignis        ≠ 0: DS:1764 = Wert, Rückruf DS:1EAC(4, Wert, slot)
+      +4 uint16 text            Offset relativ zum Baum, 0 = kein Text
+      +6 uint16 weiter          Offset einer Folgeliste relativ zum Baum, 0 = Ende
+Folgeliste: uint16 k; uint16 knoten_index[k]   (Knoten = Baum + 4 + 8·index)
+Texte: Codepage 437, Ende \0
 ```
-In Texten: `\n` = Zeilenumbruch in der Sprechblase, `\r` = Ende einer Sprechblase
-(UNVERIFIED: Seitenwechsel), `\0` = Ende. Zwischen den Texten stehen 4 Byte
-(`01 00 nn 00`, nn = laufende Nummer), Bedeutung UNVERIFIED. Bei einzelnen Texten in
-DIALOG.DAT ist `text_ende` = 0 (bis `\0`).
+Knoten-`flags`:
+- Bits 0–3 = Sprecher: 0 = Auswahlknoten (Spieler wählt aus der Folgeliste), 1 = Spielfigur,
+  n ≥ 2 = Sprecher n−1 (Sprechertabelle `DS:1DD0`, 6 Byte je Eintrag). Aufruf mit
+  erzwungenem Sprecher setzt die Bits auf 1 (`180C:0980`).
+- Bit 15 = verbraucht: Option wird nicht mehr angeboten. Der Wert `0x1FF0` markiert sich
+  beim Abspielen selbst als verbraucht (`180C:0D0F`, `0E8C`).
+- Bits 12/13 mit Kennung `(flags & 0x0FF0) >> 4`: `0x2000` = beim Abspielen
+  `DS:2BEA[id] = 1` setzen (`180C:0885`); `0x1000` = Option ausblenden und als verbraucht
+  markieren, wenn `DS:2BEA[id]` gesetzt ist (`180C:0AA3`).
+- Auswahlknoten: gültige Optionen werden in `DS:1D62[]` gesammelt (Anzahl `DS:1EC6`).
+  Bei genau einer Option wird sie ohne Menü genommen, bei keiner endet der Dialog.
 
-Raumteil DLG ([room.md](room.md)) beginnt ebenfalls mit einer solchen Offsettabelle
-(Raum 1: 18 Blöcke). Sprechernummern 1 = Spielfigur (UNVERIFIED, alle Beobachtungen passen).
-Auswertung im Code (`180C`, Dialogmodul) noch zu belegen.
+Die Merker `DS:2BEA…` (bis zu 256 Byte) liegen **außerhalb** des gespeicherten Bereichs
+`DS:2B98…2BE5` (vgl. [savegame.md](savegame.md)) und werden nirgends sonst geschrieben
+(Suche über alle XP01-Listings). Damit gehen sie beim Laden aus einer neuen Sitzung verloren.
+UNVERIFIED, ob das im Spiel sichtbar ist (Original-Bug-Kandidat, im Port nachbilden).
+
+Steuercodes im Text (`180C:01B6`, Sprungtabelle `180C:0288`):
+| Byte | Bedeutung |
+|---|---|
+| 00, 0D | Ende des Textes bzw. der Sprechblase |
+| 01 x, 02 x | ein Parameterbyte, hier übersprungen (Auswertung UNVERIFIED, vermutlich `1D22`) |
+| 03 01 | nur Spielfigur: Flag `DS:1E32 |= 1`, `DS:1EC2 = 0` |
+| 03 02 | nur Spielfigur: Flag `DS:1E32 |= 2` |
+| 03 03 / 03 04 | Lesegeschwindigkeit +1 / −1 (für die Anzeigedauer, s. u.) |
+| 03 n (n > 4) | `DS:1766 = n`, Rückruf `DS:1EAC(7, n, slot)` |
+| sonst | übersprungen |
+
+`\n` = Zeilenumbruch in der Sprechblase; `\r` = nächste Sprechblase desselben Knotens.
+
+### Anzeigedauer einer Sprechblase (`180C:069D`)
+Mit `z` = Zeilen (Ergebnis `1D22:0082`), `c` = Zeichen bis `\r` (`180C:0666`, max. 1000),
+`g` = Geschwindigkeit aus den Steuercodes und den Optionen `DS:175C…1762` (aus SAVEGAME.CFG):
+```
+d = [175C] + [175E]·z + ([1760]·c >> 5)        (16 Bit, arithmetisch)
+d = (g > −8) ? (d·(g+8)) >> 3 : [175C]
+d = clamp(d, [175C], [1762])
+```
+Ist im Slot `+0x24` ein fester Wert gesetzt, gilt dieser. `d` landet in Slot `+0x00`
+(`DS:1E18 + 0x4A·slot`) und wird von `dialog_update` (`180C:1109`) heruntergezählt
+(Einheit UNVERIFIED, vermutlich dt-Ticks). Sprechblasen-Slots: `DS:1E18`, 0x4A Byte je
+Slot, Slot 0 = Spielfigur.
