@@ -565,3 +565,12 @@
 15DC:02C6  actor_face             # near; Richtung 3..6 setzen
 15DC:0300  nod_relax              # near, rekursiv; Kürzeste-Wege-Baum zum Ziel
 15DC:03D1  walk_next_edge         # near; nächste Kante, Schrittweite, Richtung 3..6
+
+# ---- Modul 2746: Labyrinth (C). Doku: docs/modules/rooms.md
+2746:0016  maze_hint              # Dialog DS:18AC[Richtung]
+2746:006E  maze_enter_prison      # DS:2BCF/2BCE setzen
+2746:00A4  maze_relax_exit        # near
+2746:00F6  maze_flood             # near, rekursiv
+2746:0188  maze_compute_dirs      # near
+2746:01FE  maze_init              # near
+2746:0226  maze_room_handler      void __cdecl16far maze_room_handler(void)

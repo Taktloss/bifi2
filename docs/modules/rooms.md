@@ -52,3 +52,21 @@ Labyrinthzellen 40–90 (Art 4) nutzen bis auf 41 und 46 alle `2746:0226`/`3446:
 Raumhandler und Aktionshandler sind die eigentliche Spiellogik (Phase 4, `GAMELOGIC.md`).
 Art-Werte: 1 = Raum, 2 = Flur (gemeinsamer Handler `24F9`), 4 = Labyrinthzelle,
 5 = Kaffee (Startszene?), 7 = Zwischensequenz ohne Namen (UNVERIFIED).
+
+## Labyrinth (Räume 40–90, Modul `2746`)
+Belege: `2746:0226` (Raumhandler), `01FE`/`00F6`/`00A4` (Entfernungen), `0188` (Richtungen),
+`0016` (Aktion „Hinweis“).
+- Zellen laden die Raumdaten von Eintrag 38 (`room_load`: Art 4 → BFROOM-Eintrag 26h;
+  Flure Art 2 → 25h).
+- Beim ersten Betreten (Marker `3446:0B70 = 0x58`) wird ein Wegweiser berechnet:
+  `3446:0B70…0BA2` (je Raum 40–90 ein Byte) mit 0xFE füllen, Raum 41
+  („Schlönstadt's Gefängnis“) = 1, dann rekursive Ausbreitung über die Ausgänge 0–3 jeder
+  Zelle (Raumtabelle +12): Nachbar erhält `d+1`, wenn sein Wert größer ist
+  (`2746:00A4`, Reihenfolge Ausgang 0,1,2,3, Tiefensuche).
+- Danach (`2746:0188`, Räume 0x5B abwärts bis 0x29) je Zelle den **ersten** Ausgang
+  (0–3, 4 = keiner) suchen, der zu einer Zelle mit Wert `d−1` führt, und das Feld damit
+  überschreiben. Ergebnis: Richtung zum Gefängnis je Zelle.
+- Aktion (`2746:0016`): spricht Dialogbaum `DS:18AC[Richtung]` und markiert bei
+  Ausgang 6Eh–71h über `1FE3:088A` (UNVERIFIED Wirkung).
+- Raum 79 (0x4F) beim ersten Besuch (`DS:2BCF = 0`): Figur läuft automatisch zu Objekt
+  0x40 mit Verb 1 (`2746:024B`).
