@@ -38,8 +38,7 @@ wird nur das Stück ohne Samples geladen (`1E5C:049A`, UNVERIFIED Einzelheiten).
 +10  uint32  Offset des PLX-Teils (rel. Stückanfang; = Größe des Kopfteils)
 +14  int32[8] Sample-Index in Tabelle A (50…77) oder −1; nach p2l_get_c Offset bzw. 0
 +34  uint32  Index in Tabelle B (PLX); p2l_get_c setzt 0, snd_play_music danach −1
-+38  "MDH\0"  Block für den Sample-Teil (Format offen; z. B. +06 Wort 0x4A, +08 Wort =
-             Anzahl belegter Samples 4…8, dann Gruppen zu 5 Byte)
++38  "MDH\0"  Sample-Teil bis zum PLX-Teil, Format: ../modules/sound.md (MDH)
 ```
 `snd_play_music` (`1104:069C`): Zeigt das Argument direkt auf `"PLX"`, wird nur der
 FM-Teil gespielt. Sonst beim ersten Mal (`+34` = 0) `reloc_offsets_nz(stück, stück+10, 9)`
@@ -49,4 +48,4 @@ danach MUS-Einsprung 5 mit dem PLX-Zeiger `+10` und Einsprung 10 mit `mode`
 (Wiederholungen). Musik ganz aus: `DS:02AC = 0` oder `DS:02B2 = 0`.
 
 Patternformat „PLX“ (OPL-Spuren, 9 Kanäle): [../modules/sound.md](../modules/sound.md#stückkopf-teil-plx-0cb4-0e3b),
-Prüfwerkzeug `tools/extract/plx.py`. Format „MDH“ und Sampleformat „SM8“: offen (DMA-Modul).
+Prüfwerkzeug `tools/extract/plx.py`. Format „MDH“: [../modules/sound.md](../modules/sound.md#dma-modul-als-musik-rückruf-sample-teil-mdh). Sampleformat „SM8“: offen.

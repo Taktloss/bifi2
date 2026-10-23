@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""PLX-Musikstücke aus PSMP2L.DAT (Tabelle B) prüfen bzw. auflisten.
+"""PLX-Musikstücke (Tabelle B) und MDH-Sampleteile (Tabelle C) aus PSMP2L.DAT prüfen.
 
 Nachbildung des Spurinterpreters des MUS-Moduls (PSMDRV.DAT Modul 5, Timer-Handler 0A71,
-Ereignisse 0890). Doku: docs/modules/sound.md, docs/formats/psmp2l.md.
+Ereignisse 0890) und des MDH-Lesers im DMA-Modul (Modul 3, 27F2).
+Doku: docs/modules/sound.md, docs/formats/psmp2l.md.
 
 Aufruf: tools/extract/plx.py PSMP2L.bin [--dump N]
   PSMP2L.bin = entpackte Datei (rib.py). Ohne --dump: Statistik je Stück.
@@ -17,16 +18,54 @@ import rib  # noqa: E402
 CHANNELS = 9  # CS:0582 = 8 (UNVERIFIED für alle Kartentypen)
 
 
+def load(d, o, stored, unpacked):
+    blob = d[o:o + stored]
+    if blob[:4] == rib.MAGIC:
+        return rib.unpack_file(blob)
+    if stored < unpacked:
+        return rib.unpack_inplace(blob, unpacked)
+    return blob
+
+
 def entries(d):
     off, cnt, size = struct.unpack_from("<III", d, 0x10 + 12)  # Tabelle B
     for i in range(size // 12):
-        o, stored, unpacked = struct.unpack_from("<III", d, off + 12 * i)
-        blob = d[o:o + stored]
-        if blob[:4] == rib.MAGIC:
-            blob = rib.unpack_file(blob)
-        elif stored < unpacked:
-            blob = rib.unpack_inplace(blob, unpacked)
-        yield i, blob
+        yield i, load(d, *struct.unpack_from("<III", d, off + 12 * i))
+
+
+def songs(d):
+    """Tabelle C: Stückköpfe „MTCVTS“ (Eintrag {gesamt, offset, gespeichert, entpackt})."""
+    off, cnt, size = struct.unpack_from("<III", d, 0x10 + 24)
+    for i in range(size // 16):
+        yield i, load(d, *struct.unpack_from("<III", d, off + 16 * i + 4))
+
+
+def walk_mdh(m):
+    """MDH-Block lesen wie DMA 27F2: liefert (Samplezahl, Endzeile, Auslösungen, Fehler)."""
+    assert m[:4] == b"MDH\0", m[:4]
+    si, n = struct.unpack_from("<HH", m, 6)
+    t, trig = 1, 0  # Start: Rückruf 2 liefert Wartezeit 1
+    while True:
+        if si >= len(m):
+            return n, t, trig, "Datenende ohne Endebefehl"
+        e = m[si]
+        si += 1
+        if e & 0x80:
+            if e & 0x40:
+                t += ((e & 0x3F) << 8) | m[si]
+                si += 1
+            else:
+                t += (e << 1) & 0x7E
+            continue
+        if e & 0x40:
+            t += 1
+        x = e & 0x3F
+        if x == 0x20:
+            c = m[si]
+            return n, t, trig, None if c == 0 and si + 1 == len(m) else "Befehl %d an %X" % (c, si)
+        if x > 0x20 or (x >> 2) >= n:
+            return n, t, trig, "Ereignis %02X" % e
+        trig += 1
 
 
 def walk(song, dump=False):
@@ -93,6 +132,11 @@ def main():
         if want is None:
             print("          Ereignisse: " + " ".join(
                 "%02X×%d" % kv for kv in sorted(s["ev"].items())))
+    if want is None:
+        for i, h in songs(d):
+            n, t, trig, err = walk_mdh(h[0x38:])
+            print("MDH %2d: PLX %d, %d Samples, Ende Zeile %d, %d Auslösungen%s" % (
+                i, struct.unpack_from("<I", h, 0x34)[0], n, t, trig, ", " + err if err else ""))
 
 
 if __name__ == "__main__":

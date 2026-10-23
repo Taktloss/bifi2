@@ -73,8 +73,7 @@ Stückanfang (0 = Kanal leer) → `CS:0796[k]`. Nächste Ereigniszeit je Kanal `
 (beim Start 0). `CS:0582` = höchster Kanalindex (8 ⇒ 9 Kanäle); ist er beim Start nicht 8,
 wird über den Rückruf `CS:0036` OPL3 (`0x105`, `0x103`) probiert und bei Erfolg auf 8
 gestellt (UNVERIFIED, welche Karten das betrifft).
-Die Bedeutung der Kennung „MTCVTS“ im Kopf aus PSMP2L (Tabelle C) und die Zuordnung der 8
-Samples sind offen (Samples evtl. für digitale Effekte über das DMA-Modul).
+Die 8 Samples des Stückkopfs spielt das DMA-Modul nach dem MDH-Teil (siehe unten).
 
 ### Timer-Handler `0A71` (eine Ausführung je Timer-Aufruf)
 1. `CS:026A = 0` (steht) → sofort zurück.
@@ -127,6 +126,49 @@ meist am Anfang; Position UNVERIFIED), Teiler 22–34, Tempo 5730–5840.
 Für den Port: Interpreter 1:1 nachbauen, Timer-Aufrufrate aus `CS:0270` (Einheit noch
 UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
 
+## Dienstkette `2975:0006` (Nachrichten zwischen den Modulen)
+Jedes Modul trägt sich mit BX = 0 (ES:DI = eigener Knoten, DX = Handler) ein; andere
+Nachrichten laufen die Kette entlang, jeder Handler reicht Unbekanntes weiter (`ljmp cs:[14]`).
+| BX | Sender → Empfänger | Bedeutung (Beleg) |
+|---|---|---|
+| `0101`/`0102` | MUS-Init → MUS | Port/Wartezeiten eines schon geladenen MUS erfragen (`MUS 0F2D`) |
+| `0103` (AL ≠ 0, DX = Port) | ? → MUS | MUS auf 8 Kanäle (0–7) begrenzen (`MUS 0F6E…0F92`); Sender UNVERIFIED |
+| `0103`/`0105` (AL = 0) | MUS → ? | beim Stückstart Kanal 8 zurückfordern (`MUS 0CDB`) |
+| `8006` | MUS-Init → DMA | Rückruf erfragen; Antwort CX ≠ 0, ES:DI = Rückruf (`DMA3 1D64…1D7D`) |
+| `8009` | DMA-Init → MUS | Rückruf `CS:027A` = ES:DI setzen (`DMA3 11E9`, `MUS 0F62`) |
+| `800A` | DMA-Ende → MUS | Rückruf auf Standard `CS:057E` (`DMA3 12A9`, `MUS 0F54`) |
+
+## DMA-Modul als Musik-Rückruf: Sample-Teil „MDH“
+Analysiert an PSMDRV-Eintrag 3 (Listing lokal `re/private/asm/psmdrv/dma3.asm`); die
+Module 1/2/4 haben dieselben Einsprünge an verschobenen Adressen (gleicher Aufbau
+UNVERIFIED). Rückruf `DMA3 27C8`: `jmp cs:[bx + 27CD]` mit der MUS-Funktion in BX:
+0 → `27D5` (Stimmen stoppen), 2 → `27D9` (Start: MDH-Kopf auswerten, liefert 1),
+4 → `27F2` (Ereignisse lesen, liefert Wartezeit), 6 → `28B5` (Blendstufe CX übernehmen).
+Die Wartezeit zählt MUS in **Zeilen** herunter (`CS:0278`, siehe Timer-Handler Schritt 2).
+
+DMA-Einsprung 21 (`2A9A`, von `snd_play_music`) merkt sich nur die Zeiger: MDH-Block
+(`26B4`, geprüft: Wörter `"MD"`, 0x0048 = `"MDH\0"`), Sampletabelle
+(`26B0`, die 8 far Zeiger aus dem Stückkopf `+14`), Samplezahl 1–8 geprüft.
+
+MDH-Kopf (`29B6…2A78`): `+06` Wort Offset der Ereignisse, `+08` Wort Anzahl *n*, ab
+`+0A` *n* Einträge zu 8 Byte: `+0` (nicht gelesen), `+1` Byte → `1A67[Stimme]`
+(Werte F0/D2/B4/96, Bedeutung UNVERIFIED), `+2` Wort Sample-Platz (0–7 in der
+Sampletabelle), `+4` 4 Byte Lautstärkestufen (z. B. 25/50/75/100). Jeder Eintrag bekommt
+eine eigene Stimme ab `CS:1A64`.
+
+Ereignisbytes (`27F2`), gelesen bis eine Wartezeit entsteht:
+| Byte | Bedeutung |
+|---|---|
+| `00sss ll` (0x00–0x1F) | Sample *sss* mit Stufe *ll* auslösen: Lautstärke = Stufe · Blendfaktor `2692` >> 8 << `CS:0284`, Stimme starten (`2978`: Länge aus Sample `+06`, Daten ab `+0A`) |
+| `0x20 0x00` | Ende (Stimmen stoppen, keine weitere Wartezeit) |
+| `01xxxxxx` | 1 Zeile warten, danach `xxxxxx` als Ereignis wie oben |
+| `10xxxxxx` | 2·x Zeilen warten |
+| `11xxxxxx yy` | `x·256 + yy` Zeilen warten |
+Ist beim Aufruf AL (= MUS `027E`, Vorspulen) ≠ 0, werden Auslösungen übersprungen.
+**Geprüft** (`tools/extract/plx.py`, alle 12 Stücke): jeder Block endet genau mit
+`20 00`, alle Sample-Nummern < *n*, Endzeile = Länge der PLX-Spuren (8 Stücke exakt,
+4 Stücke 1–3 Zeilen früher).
+
 ## Auswahl der Treiber (`sys_init`)
 Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../STRUCTURES.md#konfigurationsdatei-psmcfg4dat-36-byte)):
 1. `timer_init`; DTC-Modul (PSMDRV 0) mit `psm_dtc_init` laden, sonst Abbruch (`DS:0733`).
@@ -152,4 +194,4 @@ Ablauf `XP01 1104:01AF…030E` (Felder von PSMCFG4.DAT: [../STRUCTURES.md](../ST
 - Messung der Zeilenrate im Original; Teilnehmer der Dienstkette `2975:0006`; Rückruf-Ziel in XP01, Prüfung des Formats an echten Stücken aus PSMP2L.
 - DMA-Module (Mischung digitaler Samples, Kartentypen), DTC-Modul (Timer),
   Geräusche (`snd_play_sfx` → SND/DMA?).
-- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprünge 17/18/21/22/24, Format „MDH“.
+- Kartentyp-Kodierung in PSMCFG4.EXE belegen; DMA-Einsprünge 17/18 (Geräusche), 22/24, Mischung und Ausgabe, Sampleformat SM8, Feld `+1` der MDH-Einträge.
