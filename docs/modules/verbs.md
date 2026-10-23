@@ -33,10 +33,14 @@ Aktionstabellen und Dispatcher: [actions.md](actions.md). Gesamtbild: [../GAMELO
 | 4, 5 | Figur läuft zu Objekt 1 (`07EF`: 4, bei Modus 2 → 5) |
 | 6 | Figur läuft zu Objekt 2 (`07EF` bei Modus 3) |
 | 7 | Aktion wird ausgeführt (Handler läuft) |
-| 8 | Sonderzustand (gesetzt bei Modus 5 in `098D`) – UNVERIFIED |
+| 8 | Aktion läuft nach: wartet, bis die Bedingungen aus `2D46` erfüllt sind (s. u.) |
 
-Übergänge bei Ankunft (`08A7`, aufgerufen aus `098D`, wenn die Figur das Laufziel erreicht
-hat): Modus 4/5 → 7, Dispatch mit Ereignis **4** (Ausführen); Rückgabe 6 → Modus 3
+Je Bild prüft `verb_poll` (`098D`, Sprungtabelle `0A25`) mit dem Ergebnis von `180C:0F22`
+(Dialog aktiv, UNVERIFIED): Modus 4–6 und Figur auf einem Knoten (`DS:1796 ≠ −1`) und
+Ergebnis ≤ 0 → Ankunft (`08A7`); Modus 7 → 8; Modus 8 → Reset (`064B(0)`), sobald gilt:
+nicht (`2D46 & 0x10` und Ergebnis > 0), nicht (`0x20` und `DS:2D6A = 0`), nicht (`0x100` und
+`DS:2D6C = 0`), nicht (`0x80` und Figur unterwegs) und keine weiteren Bits aus `0x1F0`.
+Übergänge bei Ankunft (`08A7`): Modus 4/5 → 7, Dispatch mit Ereignis **4** (Ausführen); Rückgabe 6 → Modus 3
 (zweites Objekt nötig); Modus 6 → 7, Dispatch mit Ereignis **0x20** (Ausführen mit zwei
 Objekten); ohne Laufziel aber laufender Figur: Ereignis **0x1080**, sonst **0x80**.
 Der Rückgabewert geht an `085E`: 8 → `2D46 |= 0x40`, 9 → `0x80`, 10 → `0x10`,
