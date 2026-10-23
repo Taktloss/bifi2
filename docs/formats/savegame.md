@@ -33,6 +33,10 @@ Prüfung beim Laden: Kennung, Summe und XOR müssen stimmen, sonst Abbruch mit M
 Vor dem Speichern (`1EE6:0444`) wird der aktuelle Raum (`DS:200E`) per `1F48:0611`
 gesichert und auf den Verlauf gelegt; nach dem Laden (`1EE6:0523`) wird der oberste
 Verlaufseintrag zum Zielraum (`DS:200C`), `DS:200A = -1`.
+Ablauf beim Laden aus dem Optionsmenü: `savegame_goto_loaded` (`1EE6:050F`) setzt
+`DS:200C = 0x5B` (91); der Eintrag 91 der Raumtabelle hat `savegame_restore`
+(`1EE6:0523`) als Raumhandler, d. h. das Laden läuft als „Pseudoraum“ über die
+Hauptschleife.
 
 ## SAVEGAME.CFG (0x1D = 29 Byte)
 | Offset | Typ | Inhalt |

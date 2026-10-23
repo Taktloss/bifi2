@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (474 Einträge)
+## XP01 (712 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -711,6 +711,244 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `2746:0188` | `maze_compute_dirs` |  | near |
 | `2746:01FE` | `maze_init` |  | near |
 | `2746:0226` | `maze_room_handler` | `void __cdecl16far maze_room_handler(void)` |  |
+| `1FE3:0112` | `glob_act_v1_o28` |  | globale Aktionstabelle 3336:0130: Verb 1, Maske 0004, Objekt 28/0 |
+| `1FE3:013E` | `glob_act_v5_o25` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/0 |
+| `1FE3:014E` | `glob_act_v5_o25_o23` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/23 |
+| `1FE3:0172` | `glob_act_v4_o16` |  | globale Aktionstabelle 3336:0130: Verb 4, Maske 0002, Objekt 16/0 |
+| `1FE3:0180` | `glob_act_v10_o16` |  | globale Aktionstabelle 3336:0130: Verb 10, Maske 0004, Objekt 16/0 |
+| `1FE3:0190` | `glob_act_v10_o34` |  | globale Aktionstabelle 3336:0130: Verb 10, Maske 0004, Objekt 34/0 |
+| `1FE3:01AC` | `glob_act_v10_o9` |  | globale Aktionstabelle 3336:0130: Verb 10, Maske 0004, Objekt 9/0 |
+| `1FE3:01BC` | `glob_act_v5_o6_o9` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 6/9 |
+| `1FE3:01D7` | `glob_act_v5_o6_o10` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 6/10 |
+| `1FE3:01F3` | `glob_act_v5_o11_o10` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 11/10 |
+| `1FE3:020F` | `glob_act_v5_o12_o6` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 12/6 |
+| `1FE3:0233` | `glob_act_v5_o11_o7` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 11/7 |
+| `1FE3:0257` | `glob_act_v6_g2` |  | globale Aktionstabelle 3336:0130: Verb 6, Maske 0004, Objekt -2/0 |
+| `1FE3:02B1` | `glob_act_v6_g3` |  | globale Aktionstabelle 3336:0130: Verb 6, Maske 0004, Objekt -3/0 |
+| `1FE3:030A` | `glob_act_v0_g2` |  | globale Aktionstabelle 3336:0130: Verb 0, Maske 0001, Objekt -2/0 |
+| `1FE3:0318` | `glob_act_v4_g2` |  | globale Aktionstabelle 3336:0130: Verb 4, Maske 0002, Objekt -2/0 |
+| `1FE3:0326` | `glob_act_v0_g8` |  | globale Aktionstabelle 3336:0130: Verb 0, Maske 0001, Objekt -8/0 |
+| `1FE3:0334` | `glob_act_v2_g6` |  | globale Aktionstabelle 3336:0130: Verb 2, Maske 0004, Objekt -6/0 |
+| `1FE3:037D` | `glob_act_v6_g6` |  | globale Aktionstabelle 3336:0130: Verb 6, Maske 0004, Objekt -6/0 |
+| `1FE3:03BB` | `glob_act_v4_g6` |  | globale Aktionstabelle 3336:0130: Verb 4, Maske 0004, Objekt -6/0 |
+| `1FE3:0404` | `glob_act_v1_std` |  | globale Aktionstabelle 3336:0130: Verb 1, Maske 0004, Objekt -1/0 |
+| `1FE3:04AE` | `glob_act_v3_std` |  | globale Aktionstabelle 3336:0130: Verb 3, Maske 0004, Objekt -1/0 |
+| `1FE3:0518` | `glob_act_v2_std` |  | globale Aktionstabelle 3336:0130: Verb 2, Maske 0004, Objekt -1/0 |
+| `1FE3:05F6` | `glob_act_v7_std` |  | globale Aktionstabelle 3336:0130: Verb 7, Maske 0004, Objekt -1/0 |
+| `1FE3:063F` | `glob_act_v7_g2` |  | globale Aktionstabelle 3336:0130: Verb 7, Maske 0004, Objekt -2/0 |
+| `1FE3:068F` | `glob_act_v4_std` |  | globale Aktionstabelle 3336:0130: Verb 4, Maske 0004, Objekt -1/0 |
+| `1FE3:06FD` | `glob_act_v5_o6` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 6/0 |
+| `1FE3:0718` | `glob_act_v9_std` |  | globale Aktionstabelle 3336:0130: Verb 9, Maske 0020, Objekt -1/-1 |
+| `1FE3:0733` | `glob_act_v6_std` |  | globale Aktionstabelle 3336:0130: Verb 6, Maske 0004, Objekt -1/0 |
+| `1FE3:07D2` | `glob_act_v12_std` |  | globale Aktionstabelle 3336:0130: Verb 12, Maske 0004, Objekt -1/0 |
+| `1FE3:083A` | `glob_act_v0_std` |  | globale Aktionstabelle 3336:0130: Verb 0, Maske 0001, Objekt -1/0 |
+| `207A:0020` | `room01_main` |  | Raum 1 (Raumtabelle) |
+| `207A:01AA` | `room01_dialog_event` |  | Raum 1 (Raumtabelle) |
+| `209A:0001` | `room02_main` |  | Raum 2 (Raumtabelle) |
+| `209A:0097` | `room02_ani_event` |  | Raum 2 (Raumtabelle) |
+| `20A7:000A` | `room03_main` |  | Raum 3 (Raumtabelle) |
+| `20A7:0106` | `room03_ani_event` |  | Raum 3 (Raumtabelle) |
+| `20BC:000E` | `room04_act_v3_o166` |  | Raum 4: Verb 3, Maske 0004, Objekt 166/0 |
+| `20BC:009B` | `room04_act_v9_o0_o166` |  | Raum 4: Verb 9, Maske 0020, Objekt 0/166 |
+| `20BC:00AB` | `room04_act_v1_o129` |  | Raum 4: Verb 1, Maske 0004, Objekt 129/0 |
+| `20BC:00C9` | `room04_act_v3_o129` |  | Raum 4: Verb 3, Maske 0004, Objekt 129/0 |
+| `20BC:0120` | `room04_act_v9_o21_o129` |  | Raum 4: Verb 9, Maske 0020, Objekt 21/129 |
+| `20BC:0144` | `room04_act_v9_o0_o129` |  | Raum 4: Verb 9, Maske 0020, Objekt 0/129 |
+| `20BC:0162` | `room04_act_v4_o21` |  | Raum 4: Verb 4, Maske 0004, Objekt 21/0 |
+| `20BC:0173` | `room04_act_v4_std` |  | Raum 4: Verb 4, Maske 0004, Objekt -1/0 |
+| `20BC:0196` | `room04_main` |  | Raum 4 (Raumtabelle) |
+| `20BC:02F7` | `room04_ani_event` |  | Raum 4 (Raumtabelle) |
+| `20BC:030C` | `room04_dialog_event` |  | Raum 4 (Raumtabelle) |
+| `2117:0001` | `room05_act_v5_o14_o134` |  | Raum 5: Verb 5, Maske 0020, Objekt 14/134 |
+| `2117:0029` | `room05_act_v5_o134` |  | Raum 5: Verb 5, Maske 0020, Objekt 134/0 |
+| `2117:007B` | `room05_act_v3_o133` |  | Raum 5: Verb 3, Maske 0004, Objekt 133/0 |
+| `2117:009D` | `room05_act_v10_o16` |  | Raum 5: Verb 10, Maske 0004, Objekt 16/0 |
+| `2117:00B3` | `room05_act_v4_o131_m2` |  | Raum 5: Verb 4, Maske 0002, Objekt 131/0 |
+| `2117:00CD` | `room05_act_v8_o131` |  | Raum 5: Verb 8, Maske 0004, Objekt 131/0 |
+| `2117:00FD` | `room05_act_v4_o131` |  | Raum 5: Verb 4, Maske 0004, Objekt 131/0 |
+| `2117:0131` | `room05_act_v5_o1_o131` |  | Raum 5: Verb 5, Maske 0020, Objekt 1/131 |
+| `2117:017B` | `room05_act_v1_o130` |  | Raum 5: Verb 1, Maske 0004, Objekt 130/0 |
+| `2117:01A5` | `room05_act_v6_o132` |  | Raum 5: Verb 6, Maske 0004, Objekt 132/0 |
+| `2117:01C7` | `room05_act_v7_o132` |  | Raum 5: Verb 7, Maske 0004, Objekt 132/0 |
+| `2117:01E9` | `room05_act_v1_o132` |  | Raum 5: Verb 1, Maske 0004, Objekt 132/0 |
+| `2117:0212` | `room05_act_v1_o131` |  | Raum 5: Verb 1, Maske 0004, Objekt 131/0 |
+| `2117:024B` | `room05_act_v0_o132` |  | Raum 5: Verb 0, Maske 0080, Objekt 132/0 |
+| `2117:025B` | `room05_act_v0_o131` |  | Raum 5: Verb 0, Maske 0080, Objekt 131/0 |
+| `2117:026B` | `room05_act_v0_o134` |  | Raum 5: Verb 0, Maske 0080, Objekt 134/0 |
+| `2117:027B` | `room05_act_v0_o0` |  | Raum 5: Verb 0, Maske 0080, Objekt 0/0 |
+| `2117:028B` | `room05_act_v5_o1` |  | Raum 5: Verb 5, Maske 0020, Objekt 1/0 |
+| `2117:02A6` | `room05_main` |  | Raum 5 (Raumtabelle) |
+| `2117:048F` | `room05_ani_event` |  | Raum 5 (Raumtabelle) |
+| `2117:050A` | `room05_dialog_event` |  | Raum 5 (Raumtabelle) |
+| `2187:0005` | `room06_main` |  | Raum 6 (Raumtabelle) |
+| `2187:017A` | `room06_ani_event` |  | Raum 6 (Raumtabelle) |
+| `21B0:000F` | `room07_act_v5_o20_o135` |  | Raum 7: Verb 5, Maske 0020, Objekt 20/135 |
+| `21B0:0043` | `room07_act_v5_o44_o135` |  | Raum 7: Verb 5, Maske 0020, Objekt 44/135 |
+| `21B0:007D` | `room07_act_v5_o44_o240` |  | Raum 7: Verb 5, Maske 0020, Objekt 44/240 |
+| `21B0:00FA` | `room07_act_v5_o41_o135` |  | Raum 7: Verb 5, Maske 0020, Objekt 41/135 |
+| `21B0:012A` | `room07_act_v5_o42_o135` |  | Raum 7: Verb 5, Maske 0020, Objekt 42/135 |
+| `21B0:0152` | `room07_act_v5_o42_o240` |  | Raum 7: Verb 5, Maske 0020, Objekt 42/240 |
+| `21B0:0172` | `room07_act_v5_o46_o26` |  | Raum 7: Verb 5, Maske 0020, Objekt 46/26 |
+| `21B0:0192` | `room07_act_v5_o46_o27` |  | Raum 7: Verb 5, Maske 0020, Objekt 46/27 |
+| `21B0:01A2` | `room07_act_v5_o240` |  | Raum 7: Verb 5, Maske 0020, Objekt 240/0 |
+| `21B0:01BD` | `room07_act_v5_o42` |  | Raum 7: Verb 5, Maske 0020, Objekt 42/0 |
+| `21B0:01CD` | `room07_act_v5_o41` |  | Raum 7: Verb 5, Maske 0020, Objekt 41/0 |
+| `21B0:01DD` | `room07_act_v5_o44` |  | Raum 7: Verb 5, Maske 0020, Objekt 44/0 |
+| `21B0:01ED` | `room07_act_v5_o20` |  | Raum 7: Verb 5, Maske 0020, Objekt 20/0 |
+| `21B0:0208` | `room07_act_v5_o26` |  | Raum 7: Verb 5, Maske 0020, Objekt 26/0 |
+| `21B0:0223` | `room07_main` |  | Raum 7 (Raumtabelle) |
+| `21B0:0662` | `room07_ani_event` |  | Raum 7 (Raumtabelle) |
+| `21B0:06B4` | `room07_dialog_event` |  | Raum 7 (Raumtabelle) |
+| `2258:0005` | `room08_main` |  | Raum 8 (Raumtabelle) |
+| `2258:0252` | `room08_ani_event` |  | Raum 8 (Raumtabelle) |
+| `2258:035E` | `room08_dialog_event` |  | Raum 8 (Raumtabelle) |
+| `22C1:0007` | `room09_act_v3_o136` |  | Raum 9: Verb 3, Maske 0004, Objekt 136/0 |
+| `22C1:003F` | `room09_act_v3_o137` |  | Raum 9: Verb 3, Maske 0004, Objekt 137/0 |
+| `22C1:0077` | `room09_act_v3_o138` |  | Raum 9: Verb 3, Maske 0004, Objekt 138/0 |
+| `22C1:00AF` | `room09_act_v3_o139` |  | Raum 9: Verb 3, Maske 0004, Objekt 139/0 |
+| `22C1:00E7` | `room09_act_v3_o140` |  | Raum 9: Verb 3, Maske 0004, Objekt 140/0 |
+| `22C1:011F` | `room09_act_v5_o19_o128` |  | Raum 9: Verb 5, Maske 0020, Objekt 19/128 |
+| `22C1:0134` | `room09_act_v1_o128` |  | Raum 9: Verb 1, Maske 0004, Objekt 128/0 |
+| `22C1:0152` | `room09_act_v5_o19` |  | Raum 9: Verb 5, Maske 0020, Objekt 19/0 |
+| `22C1:0162` | `room09_main` |  | Raum 9 (Raumtabelle) |
+| `22C1:060B` | `room09_dialog_event` |  | Raum 9 (Raumtabelle) |
+| `2340:0008` | `room10_act_v0_o0` |  | Raum 10: Verb 0, Maske 0080, Objekt 0/0 |
+| `2340:0018` | `room10_main` |  | Raum 10 (Raumtabelle) |
+| `2340:012A` | `room10_dialog_event` |  | Raum 10 (Raumtabelle) |
+| `2379:0005` | `room11_act_v0_o0` |  | Raum 11: Verb 0, Maske 0080, Objekt 0/0 |
+| `2379:0015` | `room11_main` |  | Raum 11 (Raumtabelle) |
+| `2379:0175` | `room11_ani_event` |  | Raum 11 (Raumtabelle) |
+| `2379:01CE` | `room11_dialog_event` |  | Raum 11 (Raumtabelle) |
+| `23CD:0009` | `room12_main` |  | Raum 12 (Raumtabelle) |
+| `23CD:00FF` | `room12_ani_event` |  | Raum 12 (Raumtabelle) |
+| `23CD:0172` | `room12_dialog_event` |  | Raum 12 (Raumtabelle) |
+| `23FA:0008` | `room13_main` |  | Raum 13 (Raumtabelle) |
+| `23FA:008F` | `room13_ani_event` |  | Raum 13 (Raumtabelle) |
+| `2407:000F` | `room14_act_v3_o143` |  | Raum 14: Verb 3, Maske 0004, Objekt 143/0 |
+| `2407:002D` | `room14_act_v3_o144` |  | Raum 14: Verb 3, Maske 0004, Objekt 144/0 |
+| `2407:005B` | `room14_act_v2_o21` |  | Raum 14: Verb 2, Maske 0004, Objekt 21/0 |
+| `2407:00AE` | `room14_act_v11_o30` |  | Raum 14: Verb 11, Maske 0004, Objekt 30/0 |
+| `2407:00D7` | `room14_act_v4_o30` |  | Raum 14: Verb 4, Maske 0002, Objekt 30/0 |
+| `2407:00E5` | `room14_main` |  | Raum 14 (Raumtabelle) |
+| `2407:0205` | `room14_ani_event` |  | Raum 14 (Raumtabelle) |
+| `2407:02C0` | `room14_dialog_event` |  | Raum 14 (Raumtabelle) |
+| `245B:000D` | `room15_act_v9_o32_o145` |  | Raum 15: Verb 9, Maske 0020, Objekt 32/145 |
+| `245B:006E` | `room15_act_v3_o145` |  | Raum 15: Verb 3, Maske 0004, Objekt 145/0 |
+| `245B:00C0` | `room15_act_v4_o32` |  | Raum 15: Verb 4, Maske 0004, Objekt 32/0 |
+| `245B:00D1` | `room15_act_v1_o64` |  | Raum 15: Verb 1, Maske 0004, Objekt 64/0 |
+| `245B:00F1` | `room15_main` |  | Raum 15 (Raumtabelle) |
+| `245B:019E` | `room15_dialog_event` |  | Raum 15 (Raumtabelle) |
+| `2485:000B` | `room16_act_v9_o18_o146` |  | Raum 16: Verb 9, Maske 0020, Objekt 18/146 |
+| `2485:0020` | `room16_act_v3_o146` |  | Raum 16: Verb 3, Maske 0004, Objekt 146/0 |
+| `2485:0056` | `room16_act_v3_o147` |  | Raum 16: Verb 3, Maske 0004, Objekt 147/0 |
+| `2485:00BF` | `room16_act_v4_o18` |  | Raum 16: Verb 4, Maske 0004, Objekt 18/0 |
+| `2485:00D0` | `room16_main` |  | Raum 16 (Raumtabelle) |
+| `2485:0255` | `room16_ani_event` |  | Raum 16 (Raumtabelle) |
+| `2485:02C8` | `room16_dialog_event` |  | Raum 16 (Raumtabelle) |
+| `24DE:0000` | `room17_act_v3_o66` |  | Raum 17: Verb 3, Maske 0004, Objekt 66/0 |
+| `24DE:001B` | `room17_act_v1_o240` |  | Raum 17: Verb 1, Maske 0004, Objekt 240/0 |
+| `24DE:0027` | `room17_act_v3_o148` |  | Raum 17: Verb 3, Maske 0004, Objekt 148/0 |
+| `24DE:0059` | `room17_main` |  | Raum 17 (Raumtabelle) |
+| `24DE:0133` | `room17_dialog_event` |  | Raum 17 (Raumtabelle) |
+| `24F9:0003` | `room18_act_v6_o120` |  | Raum 18: Verb 6, Maske 0004, Objekt 120/0 |
+| `24F9:0035` | `room18_act_v5_o3_o120` |  | Raum 18: Verb 5, Maske 0020, Objekt 3/120 |
+| `24F9:007A` | `room18_act_v5_g5_o120` |  | Raum 18: Verb 5, Maske 0020, Objekt -5/120 |
+| `24F9:0095` | `room18_act_v5_o1_o120` |  | Raum 18: Verb 5, Maske 0020, Objekt 1/120 |
+| `24F9:00A5` | `room18_act_v5_g4_o120` |  | Raum 18: Verb 5, Maske 0020, Objekt -4/120 |
+| `24F9:00B5` | `room18_act_v5_o13_o120` |  | Raum 18: Verb 5, Maske 0020, Objekt 13/120 |
+| `24F9:00D0` | `room18_act_v5_o13` |  | Raum 18: Verb 5, Maske 0020, Objekt 13/0 |
+| `24F9:00EB` | `rooms18_main` |  | Raum 18,19,30,31,32,33,34,35 (Raumtabelle) |
+| `24F9:01E8` | `rooms18_ani_event` |  | Raum 18,19,30,31,32,33,34,35 (Raumtabelle) |
+| `2523:0053` | `room20_act_v3_o150` |  | Raum 20: Verb 3, Maske 0004, Objekt 150/0 |
+| `2523:00AF` | `room20_act_v4_o17` |  | Raum 20: Verb 4, Maske 0004, Objekt 17/0 |
+| `2523:00C0` | `room20_main` |  | Raum 20 (Raumtabelle) |
+| `2523:01DA` | `room20_dialog_event` |  | Raum 20 (Raumtabelle) |
+| `254F:0005` | `room21_act_v0_o0` |  | Raum 21: Verb 0, Maske 0080, Objekt 0/0 |
+| `254F:0059` | `room21_act_v3_o151` |  | Raum 21: Verb 3, Maske 0004, Objekt 151/0 |
+| `254F:00BD` | `room21_main` |  | Raum 21 (Raumtabelle) |
+| `254F:0146` | `room21_dialog_event` |  | Raum 21 (Raumtabelle) |
+| `256B:000A` | `room22_act_v1_o149` |  | Raum 22: Verb 1, Maske 0004, Objekt 149/0 |
+| `256B:0052` | `room22_act_v6_o149` |  | Raum 22: Verb 6, Maske 0004, Objekt 149/0 |
+| `256B:00CA` | `room22_act_v7_o149` |  | Raum 22: Verb 7, Maske 0004, Objekt 149/0 |
+| `256B:011B` | `room22_act_v5_o13_o149` |  | Raum 22: Verb 5, Maske 0020, Objekt 13/149 |
+| `256B:013B` | `room22_act_v5_g4_o149` |  | Raum 22: Verb 5, Maske 0020, Objekt -4/149 |
+| `256B:0165` | `room22_act_v5_g5_o149` |  | Raum 22: Verb 5, Maske 0020, Objekt -5/149 |
+| `256B:018C` | `room22_act_v3_o141` |  | Raum 22: Verb 3, Maske 0004, Objekt 141/0 |
+| `256B:01AC` | `room22_act_v1_o68` |  | Raum 22: Verb 1, Maske 0004, Objekt 68/0 |
+| `256B:01D4` | `room22_act_v1_o67` |  | Raum 22: Verb 1, Maske 0004, Objekt 67/0 |
+| `256B:0202` | `room22_act_v2_o23` |  | Raum 22: Verb 2, Maske 0004, Objekt 23/0 |
+| `256B:0254` | `room22_act_v5_o13` |  | Raum 22: Verb 5, Maske 0020, Objekt 13/0 |
+| `256B:026F` | `room22_act_v5_o25_o23` |  | Raum 22: Verb 5, Maske 0020, Objekt 25/23 |
+| `256B:0289` | `room22_act_v4_o149` |  | Raum 22: Verb 4, Maske 0004, Objekt 149/0 |
+| `256B:02A5` | `room22_main` |  | Raum 22 (Raumtabelle) |
+| `256B:0379` | `room22_dialog_event` |  | Raum 22 (Raumtabelle) |
+| `25A5:0006` | `room23_act_v3_o152` |  | Raum 23: Verb 3, Maske 0004, Objekt 152/0 |
+| `25A5:0055` | `room23_act_v3_o240` |  | Raum 23: Verb 3, Maske 0004, Objekt 240/0 |
+| `25A5:0093` | `room23_main` |  | Raum 23 (Raumtabelle) |
+| `25A5:0254` | `room23_dialog_event` |  | Raum 23 (Raumtabelle) |
+| `25EB:000F` | `room24_act_v3_o154` |  | Raum 24: Verb 3, Maske 0004, Objekt 154/0 |
+| `25EB:0064` | `room24_act_v1_o155` |  | Raum 24: Verb 1, Maske 0004, Objekt 155/0 |
+| `25EB:008A` | `room24_act_v1_o157` |  | Raum 24: Verb 1, Maske 0004, Objekt 157/0 |
+| `25EB:00B8` | `room24_main` |  | Raum 24 (Raumtabelle) |
+| `25EB:0226` | `room24_ani_event` |  | Raum 24 (Raumtabelle) |
+| `25EB:0243` | `room24_dialog_event` |  | Raum 24 (Raumtabelle) |
+| `2624:0007` | `room25_act_v6_o121` |  | Raum 25: Verb 6, Maske 0004, Objekt 121/0 |
+| `2624:004C` | `room25_act_v3_o121` |  | Raum 25: Verb 3, Maske 0004, Objekt 121/0 |
+| `2624:0072` | `room25_act_v5_o4_o121` |  | Raum 25: Verb 5, Maske 0020, Objekt 4/121 |
+| `2624:0098` | `room25_act_v5_g4_o121` |  | Raum 25: Verb 5, Maske 0020, Objekt -4/121 |
+| `2624:00C7` | `room25_act_v5_g5_o121` |  | Raum 25: Verb 5, Maske 0020, Objekt -5/121 |
+| `2624:00FB` | `room25_act_v5_o13_o121` |  | Raum 25: Verb 5, Maske 0020, Objekt 13/121 |
+| `2624:0121` | `room25_act_v3_o158` |  | Raum 25: Verb 3, Maske 0004, Objekt 158/0 |
+| `2624:013C` | `room25_act_v5_o13` |  | Raum 25: Verb 5, Maske 0020, Objekt 13/0 |
+| `2624:0157` | `room25_main` |  | Raum 25 (Raumtabelle) |
+| `2624:0281` | `room25_ani_event` |  | Raum 25 (Raumtabelle) |
+| `2624:032D` | `room25_dialog_event` |  | Raum 25 (Raumtabelle) |
+| `267B:0003` | `room26_act_v1_o159` |  | Raum 26: Verb 1, Maske 0004, Objekt 159/0 |
+| `267B:0029` | `room26_act_v5_o31_o159` |  | Raum 26: Verb 5, Maske 0020, Objekt 31/159 |
+| `267B:004F` | `room26_act_v5_o159` |  | Raum 26: Verb 5, Maske 0020, Objekt 159/0 |
+| `267B:006A` | `room26_act_v5_o31` |  | Raum 26: Verb 5, Maske 0020, Objekt 31/0 |
+| `267B:0085` | `room26_main` |  | Raum 26 (Raumtabelle) |
+| `267B:015B` | `room26_seq_event` |  | Raum 26 (Raumtabelle) |
+| `267B:01FE` | `room26_dialog_event` |  | Raum 26 (Raumtabelle) |
+| `26A0:000C` | `room27_act_v3_o161` |  | Raum 27: Verb 3, Maske 0004, Objekt 161/0 |
+| `26A0:0027` | `room27_act_v3_o242` |  | Raum 27: Verb 3, Maske 0004, Objekt 242/0 |
+| `26A0:0042` | `room27_act_v13_o240` |  | Raum 27: Verb 13, Maske 0004, Objekt 240/0 |
+| `26A0:0084` | `room27_act_v4_o240` |  | Raum 27: Verb 4, Maske 0002, Objekt 240/0 |
+| `26A0:0092` | `room27_act_v6_o123` |  | Raum 27: Verb 6, Maske 0004, Objekt 123/0 |
+| `26A0:00C9` | `room27_act_v7_o123` |  | Raum 27: Verb 7, Maske 0004, Objekt 123/0 |
+| `26A0:00E9` | `room27_main` |  | Raum 27 (Raumtabelle) |
+| `26A0:025C` | `room27_ani_event` |  | Raum 27 (Raumtabelle) |
+| `26A0:0271` | `room27_dialog_event` |  | Raum 27 (Raumtabelle) |
+| `26D7:0009` | `room28_act_v5_o5_o160` |  | Raum 28: Verb 5, Maske 0020, Objekt 5/160 |
+| `26D7:0033` | `room28_act_v5_g5_o160` |  | Raum 28: Verb 5, Maske 0020, Objekt -5/160 |
+| `26D7:0059` | `room28_act_v1_o114` |  | Raum 28: Verb 1, Maske 0004, Objekt 114/0 |
+| `26D7:0074` | `room28_act_v0_o114` |  | Raum 28: Verb 0, Maske 0001, Objekt 114/0 |
+| `26D7:0082` | `room28_act_v4_o160` |  | Raum 28: Verb 4, Maske 0004, Objekt 160/0 |
+| `26D7:00AA` | `room28_main` |  | Raum 28 (Raumtabelle) |
+| `26D7:0130` | `room28_dialog_event` |  | Raum 28 (Raumtabelle) |
+| `26EB:000D` | `room29_act_v1_o162` |  | Raum 29: Verb 1, Maske 0004, Objekt 162/0 |
+| `26EB:0028` | `room29_act_v5_o38_o162` |  | Raum 29: Verb 5, Maske 0020, Objekt 38/162 |
+| `26EB:003D` | `room29_act_v5_o38` |  | Raum 29: Verb 5, Maske 0020, Objekt 38/0 |
+| `26EB:0058` | `room29_main` |  | Raum 29 (Raumtabelle) |
+| `26EB:010B` | `room29_ani_event` |  | Raum 29 (Raumtabelle) |
+| `26EB:014B` | `room29_dialog_event` |  | Raum 29 (Raumtabelle) |
+| `2715:0007` | `room36_act_v13_g9` |  | Raum 36: Verb 13, Maske 0004, Objekt -9/0 |
+| `2715:0079` | `room36_act_v4_g9` |  | Raum 36: Verb 4, Maske 0002, Objekt -9/0 |
+| `2715:0087` | `room36_act_v0_g9` |  | Raum 36: Verb 0, Maske 0001, Objekt -9/0 |
+| `2715:0095` | `room36_main` |  | Raum 36 (Raumtabelle) |
+| `2715:0164` | `room36_ani_event` |  | Raum 36 (Raumtabelle) |
+| `272B:0009` | `room39_main` |  | Raum 39 (Raumtabelle) |
+| `272B:0118` | `room39_ani_event` |  | Raum 39 (Raumtabelle) |
+| `2746:0006` | `rooms40_act_v1_o26` |  | Raum 40,42,43,44,45,47,48,49…: Verb 1, Maske 0004, Objekt 26/0 |
+| `2746:02DE` | `room79_dialog_event` |  | Raum 79 (Raumtabelle) |
+| `2776:0002` | `room41_act_v1_o26` |  | Raum 41: Verb 1, Maske 0004, Objekt 26/0 |
+| `2776:0012` | `room41_act_v1_o27` |  | Raum 41: Verb 1, Maske 0004, Objekt 27/0 |
+| `2776:0022` | `room41_main` |  | Raum 41 (Raumtabelle) |
+| `2776:01C0` | `room41_dialog_event` |  | Raum 41 (Raumtabelle) |
+| `27A9:0005` | `room46_act_v6_o115` |  | Raum 46: Verb 6, Maske 0004, Objekt 115/0 |
+| `27A9:004A` | `room46_act_v4_o249` |  | Raum 46: Verb 4, Maske 0004, Objekt 249/0 |
+| `27A9:008F` | `room46_main` |  | Raum 46 (Raumtabelle) |
+| `27A9:0192` | `room46_dialog_event` |  | Raum 46 (Raumtabelle) |
 
 ## XP00 (142 Einträge)
 
