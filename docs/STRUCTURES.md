@@ -14,13 +14,14 @@ Stand: Phase 2, wird laufend ergänzt. Unsicheres ist als UNVERIFIED markiert.
 | +09 | 16 Byte | Ausgangskennungen (Werte 6Eh–72h) | Dump |
 | +19 | 16 Byte | Zieleinträge der Ausgänge (parallel zu +09) | Dump |
 | +29 | … | UNVERIFIED | |
-| +33 | far code | Handler, wird in der Hauptschleife aufgerufen | `1060:0189` |
+| +33 | far code | Raumhandler, wird in der Hauptschleife aufgerufen (Raummodul `20BC`…`27A9`) | `1060:0189` |
 | +37 | far char* | Name (DGROUP), z. B. „Kaffee“ | `1060:0287`ff (XP01STAT.DMP) |
-| +3B | far ptr | Raumdaten (Segment `3446`) | Dump |
+| +3B | far ptr | Aktionstabelle des Raums (Segment `3446`, Format [actions.md](modules/actions.md)), 0 = keine | `19B6:0248` |
 | +3F | far code | zweiter Handler (UNVERIFIED Zweck) | Dump |
 | +43 | byte/word | UNVERIFIED | Dump |
 
-Alle Labyrinthzellen (Art 4) teilen Handler `2746:0226` und Daten `3446:0BA4`.
+Alle Labyrinthzellen (Art 4) teilen Handler `2746:0226` und Aktionstabelle `3446:0BA4`,
+außer 41 (`2776`) und 46 (`27A9`). Übersicht je Raum: [modules/rooms.md](modules/rooms.md).
 
 ## Hauptschleife (`XP01 1060:000A`)
 ```
