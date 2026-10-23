@@ -33,4 +33,13 @@ tools/dbx/dbx.py send re/private/obs/X "peek 350A:0486 4" "exec BP 203D:0D79" "s
 um; `exec` erwartet Laufzeitadressen. `moveto X Y [XP00|XP01]` regelt den Spielcursor über
 dessen eigene Positionsvariablen (`CURSOR_VARS` in `dbx.py`).
 
+**Haltepunkte:** Ein per `exec BP …` im laufenden Betrieb gesetzter Haltepunkt wird erst
+aktiv, wenn der Debugger einmal betreten und wieder verlassen wurde:
+```sh
+tools/dbx/dbx.py send OUT "req BREAK" "exec BP 2861:0024" "exec RUN" … "state"
+```
+(`req` schickt eine rohe Anfrage, hier `BREAK`.) `state` meldet dann `STOPPED cs:ip`.
+Um vor dem Programmstart anzuhalten, eine Batchdatei mit `pause` vor dem Programmaufruf
+verwenden und erst nach dem Setzen `key space` senden.
+
 Alle Ausgaben (Bilder, Logs) gehören nach `re/private/obs/` – nie ins Repo.
