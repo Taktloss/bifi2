@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (712 Einträge)
+## XP01 (735 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -466,7 +466,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1EE6:0371` | `cfg_write` | `void __cdecl16far cfg_write(void)` | nur wenn DS:1F2E |
 | `1EE6:0444` | `savegame_save` | `void __cdecl16far savegame_save(void)` | Zustand nach 3374:0014.. packen, schreiben |
 | `1EE6:050F` | `savegame_goto_loaded` | `void __cdecl16far savegame_goto_loaded(void)` | DS:200C = 5Bh, DS:200A = 1 |
-| `1EE6:0523` | `savegame_restore` |  | near; Zustand aus 3374 zurück (letzter Block nur 0x3A Byte!) |
+| `1EE6:0523` | `savegame_restore` | `void __cdecl16far savegame_restore(void)` | Raumhandler von Raum 91; Zustand aus 3374 zurück (letzter Block nur 0x3A Byte!) |
 | `1EE6:05D3` | `mouse_speed_apply` | `void __cdecl16far mouse_speed_apply(void)` | DS:17CE -> DS:047A/047C |
 
 ### Modul 1060: Hauptprogramm (C)
@@ -949,6 +949,44 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `27A9:004A` | `room46_act_v4_o249` |  | Raum 46: Verb 4, Maske 0004, Objekt 249/0 |
 | `27A9:008F` | `room46_main` |  | Raum 46 (Raumtabelle) |
 | `27A9:0192` | `room46_dialog_event` |  | Raum 46 (Raumtabelle) |
+
+### Modul 2EA0 (Ergänzung): Schrift. Doku: docs/formats/resources.md (Schriftsatz)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `2EA0:0E1E` | `sprite_target_state` | `void * __cdecl16far sprite_target_state(void)` | Zeiger auf Zielbeschreibung CS:00D4 |
+| `2EA0:0E24` | `sprite_set_target` | `void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)` |  |
+| `2EA0:0E5F` | `sprite_draw_clip` | `void __cdecl16far sprite_draw_clip(int x, int y, void *spr)` |  |
+| `2EA0:0F16` | `sprite_draw` | `void __cdecl16far sprite_draw(int x, int y, void *spr)` | ohne Clipping |
+| `2EA0:0F74` | `text_draw_char` | `void __cdecl16far text_draw_char(int x, int y, char c)` |  |
+| `2EA0:0F8F` | `text_draw` | `void __cdecl16far text_draw(int x, int y, char *s)` |  |
+| `2EA0:100D` | `text_width` | `int __cdecl16far text_width(char *s)` |  |
+| `2EA0:1062` | `char_width` | `int __cdecl16far char_width(int c)` |  |
+| `2EA0:108C` | `font_state` | `void * __cdecl16far font_state(void)` | CS:0F6A |
+| `2EA0:1143` | `sprite_recolor_near` |  | near |
+| `2EA0:1175` | `sprite_recolor` | `void __cdecl16far sprite_recolor(void *spr, int delta)` |  |
+
+### Modul 1E17: Textaufbereitung (Assembler)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1E17:000A` | `text_len_codes` |  | near; Länge ohne/mit Steuercodes 01/03 (2 Byte) |
+| `1E17:002D` | `text_expand` | `int __cdecl16far text_expand(void *table, char *src, char *dst, int max)` | Code 02 n -> table[n] |
+| `1E17:00B5` | `text_copy_to_cr` | `int __cdecl16far text_copy_to_cr(char *src, char *dst, int max)` |  |
+| `1E17:0100` | `text_copy_line` | `int __cdecl16far text_copy_line(char *src, char *dst, int max)` | bis \0 \n \r |
+| `1E17:014F` | `text_copy_word` | `int __cdecl16far text_copy_word(char *src, char *dst, int max)` | bis Leerzeichen |
+| `1E17:01A0` | `text_measure` | `long __cdecl16far text_measure(char *s, int n, int spacing)` | ax=Zeichen, dx=Breite |
+| `1E17:01FB` | `text_flatten` | `void __cdecl16far text_flatten(char *s)` | \n, \r, Code 03 x -> Leerzeichen, Mehrfach-Leerzeichen zusammenfassen (in place); Stringverweis in funcsum war Zufallstreffer (0x0D0A) |
+
+### Modul 1D22: Sprechblasen und Auswahlmenü (C)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1D22:0008` | `rect_clamp_into` | `void __cdecl16far rect_clamp_into(int x0, int y0, int x1, int y1, void *rect)` | Rechteck +2/+4 (Pos), +6/+8 (Größe) in Grenzen schieben |
+| `1D22:0082` | `bubble_layout` |  | Parameter: Text, x, y, …, Modus, Rechteck; Breite = max. Zeile + 8, Höhe = Zeilen·Zeilenhöhe + 6; Lage nach mode 0..3 |
+| `1D22:01AF` | `bubble_draw` |  | UNVERIFIED Parameter |
+| `1D22:0303` | `menu_clear` | `void __cdecl16far menu_clear(void *menu)` | Auswahlmenü DS:058A |
+| `1D22:048B` | `menu_add_option` | `void __cdecl16far menu_add_option(void *menu, char *text)` | text_flatten + Umbruch |
 
 ## XP00 (142 Einträge)
 
