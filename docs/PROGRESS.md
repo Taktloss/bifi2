@@ -86,8 +86,19 @@
   1B73, 1C59, 1C5E, 1E5C (PSMP2L), 1EC8, 1EE6, 206F, 2975 (PSM-Stubs), Einstiege 180C.
 - XP00: 129 Namen per `tools/re/transfer_names.py` übertragen + 105C/1311 (Intro/Menü/Jukebox).
 
+### Fortsetzung (2026-10-23, nach „mach weiter“)
+- Dialogbäume aus `180C` belegt (Knoten statt Textbereiche; frühere Lesart korrigiert),
+  Steuercodes, Anzeigedauer, Dialog-API; Prüfung über alle Räume (451 Bäume, 2525 Knoten).
+- MBX = Klickzonen; Zonentexte 2–6 über Standard-Verbhandler den Verben 6/4/1/7/2 zugeordnet.
+- Aktionstabellen `1E40` (Verb × Objekt → Handler), globale Tabelle `3336:0130` dekodiert.
+- Raumtabelle neu ausgerichtet (Basis `3181:0007`), Rückruffelder, `docs/modules/rooms.md`.
+- Tastenkürzel/Cheats im Raum (F2 Raumsprung, Umschalt+F2 alle Gegenstände, F10 Ende).
+- `docs/GAMELOGIC.md` angelegt; alle Seed-Stellen des Spiel-RNG belegt (Anfangswert 0,
+  CFG-Seed beim Start, Laden/Speichern).
+- Kandidat Original-Bug: Dialog-Merker `DS:2BEA…` werden nicht gespeichert.
+
 ### Nächste Schritte
-1. Dialogmodul 180C und Textanzeige belegen (Sprechernummern, `\r`, Zwischenwörter).
-2. NOD/OMP/MBX-Felder vollständig (Laufen 15DC, Zonen), PSMP2L-Tabellen, PSMDRV, PRGVER.
-3. Raumskripte 2117–27A9 (Verbhandler je Raum) sichten → Phase 4 GAMELOGIC.md.
+1. Zustandsautomat Verb/Objekt (`19B6`, `DS:2D3A`), Inventar/Leiste (`1751`).
+2. NOD/Laufen (`15DC`), OMP/Labyrinth (`2746`), PSMP2L-Tabellen, PSMDRV, PRGVER.
+3. Raummodule einzeln (Variablen `DS:2B98…`, Aktionen, Dialogereignisse) → GAMELOGIC.md.
 4. Vor Phase 6 Architektur mit Nutzer abstimmen.
