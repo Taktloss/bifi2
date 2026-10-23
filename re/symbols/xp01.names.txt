@@ -466,3 +466,40 @@
 206F:0004  res_load_named         # near
 206F:006C  res_load_tmp           void * __cdecl16far res_load_tmp(char *name)  # RESOURCE.TMP\ + name
 206F:0092  res_load               void * __cdecl16far res_load(char *name)
+
+# ---- Modul 1751: Bedienleiste und Inventar (C). Inventar DS:1662 (Anzahl/Liste, UNVERIFIED Layout), Leistenzustand DS:0578..0588
+1751:000D  panel_init             void __cdecl16far panel_init(void)
+1751:0067  panel_draw             void __cdecl16far panel_draw(void)  # aus game_frame; Layoutdaten Far-Segment 330B
+1751:0381  panel_draw_label       # UNVERIFIED
+1751:0494  panel_draw_items       # UNVERIFIED
+1751:057D  panel_mode_set         void __cdecl16far panel_mode_set(int mode)
+1751:05D6  panel_reset            void __cdecl16far panel_reset(void)
+1751:0635  panel_hide             void __cdecl16far panel_hide(void)  # UNVERIFIED
+1751:0655  panel_show             void __cdecl16far panel_show(int mode)  # UNVERIFIED
+1751:0673  panel_hit              int __cdecl16far panel_hit(void)  # Ereignis DS:19A6 auf Leiste abbilden
+1751:06A4  inv_item_at            # UNVERIFIED
+1751:07BF  panel_cursor_to        # UNVERIFIED
+1751:089B  inv_hit                # UNVERIFIED
+1751:090E  inv_add                void __cdecl16far inv_add(int item)
+1751:099D  inv_remove             void __cdecl16far inv_remove(int item)
+1751:0A43  inv_replace            void __cdecl16far inv_replace(int old, int neu)
+1751:0A58  inv_scroll             # UNVERIFIED
+1751:0ACD  inv_has                int __cdecl16far inv_has(int item)
+1751:0B06  panel_text             void __cdecl16far panel_text(char *s)  # Statuszeile
+1751:0B93  panel_text_clear       void __cdecl16far panel_text_clear(void)
+
+# ---- Modul 1C5E: Optionsmenü "Spieloptionen" (C)
+1C5E:0009  options_draw_frame     # UNVERIFIED
+1C5E:00BD  options_confirm        int __cdecl16far options_confirm(void)  # Ja/Nein-Abfrage; UNVERIFIED
+1C5E:0436  options_menu           void __cdecl16far options_menu(void)  # Musik, Maus, Text, Spielerbewegung, Speichern, Laden, Beenden
+1C5E:08C7  options_music_toggle   # UNVERIFIED
+1C5E:094E  options_save           # -> savegame_save
+1C5E:0975  options_load           # -> savegame_goto_loaded
+1C5E:099A  options_quit           # UNVERIFIED
+1C5E:09EF  options_settings       # Maus/Text/Bewegung -> DS:175C..1762, DS:17CE
+
+# ---- Modul 1FE3: allgemeine Spielreaktionen/Verbhandler (C); Handler-Tabelle UNVERIFIED
+# ---- Modul 180C (Teil): Dialog/Texte
+180C:1109  dialog_update          void __cdecl16far dialog_update(int dt)  # aus world_update
+180C:15F2  dialog_draw            void __cdecl16far dialog_draw(void)  # aus game_frame
+180C:164C  say                    void __cdecl16far say(int text_id)  # UNVERIFIED (von Raum-/Verbhandlern genutzt)
