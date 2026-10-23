@@ -547,3 +547,13 @@
 19B6:0C7A  object_select          # near
 19B6:0E8E  cursor_next_zone       # near; Tab
 19B6:0FB3  input_process          int __cdecl16far input_process(void)  # Verb-/Objektauswahl, Tastenkürzel
+19B6:064B  verb_cancel_running    # near; Abbruch-Rückruf DS:2D66 bei Modus >= 4, dann Reset
+19B6:068A  walk_to_object         # near; Zonenwort +10 auswerten, walk_start
+19B6:0768  verb_check_second      # near; Ereignis 8 / 0x2030
+19B6:07EF  verb_start_walk        # near; Modus 4/5/6
+19B6:085E  verb_apply_result      # near; Rückgabe 8..12 -> DS:2D46-Bits
+19B6:08A7  verb_on_arrival        # near; Ausführen (Ereignis 4/0x20/0x80)
+19B6:098D  verb_poll              # near; Modus-abhängige Prüfung je Bild
+19B6:0DB0  room_exit_index        # near; Ausgangskennung -> Index+1 in Raumtabelle
+19B6:0DE4  zone_find_by_id        # near; MBX-Zone mit Kennung (|0x8000)
+19B6:0E40  zone_next_nonexit      # near; für Tab
