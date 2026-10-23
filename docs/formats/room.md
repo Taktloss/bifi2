@@ -11,7 +11,7 @@ Offsets relativ zum Gruppenanfang; Teile, die mit „NULLPTR“ beginnen, fehlen
 | 1 | ANI | Animationen | `DS:2D18` |
 | 2 | OMP | Labyrinth-/Kartenbeschreibung (UNVERIFIED) | `DS:2D08` (über `1C59:002E`) |
 | 3 | DLG | Dialoge | `DS:2D00` |
-| 4 | MBX | Musik/Sound (UNVERIFIED) | `DS:2D04` |
+| 4 | MBX | Klickzonen (Hotspots) mit Namen und Standardsätzen | `DS:2D04` |
 | 5 | RDO | Raumbild: Kachelebenen, Objekte, Palette | `DS:2CFC` (Kopf) |
 
 Beleg Endungen: Tabelle `XP01 DS:04E3` (Entwicklermodus lädt `RESOURCE.TMP\RDAT\ROOMnn.<ext>`,
@@ -62,3 +62,30 @@ das Restaurant-Bild der Startszene.
 
 Offen: Objekte (0x30 Byte), Ebenentyp 2, Feld +0C, Flag `+15`/`+01` der 0x20-/0x30-Einträge
 (`12D5:02EF`, `12D5:033E`: `+1 = (+15 > 1)`).
+
+## MBX – Klickzonen
+Belege: Lader `12D5:03A3` (Zeiger `+0` und je Eintrag 7 Zeiger ab `+12` relozieren,
+`10D7:01C9`), Zonenaufbau wie in [input.md](../modules/input.md#zonen-hotspots).
+
+```
++0  uint32 offset Eintragsfeld (immer 8)
++4  uint16 0
++6  uint16 n                 Anzahl Zonen
++8  n × Zone (0x2E Byte)
+…   Texte (CP437, \0-terminiert)
+```
+Zone (= Zonenliste von `2819`, Laufzeitfelder in der Datei 0):
+| Offset | Inhalt |
+|---|---|
+| 00 | far next (Datei: 0) |
+| 04 | Flags (Datei: 1 = aktiv) |
+| 06 | Cursorform je Taste (Datei: 0) |
+| 08/0A/0C/0E | x, y, Breite, Höhe (Bildschirmkoordinaten) |
+| 10 | uint16: Low-Byte = Kennung zur Verknüpfung mit RDO-Objekten (`12D5:09C4`); High-Byte UNVERIFIED (Werte C0, C1, C5, 90) |
+| 12 | 7 × uint32 Textoffset (0 = keiner) |
+
+Texte: 0 = Name (Statuszeile), 1 = ausführlicher Name, 2–6 = Standardantworten je Verb.
+UNVERIFIED Zuordnung 2–6 zu den Verben; Raum 4 legt nahe: 4 = Ansehen
+(„Das ist der Eingang zu den Filmstudios!“), 6 = Reden („Quatsch!“ beim Kind).
+Prüfung über alle 32 MBX-Dateien: Kopf immer (8, 0), alle 221 Zonen mit Kopf (0, 0, 1, 0),
+alle Textoffsets innerhalb der Datei.
