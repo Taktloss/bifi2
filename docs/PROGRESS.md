@@ -154,10 +154,17 @@
   Dateisystem (BIFI.PAK + Benutzerordner), DOS-Dateidienste.
 - Grafik: Palette/Rampen, Sprite-Zeichner (Clip-Eigenheit), Dirty-Blöcke, Zeichenfläche –
   alle per Emulation geprüft.
-- Engine (Xp01): 10D7, 306F, 2FF3/3017, 3044 (Teil), 1104 (Dateien, FGROUP,
-  Speichergruppen, file_load), 206F (res_load*), 2E84, 1E5C (PSMP2L), 1000:02F2/0336
-  (Huge-Zeiger) – per allgemeinem Prüfstand (ganzer Speicher) ohne Abweichung; der
-  Prüfstand vergleicht auch Abbrüche (`fatal_exit`).
+- Engine (Xp01), alles per allgemeinem Prüfstand (ganzer Speicher) ohne Abweichung:
+  10D7, 306F, 2FF3/3017, 3044 (Teil), 1104 (Dateien, FGROUP, Speichergruppen, file_load,
+  cmdline_option), 206F, 2E84, 1E5C (PSMP2L), 1EC8 (Geräusch-Slots), 1E40 (Aktionstabellen
+  registrieren), 1060 (versteckte Schalter, `game_init_resources`), 12D5 (`room_load` mit
+  OMP), 12AF:0000, 1C59, 1F48:082B, 3076, 2C3C (Dirty-Blöcke im Speicher), 27C7
+  (Skalierer, befehlsgenau), 2EA0 (Sprites im Speicher), 16E3 (`room_redraw`),
+  Turbo-C-Hilfen 1000:01C8/0290/02B1/02F2/0336. Der Prüfstand vergleicht auch Abbrüche,
+  ruft near-Funktionen auf und kann zwischen Aufrufen Speicher setzen (POKE).
+- Erster Raum wird über die portierte Engine gezeichnet (Bild im Speicher geprüft).
+- Doku-Korrekturen dieser Sitzung: Schalter `#RaumInfo` (nicht `#InfoRaum`), Aktionstabellen
+  (Objektfeld +6, Rückgabe Offset+1), `dirty_test` liefert Zeilenzahl, OMP-Format vollständig.
 - Plattform: SDL3-Frontend, Datenordner-Auswahl, `--shot`; vorläufiger Raumbetrachter.
 - Korrekturen dabei: OMP wird ausgewertet (vorher falsch „ungenutzt“), `path_make`-Semantik,
   `dirty_copy_age`, Werkzeug `compact.py` (blendete Logik aus).
@@ -165,10 +172,9 @@
   Original maschinenabhängig); `fatal_exit` als Ausnahme.
 
 ### Nächste Schritte
-1. Restliche Abhängigkeiten von `game_init_resources` (1060:02CF): `sprite_target_state`
-   (2EA0:0E1E), `actions_set_global` (1E40), `debug_flags_from_cmdline` (1060:06C7),
-   `global_samples_load` (1EC8:01CC); argv/DOS-Version aus `sys_init`; dann `room_load`
-   (12D5) mit OMP.
-2. Sprites/Animationen (13F7, 1F48, 16E3) → `room_redraw`, `screen_present` (1B7E:000E)
-   → erster Raum über die echte Engine statt Betrachter.
-3. Eingabe (2819), Verben (19B6), Dialoge (180C), Wege (15DC), dann Raummodule; Klang.
+1. Bildaufbau wie beim Betreten eines Raums: aus `sys_init` Palette/Rampen, Rückpuffer
+   `DS:1D24`, Zeichenfläche (2B72) und Sprite-Ziel; `room_show` (19B6:00BB) mit
+   `sprites_update(0)`, `panel_draw` (1751), Einblendeffekten (1B7E) und `screen_present`
+   (1B7E:000E). Dann im Programm `bifi2` den Betrachter durch die Engine ersetzen.
+2. Animationen (13F7, ANIS-Zustandsmaschine), Eingabe (2819), Verben (19B6), Dialoge (180C),
+   Wege (15DC), Raummodule; Klang.
