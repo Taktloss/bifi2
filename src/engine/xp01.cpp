@@ -123,6 +123,11 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2C3C:23C0"] = [this, sw](const auto& a) {
         return static_cast<std::uint16_t>(dirty_to_tilemap(fp(a, 0), sw(a, 2), sw(a, 3), sw(a, 4), sw(a, 5)));
     };
+    p["27C7:0470"] = [this, sw](const auto& a) { return static_cast<std::uint32_t>(sprite_scale(fp(a, 0), fp(a, 2), a.at(4), sw(a, 5), sw(a, 6))); };
+    p["27C7:0430"] = [this, sw](const auto& a) {
+        scale_block(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), sw(a, 7), sw(a, 8), a.at(9));
+        return 0u;
+    };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

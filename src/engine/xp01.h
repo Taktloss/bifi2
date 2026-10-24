@@ -140,6 +140,11 @@ public:
     void copy_rect_mark(FarPtr src, FarPtr dst, std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2326
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
 
+    // ---- 27C7: scaling ----
+    std::uint16_t sprite_scale(FarPtr src, FarPtr dst, std::uint16_t max, std::int16_t sx, std::int16_t sy); // 27C7:0470
+    void scale_block(FarPtr src, FarPtr dst, std::uint16_t sw, std::uint16_t sh, std::uint16_t spitch,
+                     std::int16_t dw, std::int16_t dh, std::uint16_t dpitch); // 27C7:0430
+
     // ---- 2EA0: sprites ----
     FarPtr sprite_target_state() const;                                   // 2EA0:0E1E
     void sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch, std::uint16_t pitch,
@@ -195,6 +200,7 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    class Scaler;
     std::uint8_t* screen_ptr(FarPtr p);
     FarPtr room_entry(std::int16_t room) const;
     void room_reloc_mbx(FarPtr m);

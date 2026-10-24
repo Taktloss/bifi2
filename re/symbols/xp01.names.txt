@@ -294,7 +294,7 @@
 
 # ---- Modul 27C7: Bildskalierung (Assembler, = XP00 1840). DDA mit 8.8-Faktoren, negativ = gespiegelt.
 27C7:0038  scale_core             # near; AX = Zielbreite (vorzeichenbehaftet), BX = Zielhöhe; Zeilen-/Spaltenschritt über Tabellen CS:0018/0028
-27C7:0430  scale_block            void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)  # UNVERIFIED Parameter
+27C7:0430  scale_block            void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)  # Parameter per Differenztest bestätigt
 27C7:0470  sprite_scale           unsigned __cdecl16far sprite_scale(void *src, void *dst, unsigned max, int sx, int sy)  # neu = (|s|*w + 0x7F) >> 8; Rückgabe Größe oder 0; nur Rohbilder
 
 # ---- Modul 1DE4: Bildeffekte (Assembler, = XP00 1215)
