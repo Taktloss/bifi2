@@ -95,3 +95,13 @@ for n in XP00 XP01 PSMCFG4; do l=$(echo $n | tr A-Z a-z)
   tools/re/verify_unpack.py re/private/game/$n.EXE re/private/unpacked/$l.unp.exe
 done
 ```
+
+## Port bauen und starten
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release   # lädt SDL3 3.4.16, falls nicht installiert
+cmake --build build
+BIFI_DATA="/pfad/zum/ordner/mit/BIFI.PAK" ./build/bifi_tests   # ohne BIFI_DATA werden Datentests übersprungen
+./build/bifi2 --data "/pfad/zum/ordner/mit/BIFI.PAK"            # oder ohne Angabe: Ordnerdialog
+```
+Der gewählte Ordner wird in `bifi2.cfg` im Benutzerverzeichnis gemerkt
+(Linux: `~/.local/share/bifi2/bifi2/`). Spieldaten werden nie kopiert.

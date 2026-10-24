@@ -137,9 +137,18 @@
   1F48, 13F7, 2EA0. Wegesystem: Bewegung je Bild exakt (`walk_advance`).
 - Werkzeug `tools/re/compact.py` (kompakte Listings).
 
+### Phase 6 begonnen (2026-10-24)
+- Entscheidungen des Nutzers (CLAUDE.md): Originaldaten stellt der Nutzer bereit (BIFI.PAK,
+  Ordnerdialog), Logik-Thread 1:1, feste einstellbare Bildrate. Architektur:
+  `docs/ARCHITECTURE.md`.
+- Datenschicht `src/data`: BIFI.PAK (XOR, eigener Implode-Decoder), PARSEC + LZEXE 0.91 →
+  Programmabbilder; alle Prüfsummen gegen Referenz geprüft (`tests/test_data.cpp`).
+- SDL3-Grundgerüst `bifi2`: Datenordner (`--data`, Konfiguration, Ordnerdialog), Archivprüfung,
+  Fenster 4:3 mit 320×200-Puffer (noch leer).
+
 ### Nächste Schritte
-1. Phase 6 (Architektur) mit dem Nutzer abstimmen – Analyse ist so weit, dass portiert
-   werden kann; Raumhandler werden beim Portieren direkt aus den Listings übertragen
-   (Raum-Doku nach Vorlage 4/5 dabei ergänzen).
-2. Offen, aber nicht blockierend: Inventar/Leiste `1751` als Doku, XP00-Ablauf (Intro,
-   Menü, Übergabe an XP01), Stereo-Zuordnung DMA3, Feinheiten Dialog-Ereignistypen 1/3.
+1. Kern: virtueller PIT/Zeitgeber (`core/vtime`), RNG, Globals; Logik-Thread mit Bildübergabe.
+2. Grafik: Zeichenflächen, Sprites/Schrift, Palette, RDO/ANI/PANELS laden → erster Raum sichtbar.
+3. Danach Eingabe, Klang (OPL3/MUS/MDH/Mischer), Engine-Module, Räume.
+4. Offen, nicht blockierend: Inventar/Leiste `1751` als Doku, XP00-Ablauf, Stereo-Zuordnung
+   DMA3, Feinheiten Dialog-Ereignistypen 1/3.
