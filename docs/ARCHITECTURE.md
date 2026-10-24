@@ -84,31 +84,33 @@ Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
   Zeitstempel. Zusammen mit einem festen RNG-Startwert ist jeder Lauf reproduzierbar
   (Phase 7).
 
-## 4. Zustand und Speicher
-- Globale Variablen des Originals (DGROUP `250A`) werden zu benannten Feldern einer
-  Struktur `Globals`. Feldnamen und Adressen kommen aus `re/symbols/xp01.names.txt`
-  und den Kommentaren `// orig: DS:XXXX`.
-- **Ausnahmen mit Byte-Layout:**
-  - der Spielvariablen-Block `DS:2B98…2BE5` als `uint8_t[0x4E]`,
-  - Raumzustände `DS:2018 + 32·Raum`,
-  - Inventar.
-
-  Sie werden gespeichert und geladen wie im Original. Die Serialisierung ist
-  ausdrücklich ausprogrammiert, kein Speicherabbild.
-- Far-Zeiger und Segmentarithmetik werden zu normalen Zeigern/Indizes. Wo das Original
-  Adressen vergleicht oder überläuft (z. B. 16-Bit-Fortschritt, `imul` mit
-  Überlaufprüfung), wird die **16-Bit-Arithmetik genau nachgebildet** (`int16_t`,
-  `uint16_t`, Hilfsfunktionen für `imul`/`idiv`/`adc`).
-- Ein VGA-Abbild (A000:0000, 64000 Byte) und eine DAC-Palette (256 × 6 Bit) bilden das
-  Ziel der Grafikfunktionen. Bit 7 als „abgedunkelte Palettenhälfte“ bleibt erhalten.
+## 4. Zustand und Speicher: DOS-Speicherabbild (Entscheidung 2026-10-24)
+- Der Port hält einen nachgebildeten DOS-Speicher (1 MiB + 64 KiB, `core/dosmem`). Das
+  entpackte Programmabbild aus der Originaldatei wird **wie in DOSBox** geladen: PSP bei
+  Segment `0814h`, Abbild ab `0824h`, Relokationen angewendet. Damit stimmen alle
+  Laufzeitadressen mit dem laufenden Original überein; Speicherabzüge aus DOSBox-X (`tools/dbx`)
+  sind direkt vergleichbar. Ghidra-Adressen (Basis 1000h) werden mit
+  `seg = ghidra − 1000h + 0824h` umgerechnet (`core::ghidra_seg`).
+- Das Datensegment (DGROUP, Ghidra `350A`) enthält damit von Anfang an alle Tabellen und
+  Texte des Originals (aus der Datei des Nutzers, nicht aus dem Repo).
+- Portierte Funktionen lesen und schreiben über die Original-Adressen und -Offsets
+  (`ds.u16(0x200C)`, `p.u16(0x14)`); far-Zeiger bleiben `seg:off`-Werte im Speicher. Das
+  bildet Zeigerarithmetik, Normalisierung, Überläufe und Lesen über Grenzen genau nach und
+  hält den Spielstand byte-kompatibel.
+- Der Bildschirm ist das Segment `A000h` desselben Speichers (64 KiB, sichtbar die ersten
+  64000 Byte).
+- Interne Zustände der Assembler-Module, die nur deren eigene Routinen nutzen (z. B. die
+  Dirty-Blöcke `2C3C:0000`, die Zähler des Zeitgebers), dürfen als C++-Zustand gehalten
+  werden; die Differenztests sichern die Gleichheit.
+- 16-Bit-Arithmetik genau nachbilden (`int16_t`, `uint16_t`, Hilfen für `imul`/`idiv`/`adc`).
 
 ## 5. Quellbaum
 ```
 src/
   main.cpp            Start, Datenpfad, Threads
   platform/           SDL3: Fenster/Skalierung, Eingabe, Audio-Ausgabe, Dialoge, Pfade, Konfiguration
-  core/               vtime (virtueller PIT, IRQ-Raster, Zähler, Slots), rng (303D, 2819:1198),
-                      int16-Hilfen, Globals
+  core/               dosmem (DOS-Speicherabbild), vtime (virtueller PIT), rng (303D, 2819:1198),
+                      machine (Speicher, Zeit, Eingabe, Bildübergabe)
   data/               pak (XOR + Implode), rib, fgroup/memgroup, psmp2l, psmdrv-Daten (keine Treiber),
                       bfroom-Teile (NOD/ANI/DLG/MBX/RDO), cmbmou/panels/player/dialog, savegame
   gfx/                surf (2B72), dirty (2C3C), sprite/font (2EA0, 13F7), effects (1B7E), palette (10D7, 12AF)

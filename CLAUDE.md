@@ -31,6 +31,9 @@ Norbert Schmidt). Vollständiger Auftrag: `AUFTRAG.md`. Arbeitsstand: `docs/PROG
   Bild, Ton, Eingabe und virtuelle Zeit.
 - **Bildrate fest, einstellbar** (Standard 60 Hz) über virtuellen PIT-Zeitgeber exakt wie
   im Original; Aufzeichnen/Abspielen von Eingaben für Tests.
+- **Speicher: DOS-Speicherabbild** (bestätigt 2026-10-24) – nachgebildeter 1-MB-Speicher, das
+  Programmabbild aus dem Original geladen wie in DOSBox (PSP 0814h, Abbild ab 0824h,
+  Relokationen angewendet); portierte Funktionen greifen über Original-Adressen/Offsets zu.
 
 ## Adresskonvention
 `SSSS:OOOO` = Ghidra-Adresse im **entpackten** Programm (`re/private/unpacked/*.unp.exe`),
