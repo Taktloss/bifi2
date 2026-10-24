@@ -1,0 +1,132 @@
+# Architektur des Ports (Phase 6)
+
+Grundlage: Entscheidungen in `CLAUDE.md` (C++20, SDL3, CMake, Nuked OPL3, GPL-3.0-or-later;
+Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
+
+## 1. Originaldaten
+- Der Port enthält **keine** Originaldaten. Der Nutzer stellt sie selbst bereit.
+- Angenommen werden die **Original-Installationsdateien**: der Ordner mit `BIFI.PAK`
+  (vom Datenträger). Der Port liest das Archiv direkt: XOR-Schicht und PKZIP mit den
+  Methoden Stored/Implode ([formats/pak.md](formats/pak.md)), dazu ein eigener
+  Implode-Decoder. Jede Datei wird gegen die CRC-32 aus dem Archiv geprüft.
+  Es gibt keinen Installationsschritt und keine Kopie auf die Platte.
+- Pfadsuche beim Start:
+  1. Kommandozeile `--data <ordner>`
+  2. Konfigurationsdatei
+  3. wenn nichts gefunden: **Ordner-Auswahldialog** (`SDL_ShowOpenFolderDialog`); der
+     gewählte Pfad wird in der Konfiguration gespeichert.
+- Prüfung: Der Ordner muss `BIFI.PAK` enthalten; die erwarteten Archiveinträge werden
+  über Name und CRC geprüft. Bei Abweichung (andere Version) erscheint eine klare
+  Meldung.
+- Spielstände (`SAVEGAME.SAV/.CFG`) und Konfiguration liegen im Benutzerverzeichnis
+  (`SDL_GetPrefPath`), nicht im Datenordner. Das Format ist byte-kompatibel zum
+  Original ([formats/savegame.md](formats/savegame.md)).
+
+## 2. Threads und Ablauf
+```
+ Hauptthread (SDL3)                 Logik-Thread                     Audio-Thread (SDL3)
+ ───────────────────                ─────────────────────────        ─────────────────────
+ Fenster, Ereignisse  ──Eingabe──▶  xp00_main → xp01_main            OPL3 (Nuked) +
+ Bild aus VGA-Abbild  ◀──Bild────   (1:1 portierte Funktionen)       Sample-Mischer;
+ Palette, Skalierung                blockiert an Zeitpunkten ───▶    MUS/MDH-Sequenzer im
+                                    des Originals                    virtuellen PIT-Takt
+```
+- **Logik-Thread:** führt die Funktionen des Originals 1:1 portiert aus, mit
+  verschachtelten Schleifen, Raumhandlern und Warteschleifen. Er blockiert dort, wo das
+  Original auf Zeit oder Eingabe wartet.
+- **Hauptthread:** SDL3-Ereignisse in Original-Eingabe übersetzen (Maus in Mickeys,
+  Tasten in Scancodes nach `2819`). Er zeigt das VGA-Abbild (64000 Byte + DAC-Palette)
+  skaliert an.
+- **Audio-Thread:** erzeugt Klang aus den Befehlen des Logik-Threads (Musik
+  starten/stoppen/blenden, Geräusche). Er arbeitet im eigenen, ebenfalls virtuellen
+  Takt ([modules/sound.md](modules/sound.md)).
+- **Austausch:** Logik und Hauptthread tauschen über einen Bildpuffer mit Übergabe pro
+  Bild und eine Eingabewarteschlange. Mit dem Audio-Thread läuft der Austausch über
+  einen Befehlsring und einen atomaren Rückmeldezustand (Blendstufe, „spielt“,
+  aktuelle Zeile).
+
+## 3. Virtuelle Zeit
+- Ein **virtueller PIT** mit 1 193 182 Hz und dem IRQ-Raster 2386 Takte führt alle
+  Zeitnehmer des Originals exakt nach denselben Regeln ([modules/timer.md](modules/timer.md)):
+  - Zählerblock `DS:1CE8` (ms, 1/120 s, 1/100 s, 1/10 s),
+  - Rückruf-Slots (Maus 50 Hz),
+  - Watchdog (entfällt).
+- **Bildtakt:** Der Port erzeugt Bilder mit fester, einstellbarer Rate (Standard 60 Hz).
+  - Erreicht der Logik-Thread die Bildausgabe (`screen_present` u. a.), läuft die
+    virtuelle Zeit bis zur nächsten Bildgrenze.
+  - Die dabei fälligen IRQs werden in Reihenfolge abgearbeitet (Zähler, Slots).
+  - Das Original berechnet danach `dt` selbst aus den Zählern.
+- **Warteschleifen** wie `while (DS:1CF6 < n) timer_watchdog();` (Einblendungen,
+  Übergänge): Jeder Durchlauf verbraucht eine feste Zahl virtueller Takte, die
+  „virtuelle CPU“. Das VGA-Abbild wird an den Bildgrenzen ausgegeben.
+  - Schleifen, die **ohne** Aufruf auf einen Zähler warten, bekommen an der
+    portierten Stelle einen ausdrücklichen `vcpu_spend(n)`-Aufruf mit `// orig:` und
+    Begründung.
+  - Ein Beispiel ist die Überblendung im Startmenü `1C5E:064B`, deren
+    RNG-Verbrauch im Original von der CPU abhängt.
+  - **Abweichung, dokumentiert:** Das Original hängt hier von der CPU ab; der Port ist
+    deterministisch. Die Kosten je Schleife sind einstellbar.
+- **Tests:** Ein Aufzeichnen/Abspielen-Modus schreibt Eingabeereignisse mit virtuellem
+  Zeitstempel. Zusammen mit einem festen RNG-Startwert ist jeder Lauf reproduzierbar
+  (Phase 7).
+
+## 4. Zustand und Speicher
+- Globale Variablen des Originals (DGROUP `250A`) werden zu benannten Feldern einer
+  Struktur `Globals`. Feldnamen und Adressen kommen aus `re/symbols/xp01.names.txt`
+  und den Kommentaren `// orig: DS:XXXX`.
+- **Ausnahmen mit Byte-Layout:**
+  - der Spielvariablen-Block `DS:2B98…2BE5` als `uint8_t[0x4E]`,
+  - Raumzustände `DS:2018 + 32·Raum`,
+  - Inventar.
+
+  Sie werden gespeichert und geladen wie im Original. Die Serialisierung ist
+  ausdrücklich ausprogrammiert, kein Speicherabbild.
+- Far-Zeiger und Segmentarithmetik werden zu normalen Zeigern/Indizes. Wo das Original
+  Adressen vergleicht oder überläuft (z. B. 16-Bit-Fortschritt, `imul` mit
+  Überlaufprüfung), wird die **16-Bit-Arithmetik genau nachgebildet** (`int16_t`,
+  `uint16_t`, Hilfsfunktionen für `imul`/`idiv`/`adc`).
+- Ein VGA-Abbild (A000:0000, 64000 Byte) und eine DAC-Palette (256 × 6 Bit) bilden das
+  Ziel der Grafikfunktionen. Bit 7 als „abgedunkelte Palettenhälfte“ bleibt erhalten.
+
+## 5. Quellbaum
+```
+src/
+  main.cpp            Start, Datenpfad, Threads
+  platform/           SDL3: Fenster/Skalierung, Eingabe, Audio-Ausgabe, Dialoge, Pfade, Konfiguration
+  core/               vtime (virtueller PIT, IRQ-Raster, Zähler, Slots), rng (303D, 2819:1198),
+                      int16-Hilfen, Globals
+  data/               pak (XOR + Implode), rib, fgroup/memgroup, psmp2l, psmdrv-Daten (keine Treiber),
+                      bfroom-Teile (NOD/ANI/DLG/MBX/RDO), cmbmou/panels/player/dialog, savegame
+  gfx/                surf (2B72), dirty (2C3C), sprite/font (2EA0, 13F7), effects (1B7E), palette (10D7, 12AF)
+  audio/              opl (Nuked-Anbindung, Registerschatten), mus (PLX-Interpreter), mdh, mixer (DMA-Mischer
+                      je Kartenmodell), sfx
+  engine/             19B6 Raum/Verben, 180C Dialog, 15DC Wege, 1751 Inventar/Leiste, 1FE3 globale Aktionen,
+                      1EE6 Spielstand, 1C5E Optionen, 2819 Eingabe, 1F48 Animation, 1284 Rolltext, …
+  rooms/              ein Modul je Raummodul des Originals (room_20BC.cpp …), Raumtabelle 3181:0007
+  intro/              XP00 (Intro, Hauptmenü, Jukebox)
+third_party/nuked-opl3/
+tests/                Einheitstests (Formate, Implode, RNG, Zeitgeber, MUS gegen Referenzwerte)
+```
+- **Ein Programm** `bifi2` enthält XP00 und XP01. Der Ablauf von `BIFI.BAT` (XP00, bei
+  Rückgabe 0 weiter mit XP01) wird intern nachgebildet.
+- Portierte Funktionen tragen `// orig: XP01 SSSS:OOOO name`. Unsicheres wird als
+  `// UNVERIFIED:` markiert.
+- **Raummodule** werden direkt aus den Listings übertragen, Funktion für Funktion. Die
+  Raumbeschreibung (Vorlage `docs/modules/rooms/room04.md`) entsteht dabei.
+
+## 6. Klang
+- Die PSMDRV-Treiber werden **nicht** ausgeführt; ihr Verhalten wird nachgebaut:
+  - der MUS-Interpreter bis auf die Register genau, mit Nuked OPL3,
+  - der MDH-Sequenzer im Zeilentakt,
+  - der Sample-Mischer mit Rate und Schrittweite wie im gewählten Kartenmodell.
+- Standard ist „SB 16 stereo“, 22 050 Hz; ein Schalter wählt das Modell der übrigen
+  Karten.
+- Die Mischerüberlast (Rate senken, Stimmen abschalten) ist CPU-abhängig und daher aus,
+  nur als Option verfügbar.
+
+## 7. Optionen (Abweichungen standardmäßig aus)
+- Bugkorrekturen jeweils einzeln schaltbar, z. B. nicht gespeicherte Dialogmerker oder
+  das Labyrinth-Byte `3446:0BA3`.
+- Bildrate, Skalierung (ganzzahlig/Seitenverhältnis 4:3), Kartenmodell, Kosten der
+  virtuellen CPU, fester RNG-Startwert.
+- Debug-Schalter des Originals (`#JumpCheat` u. a.) als Kommandozeilenoptionen.

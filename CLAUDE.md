@@ -20,6 +20,18 @@ Norbert Schmidt). Vollständiger Auftrag: `AUFTRAG.md`. Arbeitsstand: `docs/PROG
 - Port in **C++20**, Plattformschicht **SDL3**, Build **CMake**; OPL-Emulation Nuked OPL3.
 - Lizenz des eigenen Codes: **GPL-3.0-or-later** (`LICENSE`).
 
+## Entscheidungen Phase 6 (vom Nutzer bestätigt, 2026-10-24)
+- **Originaldaten stellt der Nutzer selbst bereit**, nie im Repo/Paket. Angenommen werden
+  die **Original-Installationsdateien** (`BIFI.PAK` vom Datenträger; der Port entpackt
+  selbst: XOR + PKZIP Implode/Stored, eigener Decoder, CRC-Prüfung). Fehlen die Daten,
+  **Ordner-Auswahldialog** beim Start; Pfad wird gemerkt, zusätzlich per Kommandozeile/
+  Konfiguration angebbar.
+- **Ablauf: Logik-Thread 1:1** – Spiellogik als Portierung der Originalfunktionen in eigenem
+  Thread, blockiert an denselben Stellen wie das Original; Plattformschicht (SDL3) liefert
+  Bild, Ton, Eingabe und virtuelle Zeit.
+- **Bildrate fest, einstellbar** (Standard 60 Hz) über virtuellen PIT-Zeitgeber exakt wie
+  im Original; Aufzeichnen/Abspielen von Eingaben für Tests.
+
 ## Adresskonvention
 `SSSS:OOOO` = Ghidra-Adresse im **entpackten** Programm (`re/private/unpacked/*.unp.exe`),
 Ladebasis 1000:0000. Image-Segment = Ghidra-Segment − 0x1000. Immer Programm dazu nennen
