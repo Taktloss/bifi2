@@ -36,6 +36,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room_redraw_vs_original.py` | `16E3:0005/01E1`, `1000:01C8/02B1` | `engine/m16e3.cpp` | Raum zeichnen (alle Räume mit Bild), Teil-Neuzeichnen |
 | `test_m27c7_vs_original.py` | `27C7:0430/0470` | `engine/m27c7.cpp` | Skalieren in allen Bereichen, gespiegelt |
 | `test_m2c3c_vs_original.py` | `2C3C` | `engine/m2c3c.cpp` + `gfx/dirty.cpp` | Zustand im Codesegment, Puffer über far Zeiger |
+| `test_m2b72_vs_original.py` | `2B72` | `engine/m2b72.cpp` | Zeichenfläche im Speicher (Zustand CS:02EE), Puffer und A000 |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 

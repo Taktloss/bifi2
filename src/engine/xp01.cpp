@@ -128,6 +128,24 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         scale_block(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), sw(a, 7), sw(a, 8), a.at(9));
         return 0u;
     };
+    auto b8 = [](const auto& a, std::size_t i) { return static_cast<std::uint8_t>(a.at(i)); };
+    p["2B72:0008"] = [this](const auto& a) { surf_get_image(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
+    p["2B72:0048"] = [this](const auto& a) { surf_put_image(a.at(0), a.at(1), fp(a, 2)); return 0u; };
+    p["2B72:0082"] = [this](const auto& a) {
+        surf_put_image_part(a.at(0), a.at(1), fp(a, 2), a.at(4), a.at(5), a.at(6), a.at(7));
+        return 0u;
+    };
+    p["2B72:00D2"] = [this, b8](const auto& a) { surf_fill_rect(a.at(0), a.at(1), a.at(2), a.at(3), b8(a, 4)); return 0u; };
+    p["2B72:010A"] = [this, b8](const auto& a) { surf_clear(b8(a, 0)); return 0u; };
+    p["2B72:0140"] = [this, b8](const auto& a) { surf_hline(a.at(0), a.at(1), a.at(2), b8(a, 3)); return 0u; };
+    p["2B72:0170"] = [this, b8](const auto& a) { surf_vline(a.at(0), a.at(1), a.at(2), b8(a, 3)); return 0u; };
+    p["2B72:019A"] = [this](const auto& a) { surf_get(fp(a, 0)); return 0u; };
+    p["2B72:01BA"] = [this](const auto& a) {
+        surf_blit_to_screen(a.at(0), a.at(1), a.at(2), a.at(3), a.at(4), a.at(5));
+        return 0u;
+    };
+    p["2B72:0224"] = [this](const auto& a) { surf_set(fp(a, 0)); return 0u; };
+    p["2B72:026A"] = [this, b8](const auto& a) { surf_frame_rect(a.at(0), a.at(1), a.at(2), a.at(3), b8(a, 4)); return 0u; };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };

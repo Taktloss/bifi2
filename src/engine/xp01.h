@@ -143,6 +143,28 @@ public:
     void copy_rect_mark(FarPtr src, FarPtr dst, std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2326
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
 
+    // ---- 2B72: drawing surface (state CS:02EE far pixels, CS:02F2 w/pitch, CS:02F4 h) ----
+    void surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr dst); // 2B72:0008
+    void surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img);                     // 2B72:0048
+    void surf_put_image_part(std::uint16_t x, std::uint16_t y, FarPtr img, std::uint16_t sx, std::uint16_t sy,
+                             std::uint16_t w, std::uint16_t h);                            // 2B72:0082
+    void surf_fill_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, std::uint8_t c); // 2B72:00D2
+    void surf_clear(std::uint8_t c);                                                       // 2B72:010A
+    void vga_wait_vretrace();                                                              // 2B72:0130
+    void surf_hline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c);  // 2B72:0140
+    void surf_vline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c);  // 2B72:0170
+    void surf_get(FarPtr desc);                                                            // 2B72:019A
+    void surf_blit_to_screen(std::uint16_t sx, std::uint16_t sy, std::uint16_t w, std::uint16_t h, std::uint16_t dx,
+                             std::uint16_t dy);                                            // 2B72:01BA
+    void surf_set(FarPtr desc);                                                            // 2B72:0224
+    void surf_frame_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, std::uint8_t c); // 2B72:026A
+
+    // ---- hardware waits: the platform (core::Machine) lets virtual time pass; the
+    // differential tests install the same stubs on both sides ----
+    std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
+    std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
+    void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965
+
     // ---- 16E3: drawing the room ----
     void sprite_draw_entry(FarPtr e);                                     // 16E3:0005 (near)
     void room_redraw();                                                   // 16E3:01E1
@@ -208,6 +230,10 @@ public:
 
 private:
     class Scaler;
+    FarPtr surf_state() const;
+    FarPtr surf_at(std::uint16_t x, std::uint16_t y) const;
+    void rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n);
+    void rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n);
     std::uint8_t* screen_ptr(FarPtr p);
     FarPtr room_entry(std::int16_t room) const;
     void room_reloc_mbx(FarPtr m);
