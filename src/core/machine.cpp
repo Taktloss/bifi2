@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/machine.h"
 
+#include <algorithm>
+
 namespace bifi::core {
 
 void Machine::advance(std::uint64_t pit_ticks)
@@ -36,7 +38,7 @@ void Machine::present()
 
 void Machine::publish_locked()
 {
-    published_.vga = vga;
+    std::copy_n(vga.begin(), published_.vga.size(), published_.vga.begin());
     published_.dac = dac;
     published_.number = ++frame_number_;
     frame_ready_ = true;

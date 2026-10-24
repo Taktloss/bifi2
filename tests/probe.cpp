@@ -10,6 +10,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <fstream>
 #include <vector>
@@ -20,6 +22,7 @@
 #include "gfx/dirty.h"
 #include "gfx/palette.h"
 #include "gfx/sprite.h"
+#include "gfx/surface.h"
 
 namespace {
 
@@ -134,6 +137,52 @@ int probe_dirty(const char* path)
     return 0;
 }
 
+// Surface ops on the VGA screen (surf_set(NULL)): op = uint8 code + 7 × int16 + uint32 image
+// length + image. After each op: CRC of the 64000 screen bytes (and of the get_image output).
+int probe_surface(const char* path)
+{
+    std::ifstream f(path, std::ios::binary);
+    std::vector<std::uint8_t> in((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::array<std::uint8_t, 0x10000> vga{};
+    for (std::size_t i = 0; i < 64000; ++i)
+        vga[i] = static_cast<std::uint8_t>(i * 3 + 1);
+    bifi::gfx::Surfaces s(vga);
+    std::vector<std::uint8_t> got(0x10000);
+    int n = 0;
+    for (std::size_t p = 0; p + 19 <= in.size();) {
+        auto a = [&](int k) { return static_cast<int>(static_cast<std::int16_t>(in[p + 1 + 2 * k] | in[p + 2 + 2 * k] << 8)); };
+        unsigned code = in[p];
+        int v[7];
+        for (int k = 0; k < 7; ++k)
+            v[k] = a(k);
+        std::uint32_t len = in[p + 15] | in[p + 16] << 8 | in[p + 17] << 16 | static_cast<std::uint32_t>(in[p + 18]) << 24;
+        std::span<const std::uint8_t> img(in.data() + p + 19, len);
+        p += 19 + len;
+        std::uint32_t extra = 0;
+        switch (code) {
+        case 0: s.fill_rect(v[0], v[1], v[2], v[3], v[4]); break;
+        case 1: s.hline(v[0], v[1], v[2], v[4]); break;
+        case 2: s.vline(v[0], v[1], v[2], v[4]); break;
+        case 3: s.frame_rect(v[0], v[1], v[2], v[3], v[4]); break;
+        case 4: s.put_image(v[0], v[1], img); break;
+        case 5: s.put_image_part(v[0], v[1], img, v[5], v[6], v[2], v[3]); break;
+        case 6:
+            std::fill(got.begin(), got.end(), 0);
+            s.get_image(v[0], v[1], v[2], v[3], got);
+            extra = bifi::data::crc32(std::span(got).first(4 + static_cast<std::size_t>(v[2]) * static_cast<std::size_t>(v[3])));
+            break;
+        case 7: s.clear(v[4]); break;
+        }
+        std::printf("%08x %08x\n", bifi::data::crc32(std::span(vga).first(64000)), extra);
+        if (const char* dump = std::getenv("BIFI_PROBE_DUMP"); dump && std::atoi(dump) == static_cast<int>(n)) {
+            std::ofstream o("probe_dump.bin", std::ios::binary);
+            o.write(reinterpret_cast<const char*>(vga.data()), static_cast<std::streamsize>(vga.size()));
+        }
+        ++n;
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -142,6 +191,8 @@ int main(int argc, char** argv)
         return probe_sprite(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "ramps"))
         return probe_ramps();
+    if (argc == 3 && !std::strcmp(argv[1], "surface"))
+        return probe_surface(argv[2]);
     if (argc == 3 && !std::strcmp(argv[1], "dirty"))
         return probe_dirty(argv[2]);
     if (argc == 4 && !std::strcmp(argv[1], "rng"))

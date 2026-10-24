@@ -35,7 +35,9 @@ public:
     explicit Machine(unsigned frame_rate = 60) : frame_rate_(frame_rate) {}
 
     // ---- used by the game logic thread ----
-    std::array<std::uint8_t, 320 * 200> vga{};
+    // Video memory segment A000 (64 KiB; the visible 320×200 screen is the first 64000 bytes,
+    // the rest is off-screen RAM the original's unclipped routines may write and read).
+    std::array<std::uint8_t, 0x10000> vga{};
     std::array<std::uint8_t, 256 * 3> dac{};
     VirtualPit pit;
     GameRng rng;
