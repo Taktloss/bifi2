@@ -504,7 +504,7 @@
 1751:05D6  panel_reset            void __cdecl16far panel_reset(int mask)  # dimmen + aussetzen, Palettenvariante 1
 1751:0635  panel_hide             void __cdecl16far panel_hide(int mask)
 1751:0655  panel_show             void __cdecl16far panel_show(int mask)  # nach 3 Bildern ungedimmt/sichtbar
-1751:0673  panel_hit              int __cdecl16far panel_hit(void)  # Ereignis DS:19A6 auf Leiste abbilden
+1751:0673  panel_hit              int __cdecl16far panel_hit(void)  # Ereignis DS:19A6/19AA auf Leiste abbilden; Tasten setzen Zeiger auf Leistenzonen (docs/modules/panel.md)
 # 1751:06A4 ist keine Funktion (Fall in panel_hit)
 # 1751:07BF ist keine Funktion (Fall in panel_hit: Zeiger auf Zone setzen)
 1751:089B  inv_hit                int __cdecl16far inv_hit(void)  # Gegenstand unter Zone DS:19B8 (Code 11Eh..125h), Verb ~(Code-100h) für 101h..113h, sonst 0; -1 wenn gedimmt/versteckt

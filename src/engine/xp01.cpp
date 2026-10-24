@@ -236,6 +236,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1751:05D6"] = [this](const auto& a) { panel_reset(a.at(0)); return 0u; };
     p["1751:0635"] = [this](const auto& a) { panel_hide(a.at(0)); return 0u; };
     p["1751:0655"] = [this](const auto& a) { panel_show(a.at(0)); return 0u; };
+    p["1751:0673"] = [this](const auto&) { return static_cast<std::uint32_t>(panel_hit()); };
     p["1751:089B"] = [this](const auto&) { return static_cast<std::uint32_t>(inv_hit()); };
     p["1751:090E"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_add(a.at(0))); };
     p["1751:099D"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_remove(a.at(0))); };

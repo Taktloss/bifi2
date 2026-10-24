@@ -7,7 +7,7 @@ import random
 import struct
 import sys
 
-from xp01diff import Xp01Diff
+from xp01diff import Xp01Diff, SCRATCH, MOUSE_HW
 
 
 def setup(d, rng):
@@ -27,6 +27,8 @@ def setup(d, rng):
     e.write(back, 0, struct.pack("<HHHH", 320, 200, 8, back) + bytes(rng.randrange(256) for _ in range(64000)))
     e.write(ds, 0x1D24, struct.pack("<HH", 0, back))
     e.write(cs, 0xD4, struct.pack("<HHHHHHHH", 0, 0, 320, 200, 320, 200, 8, back))
+    e.write(0, 0xCC, struct.pack("<HH", 0x1234, 0xC000))  # mouse driver present
+    e.write(SCRATCH, MOUSE_HW, struct.pack("<HhhH", 1, 0, 0, 0))
     return cmb
 
 
@@ -47,7 +49,7 @@ def main():
         e.write(strs, off, t + b"\0")
         toff.append(off)
         off += len(t) + 1
-    d.check_seq([("173C:0007", [], 0), ("1751:000D", [], 0), ("1751:0067", [], 0)], "laden")
+    d.check_seq([("2819:0C80", [], 0xFFFF), ("173C:0007", [], 0), ("1751:000D", [], 0), ("1751:0067", [], 0)], "laden")
     items = list(range(1, 0x30))
     zseg = e.seg(0x330B)
     # own sprites for sprite_recolor: type 0 (raw) and packed with opcode 0Eh/04h/02h
@@ -105,6 +107,21 @@ def main():
                     calls.append(("POKE:0000", [ds, 0x57E, 0]))
                     calls.append(("POKE:0000", [ds, 0x582, 0]))
                 calls.append(("1751:089B", [], 0xFFFF))
+            elif op < 0.94:
+                ev = rng.choice([0xFFFF, 0xFFFF, 5, 6, 7, 0, 3, 8])
+                if ev == 0xFFFF:
+                    code = rng.choice([ord(c) for c in "0123456789BQWbqwx"] + [0x106, 0x106])
+                else:
+                    code = rng.choice([0xFF, 0x100, 0x105, 0x113, 0x114, 0x115, 0x116, 0x118, 0x11E, 0x121, 0x125, 0x126])
+                z = rng.choice([0, rng.randrange(1, 0x11)])
+                calls.append(("POKE:0000", [ds, 0x19B8, z * 0x12]))
+                calls.append(("POKE:0000", [ds, 0x19BA, zseg if z else 0]))
+                calls.append(("POKE:0000", [ds, 0x19A6, ev]))
+                calls.append(("POKE:0000", [ds, 0x19AA, code]))
+                if rng.random() < 0.7:
+                    calls.append(("POKE:0000", [ds, 0x57E, 0]))
+                    calls.append(("POKE:0000", [ds, 0x582, 0]))
+                calls.append(("1751:0673", [], 0xFFFF))
             elif op < 0.95:
                 calls.append(("2EA0:1175", [rng.choice([0, 0x100]), spr, rng.randrange(256)], 0))
             elif op < 0.98:

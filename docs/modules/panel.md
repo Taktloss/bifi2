@@ -84,6 +84,28 @@ Die genauen Bitoperationen stehen im Port (befehlsgenau).
   - sonst 0,
   - −1, solange die Leiste gedimmt oder versteckt ist.
 
+## panel_hit (1751:0673)
+Bildet das aktuelle Ereignis (Typ DS:19A6, Code DS:19AA) auf die Leiste ab. Solange die
+Leiste gedimmt oder versteckt ist: −1.
+
+Mausereignisse 5…7 mit Zonencode:
+- 100h…113h → der Code.
+- 11Eh…125h → Gegenstand im Fach; leeres Fach → verbraucht, −1.
+- 115h/116h → blättern um 4 Fächer, verbraucht, −1.
+
+Tastaturereignis (−1):
+- Die aktuelle Zone DS:19B8 wird in den 17 Leistenzonen gesucht (Index si, 0 = keine).
+- Tasten (Tabelle CS:0845, Sprungziele CS:0867) setzen den Mauszeiger auf die Mitte der
+  Zone di (`cursor_set_pos`):
+  - `0`/`Q`/`q` → 7,
+  - `1`…`8` → Taste − 28h (9…10h),
+  - `9`/`W`/`w` → 8,
+  - `B`/`b` → si + 1 (≥ 7 → 1),
+  - 106h → nächste Gruppe (1 / 7 / 8 / 9).
+- Ergebnis −1, das Ereignis gilt als verbraucht.
+
+Ein verbrauchtes Ereignis wird gelöscht (DS:19A6 = DS:19AA = 0).
+
 ## Schrift (2EA0)
 Schriftzustand CS:0F6A (Zeiger in DS:19E0), gesetzt in `sys_init` (1104:03AA…041B) aus
 `RESOURCE\CMBMOU.DAT` (+3Ch Schriftzeiger):

@@ -289,6 +289,7 @@ public:
     void panel_reset(std::uint16_t m);                                    // 1751:05D6
     void panel_hide(std::uint16_t m);                                     // 1751:0635
     void panel_show(std::uint16_t m);                                     // 1751:0655
+    std::uint16_t panel_hit();                                            // 1751:0673
     std::uint16_t inv_hit();                                              // 1751:089B
     std::uint16_t inv_add(std::uint16_t item);                            // 1751:090E
     std::uint16_t inv_remove(std::uint16_t item);                         // 1751:099D

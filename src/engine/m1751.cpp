@@ -210,6 +210,84 @@ void Xp01::panel_show(std::uint16_t m)
     ds.set16(kDelay, 3);
 }
 
+// orig: XP01 1751:0673 panel_hit – maps the current event (DS:19A6 type, DS:19AA code) onto
+// the panel. Mouse events 5..7 with a zone code: 100h..113h → the code; 11Eh..125h → item in
+// the slot; 115h/116h scroll the slots. Key events (−1) move the pointer to a panel zone
+// (keys '0'…'9', B/Q/W, 106h; table CS:0845). A consumed event is cleared; −1 = nothing.
+std::uint16_t Xp01::panel_hit()
+{
+    std::uint16_t res = 0xFFFF;
+    if ((ds.u16(kDim) | ds.u16(kHidden)) != 0)
+        return res;
+    const FarPtr zones{0, core::ghidra_seg(0x330B)};
+    std::int16_t si = static_cast<std::int16_t>(ds.u16(0x19AA));
+    std::int16_t di = 0;
+    const std::uint16_t type = static_cast<std::uint16_t>(ds.u16(0x19A6) + 1);
+    if (type == 0) { // key event
+        FarPtr z = ds.ptr(0x19B8);
+        if (z.off == 0 && z.seg == 0) {
+            si = 0;
+        } else {
+            for (si = 0x11; --si != 0;)
+                if (w(zones, static_cast<std::uint16_t>(si * 0x12 + 0x10)) == w(z, 0x10))
+                    break;
+        }
+        switch (ds.u16(0x19AA)) {
+        case '0': case 'Q': case 'q':
+            di = 7;
+            break;
+        case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8':
+            di = static_cast<std::int16_t>(ds.u16(0x19AA) - 0x28);
+            break;
+        case '9': case 'W': case 'w':
+            di = 8;
+            break;
+        case 'B': case 'b':
+            di = static_cast<std::int16_t>(si + 1);
+            if (di >= 7)
+                di = 1;
+            break;
+        case 0x106:
+            if (si >= 9)
+                si = 0;
+            di = si < 1 ? 1 : si < 7 ? 7 : si < 8 ? 8 : 9;
+            break;
+        default:
+            break;
+        }
+        if (di != 0) {
+            const std::uint16_t o = static_cast<std::uint16_t>(di * 0x12);
+            cursor_set_pos(static_cast<std::int16_t>(w(zones, o + 8) + (w(zones, o + 0xC) >> 1)),
+                           static_cast<std::int16_t>(w(zones, o + 0xA) + (w(zones, o + 0xE) >> 1)));
+            res = 0xFFFE;
+        }
+    } else if (type >= 6 && type <= 8 && si >= 0x100 && si <= 0x125) { // mouse events 5..7
+        if (si < 0x114) {
+            res = static_cast<std::uint16_t>(si);
+        } else if (si >= 0x11E) {
+            si = static_cast<std::int16_t>(si + ds.u8(kInvFirst) - 0x11E);
+            res = static_cast<std::int16_t>(ds.u8(kInvCount)) > si ? ds.u8(static_cast<std::uint16_t>(si + kInv))
+                                                                   : 0xFFFE;
+        } else {
+            res = 0xFFFE;
+            if (si == 0x115 && ds.u8(kInvFirst) != 0) {
+                ds.set8(kInvFirst, static_cast<std::uint8_t>(ds.u8(kInvFirst) - 4));
+                ds.set16(kRedraw, ds.u16(kRedraw) | 0xFF);
+            } else if (si == 0x116 && ds.u8(kInvFirst) + 8 < ds.u8(kInvCount)) {
+                ds.set8(kInvFirst, static_cast<std::uint8_t>(ds.u8(kInvFirst) + 4));
+                ds.set16(kRedraw, ds.u16(kRedraw) | 0xFF);
+            }
+        }
+    }
+    if (res != 0xFFFF) {
+        if (static_cast<std::int16_t>(res) < -1)
+            ++res;
+        ds.set16(0x19A6, 0);
+        ds.set16(0x19AA, 0);
+    }
+    return res;
+}
+
 // orig: XP01 1751:089B inv_hit – item under the mouse zone DS:19B8 (zone code +10h: 101h..113h
 // verb/slot codes → ~(code − 100h); 11Eh..125h slots → item; otherwise 0). −1 while dimmed
 // or hidden.
