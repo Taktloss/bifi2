@@ -27,6 +27,12 @@ add_library(bifi_data STATIC
   src/data/manifest.cpp
   src/data/rib.cpp
 )
+add_library(bifi_core STATIC
+  src/core/vtime.cpp
+)
+target_include_directories(bifi_core PUBLIC src)
+bifi_warnings(bifi_core)
+
 add_library(bifi_gfx STATIC
   src/gfx/palette.cpp
   src/gfx/sprite.cpp
@@ -41,13 +47,14 @@ if(BIFI_BUILD_TESTS)
   add_executable(bifi_tests
     tests/test_main.cpp
     tests/test_data.cpp
+    tests/test_core.cpp
   )
-  target_link_libraries(bifi_tests PRIVATE bifi_data)
+  target_link_libraries(bifi_tests PRIVATE bifi_data bifi_core)
   bifi_warnings(bifi_tests)
   add_test(NAME bifi_tests COMMAND bifi_tests)
   # Probe for the differential tests against the emulated original (tests/re/*.py).
   add_executable(bifi_probe tests/probe.cpp)
-  target_link_libraries(bifi_probe PRIVATE bifi_data bifi_gfx)
+  target_link_libraries(bifi_probe PRIVATE bifi_data bifi_gfx bifi_core)
   bifi_warnings(bifi_probe)
 endif()
 

@@ -4,6 +4,7 @@
 //   bifi_probe sprite CASES   – case: int16 clip x0, y0, w, h, x, y; uint32 len; sprite bytes.
 //                               Target 320×200, pitch 320, prefilled with (i * 7 + case) & 0xFF.
 //   bifi_probe ramps          – pal_ramp_build for all start/n, one hex line each.
+//   bifi_probe vpit P N       – N IRQs with period P: counter block + BIOS ticks per IRQ.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,7 @@
 #include <fstream>
 #include <vector>
 
+#include "core/vtime.h"
 #include "data/crc32.h"
 #include "gfx/palette.h"
 #include "gfx/sprite.h"
@@ -60,6 +62,22 @@ int probe_ramps()
     return 0;
 }
 
+// Virtual PIT: period, IRQ count -> after each IRQ the 12 counter words and the BIOS ticks.
+int probe_vpit(unsigned period, unsigned irqs)
+{
+    bifi::core::VirtualPit pit;
+    bifi::core::TimerCounters c{};
+    pit.set_base_rate(static_cast<std::uint16_t>(period));
+    pit.set_counters(&c);
+    for (unsigned i = 0; i < irqs; ++i) {
+        pit.advance(pit.ticks_to_irq());
+        for (auto w : c)
+            std::printf("%04x", w);
+        std::printf(" %u\n", pit.bios_ticks());
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -68,6 +86,9 @@ int main(int argc, char** argv)
         return probe_sprite(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "ramps"))
         return probe_ramps();
+    if (argc == 4 && !std::strcmp(argv[1], "vpit"))
+        return probe_vpit(static_cast<unsigned>(std::strtoul(argv[2], nullptr, 0)),
+                          static_cast<unsigned>(std::strtoul(argv[3], nullptr, 0)));
     std::fprintf(stderr, "usage: bifi_probe sprite CASES | ramps\n");
     return 2;
 }
