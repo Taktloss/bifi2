@@ -450,7 +450,7 @@
 
 # ---- Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
 12AF:0000  nod_reloc              int __cdecl16far nod_reloc(void *nod)  # +0 Anzahl, ab +4 Einträge à 0x2E (Offsets +4/+8 -> far); +2 = Markierung "schon reloziert"
-12AF:0035  nod_depth_scale        int __cdecl16far nod_depth_scale(void *obj, int v)  # 16.16-Interpolation über Koeffizienten +18..+26 -> +28/+2A/+2C; UNVERIFIED Semantik
+12AF:0035  walk_advance           int __cdecl16far walk_advance(void *actor, int dt)  # Fortschritt += dt*Schritt (Graph +18/+1A); Ende der Kante -> 1; sonst Position +28/+2A/+2C interpoliert, -1; dt == 0 -> 0
 12AF:01A0  pal_ramp_build         void __cdecl16far pal_ramp_build(int ramp, int start, int n)  # Tabelle CS:00A0 + 64*ramp (0..3)
 12AF:01EF  pal_ramp_apply         void __cdecl16far pal_ramp_apply(void *src, void *dst, int count)  # RGB über Rampe 0 umsetzen (obere Palettenhälfte)
 12AF:0217  pal_ramp_apply3        void __cdecl16far pal_ramp_apply3(void *src, void *dst, int r, int g, int b, int count)  # je Kanal eigene Rampe

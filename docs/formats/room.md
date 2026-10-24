@@ -126,7 +126,7 @@ Graph (Laufzeitfelder in der Datei teils mit Altwerten):
 | 18 | Schrittweite = `0x2A000 / (Tempo·Kantenlänge)` (32-Bit-Division `1000:01E2`; Tempo = Byte `+14` der Figur), negativ bei Gegenrichtung |
 | 1A | Fortschritt auf der Kante (0 bzw. 0x7FFF bei Gegenrichtung) |
 | 1C/20/24 | Startpunkt x/y/z der Kante; 1E/22/26 doppelte Differenz zum Endpunkt |
-| 28–2D | UNVERIFIED |
+| 28/2A/2C | aktuelle Position x/y/z während des Laufens (`walk_advance`) |
 
 Knoten (16 Byte): `+0 x, +2 y, +4 z` (Weltkoordinaten), `+6` UNVERIFIED (0–3),
 `+8` Kennung (Ziel für `walk_start`; Ausgänge haben die Kennungen 6Eh–77h der
@@ -145,6 +145,24 @@ Schleife über die Kanten eines Knotens endet, wenn die Liste wieder bei der ers
 ankommt **oder** sich `dist` des Knotens während der Rekursion geändert hat (`15DC:03B0`). Die Figur
 folgt danach vom aktuellen Knoten aus jeweils `pred` (`15DC:03D1`). Die Reihenfolge der
 Kantenliste bestimmt bei gleichen Kosten den Weg und ist exakt nachzubilden.
+
+Bewegung je Bild (`walk_update` `15DC:0838` → `walk_advance` `12AF:0035`, dt in 1/120 s aus
+`world_update`):
+```
+t = dt * schritt                      (16 Bit vorzeichenbehaftet, imul)
+wenn Überlauf oder (t + fortschritt) < 0 (als int16):  Kante zu Ende → 1
+fortschritt += t
+für k in x, y, z:  P = fortschritt * doppelt_diff_k   (32 Bit vorzeichenbehaftet)
+                   pos_k = start_k + (P >> 16) + ((P >> 15) & 1)
+```
+Fortschritt läuft vorwärts von 0 bis zum Überschreiten von 0x7FFF, rückwärts (negativer
+Schritt) von 0x7FFF bis unter 0. Bei Kantenende setzt `walk_update` die Figur exakt auf den
+Endknoten (x/y und z nach Figur +4/+6/+E/+10), hängt sie ggf. in die Ebene der neuen Kante
+um und wählt mit `walk_next_edge` die nächste Kante; Ergebnis −1 = Ziel erreicht (Figur
++2E = 2, Graph-Zustand 1), ≥ 2 = neue Blickrichtung (`actor_face`). Dauer einer Kante
+damit ≈ `0x8000 / schritt` Zeiteinheiten = `Tempo·Länge / 5,25` · 1/120 s (ganzzahlig
+gerundet über die Division in `schritt`). Bei Ankunft spielt die Figur je nach Feld +9
+Geräusch 0 bzw. 1 (`15DC:0B36`, Schritte; UNVERIFIED Zuordnung).
 
 ## OMP
 `"OMP\0"`, `uint16 n`, `uint16` (0x3F bei 788-Byte-Dateien), 24 Byte 0, dann n Einträge à
