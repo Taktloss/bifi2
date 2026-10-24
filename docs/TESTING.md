@@ -23,6 +23,18 @@ cmake --build build && tests/re/run_all.sh
 | `test_rng_vs_original.py` | `303D:0024` rnd_range | `core/rng.cpp` | 20 000 Aufrufe inkl. Grenzfälle |
 | `test_dirty_vs_original.py` | `2C3C` Dirty-Blöcke | `gfx/dirty.cpp` | Zufallsfolgen aller 15 Operationen |
 | `test_surface_vs_original.py` | `2B72` Zeichenfläche | `gfx/surface.cpp` | Rechtecke, Linien, Bilder, Ausschnitte |
+| `test_heap_vs_original.py` | – (Prüfstand selbst) | `core/heap.cpp` gegen Python-Nachbau | 300 Zufallsfolgen |
+| `test_m10d7_306f_vs_original.py` | `10D7`, `306F` | `engine/m10d7.cpp`, `m306f.cpp` | Relokation, Kopien, Vergleiche |
+| `test_m2ff3_vs_original.py` | `2FF3`, `3017` | `engine/m2ff3.cpp` | Dateien öffnen/lesen/positionieren, Fehler |
+| `test_m1104_vs_original.py` | `1104`, `3044`, `2E84` | `engine/m1104.cpp`, `m3044.cpp` | Pfade, FGROUP, Räume laden, entpacken |
+
+### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)
+Original (Unicorn) und Port (`bifi_probe call …`) laufen auf **demselben Speicherabbild**
+(XP01 geladen wie DOSBox); nach jedem Aufruf bzw. jeder Aufruffolge wird der **gesamte
+Speicher** verglichen (ohne Emulator-Stapel/Arbeitsbereich 9000h–9FFFh), dazu die
+Rückgabewerte. DOS-Dateidienste: im Emulator ein INT-21h-Nachbau mit gleicher Semantik wie
+`core/dos.cpp`. Speicheranforderungen (`307D`) gehen in beiden an denselben deterministischen
+Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt ab 6800h.
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne

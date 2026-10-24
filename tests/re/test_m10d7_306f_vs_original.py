@@ -11,8 +11,8 @@ def main():
     rng = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 3)
     d = Xp01Diff()
     e = d.emu
-    buf = e.alloc(0x30000)
-    e.write(buf, 0, bytes(rng.randrange(256) for _ in range(0x30000)))
+    buf = e.alloc(0x1A000)
+    e.write(buf, 0, bytes(rng.randrange(256) for _ in range(0x1A000)))
 
     def ret_check(addr, args, mask=0xFFFFFFFF, label=""):
         d.check(addr, args, label, mask)
@@ -33,9 +33,9 @@ def main():
         ret_check("10D7:020D", list(p))
         ret_check("10D7:0220", [p[0], p[1], rng.randrange(0x10000), rng.randrange(0, 4)])
     for _ in range(25):
-        n = rng.choice([rng.randrange(0, 300), rng.randrange(0x7F00, 0x8100), rng.randrange(0x10000, 0x18000)])
+        n = rng.choice([rng.randrange(0, 300), rng.randrange(0x7F00, 0x8100), rng.randrange(0x10000, 0x11000)])
         s_off, t_off = rng.randrange(0, 0x400), rng.randrange(0, 0x400)
-        d.check("10D7:0243", [s_off, buf, t_off, buf + rng.choice([0, 1, 0x1000, 0x1800]), n & 0xFFFF, n >> 16], mask=0)
+        d.check("10D7:0243", [s_off, buf, t_off, buf + rng.choice([0, 1, 0x400, 0x800]), n & 0xFFFF, n >> 16], mask=0)
     for _ in range(40):
         a, b = rng.randrange(0, 0xFF00), rng.randrange(0, 0xFF00)
         n = rng.randrange(0, 0x200)

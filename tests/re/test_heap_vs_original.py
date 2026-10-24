@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prüft, dass Port-Heap (core/heap.cpp) und der Python-Nachbau im Prüfstand identisch arbeiten:
+"""Prüft (Grundlage aller Differenztests), dass Port-Heap (core/heap.cpp) und der Python-Nachbau im Prüfstand identisch arbeiten:
 zufällige Folgen von mem_alloc/mem_alloc_fill/mem_alloc_huge_fill/mem_free, im Emulator über die
 eingehängten 307D-Einstiege, im Port über die portierten Einstiege."""
 import random
