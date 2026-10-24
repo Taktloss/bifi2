@@ -39,6 +39,12 @@ MBX Klickzonen, DLG Dialoge, OMP Labyrinth). Übersicht aller Räume und ihrer M
 Format und Abspielen: [formats/resources.md](formats/resources.md#dialogbäume-dialogdat-01-raumteil-dlg).
 API (`dlg_say`, `dlg_player_text`, …): Namen in `re/symbols/xp01.names.txt` (180C).
 Anzeigedauer hängt von den Optionen `DS:175C…1762` ab (aus SAVEGAME.CFG).
+Eingabe während eines Dialogs: `dlg_input` (`180C:0F22`). Ein Klick setzt die Restzeit der
+laufenden Zeile in Slot 0 (`DS:1E18`) auf höchstens 0x28 (nicht bei Slot-Flags 0x8003);
+Taste 0x403 beendet Slot 0, wenn `DS:1F38` Bit 1 gesetzt ist. Im Auswahlmenü wählt die
+Mauszone 0x200 bzw. Tasten (Tabelle `180C:10C9`) die markierte Option (`DS:058C`, mit
+Umlauf); Bestätigen → `DS:1EC8` → `dlg_choose`.
+Ereignisse an die Raummodule: [modules/dialog_events.md](modules/dialog_events.md).
 
 ## 5. Zeitbasis
 - PIT-Basis 500,08 Hz, Zähler `DS:1CE8…` ([modules/timer.md](modules/timer.md)).

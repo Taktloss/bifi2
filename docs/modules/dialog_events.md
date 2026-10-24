@@ -10,7 +10,7 @@ Handler des aktuellen Raums (`DS:1ECE`, Raumtabelle +38) weitergibt:
 |---|---|---|---|
 | 0 | Sprecher-Bitmaske des Baums (Bit *n*−1 = Sprecher *n*) | Slot | Baum gestartet; vorher Typ 6 für verdrängte Slots (`dlg_tree_speakers` `180C:0194`) |
 | 1 | Slot | Slot | Auswahlmenü erscheint (`dlg_step` `0D84`, Modus 4) |
-| 2 | Wert `[bp−2]` in `dlg_step` (UNVERIFIED: Knoten/Option) | Slot | Sprechblase eines Knotens erscheint (`0DC9`) |
+| 2 | Sprecher des Knotens − 1 (Knotenflags & 0x0F, minus 1) | Slot | Sprechblase eines Knotens erscheint (`dlg_step` `0D93…0DCF`) |
 | 3 | 0 | Slot | Auswahl beendet (`0BFD`, nach Typ 9 mit a = −1) |
 | 4 | Ereigniswert des Knotens (`DS:1764`) | Slot | Knoten mit Ereignis erreicht (`09BC`, `0C90`, `0D53`) |
 | 5 | Slot | Slot | Baum regulär zu Ende (`dialog_update` `1265`) |

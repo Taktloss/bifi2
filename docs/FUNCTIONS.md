@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (776 Einträge)
+## XP01 (790 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -603,6 +603,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1751:0067` | `panel_draw` | `void __cdecl16far panel_draw(void)` | aus game_frame; Layoutdaten Far-Segment 330B |
 | `1751:0381` | `panel_draw_label` |  | UNVERIFIED |
 | `1751:0494` | `panel_draw_items` |  | UNVERIFIED |
+| `1751:04A2` | `panel_draw_dimmed` | `void __cdecl16far panel_draw_dimmed(void)` | Leiste (Bild bei y 0x8C) + 8 Gegenstände ab DS:1663, Streifen y 0x80..0x8B schwarz, Bereich y 0x80..0xC7 mit Bit 7 (abgedunkelte Palettenhälfte) |
 | `1751:057D` | `panel_mode_set` | `void __cdecl16far panel_mode_set(int mode)` |  |
 | `1751:05D6` | `panel_reset` | `void __cdecl16far panel_reset(void)` |  |
 | `1751:0635` | `panel_hide` | `void __cdecl16far panel_hide(void)` | UNVERIFIED |
@@ -642,20 +643,28 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `180C:1109` | `dialog_update` | `void __cdecl16far dialog_update(int dt)` | aus world_update |
+| `180C:1482` | `dlg_slot_draw` |  | near; Blase von Slot neu zeichnen, wenn markiert (+2E Bit 0) oder Bereich verschmutzt (dirty_test); nicht bei +32 Bit 15 |
+| `180C:154C` | `dlg_menu_draw` |  | near; +2E Bit 1: Leiste abgedunkelt (panel_draw_dimmed) + Menü ganz (menu_draw DS:058A); Bit 2: nur Menü (Markierung) neu |
 | `180C:15F2` | `dialog_draw` | `void __cdecl16far dialog_draw(void)` | aus game_frame |
 | `180C:0006` | `dlg_slot_invalidate` |  | near; Bildbereich des Slots neu zeichnen lassen |
+| `180C:003A` | `dlg_dirty_panel` |  | near; dirty_mark(0, 0x80, 0x140, 0x48) – Bereich der Leiste/Auswahl |
+| `180C:004D` | `dlg_dirty_choices` |  | near; höchste belegte Option (332F:003C[0..5]) -> dirty_mark(Menürechteck DS:058E.., Höhe DS:0594*(n+1)) |
 | `180C:008C` | `dlg_tree_speakers` |  | near; Sprecher-Bitmaske eines Baums, andere Slots beenden |
 | `180C:01B6` | `dlg_text_ctrl` |  | near; Steuercodes 01/02/03 bis \0 oder \r auswerten |
 | `180C:02A4` | `dlg_bubble_pos` |  | near; Position nach Sprechertabelle DS:1DD0 |
+| `180C:048F` | `dlg_bubble_follow` |  | near; Slot >= 3 und Sprecher-Positionsart (DS:1DD0+6*n, &0F) 1 oder 2: Blase neu positionieren (bewegte Sprecher) |
 | `180C:0549` | `dlg_slot_clear` |  | near |
 | `180C:0579` | `dlg_start_tree` |  | near; Baum aus Raum-/globaler/DIALOG-Tabelle |
 | `180C:05F8` | `dlg_set_mode` |  | near |
+| `180C:0616` | `dlg_mode_default` |  | near; dlg_set_mode(DS:1EC0 ? 1 : 2) |
 | `180C:0628` | `dlg_slot_stop` |  | near |
 | `180C:0666` | `dlg_count_chars` |  | near |
 | `180C:069D` | `dlg_next_bubble` |  | near; Sprechblase + Anzeigedauer |
 | `180C:086D` | `dlg_prepare_text` |  | near |
 | `180C:0932` | `dlg_step` |  | near; Knoten abarbeiten, Auswahlmenü aufbauen |
 | `180C:0E47` | `dlg_choose` |  | near; gewählte Option (DS:1EC8) übernehmen |
+| `180C:0EAB` | `dlg_init` | `void __cdecl16far dlg_init(int flag)` | DS:1EC0 = flag; Slots 0..2 leeren, y-Positionen DS:2BE6 + i*(DS:176C/2); Cursorform DS:1EBA; aus |
+| `180C:0F22` | `dlg_input` | `int __cdecl16far dlg_input(void)` | Eingabe während Dialog: 0 kein Dialog, -1, 1 verbraucht, 2 Auswahlmenü; Klick kürzt Restzeit von Slot 0 auf 0x28 (außer Flags 0x8003), Taste 0x403 mit DS:1F38 Bit 1 beendet Slot 0; Menü: Zone 0x200 / Tasten (Tabelle 10C9) wählen Option, Umlauf |
 
 ### Modul 1E40: Aktionstabellen (Assembler). Doku: docs/modules/actions.md
 
@@ -684,6 +693,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:19B4` | `speaker_set_object2` | `void __cdecl16far speaker_set_object2(int n, int kind, void *obj)` |  |
 | `180C:19F8` | `speaker_set` | `void __cdecl16far speaker_set(int n, int flags, int x, int y)` |  |
 | `180C:1A24` | `speaker_set_kind` | `void __cdecl16far speaker_set_kind(int n, int kind)` |  |
+| `180C:1A39` | `dlg_active_speakers` | `int __cdecl16far dlg_active_speakers(void)` | ODER der Sprechermasken der Slots 1..2 mit Zustand >= 4 |
+| `180C:1A5B` | `dlg_set_event_callback` | `void __cdecl16far dlg_set_event_callback(void far *fn)` | DS:1EAC |
+| `180C:1A6D` | `dlg_enable` | `void __cdecl16far dlg_enable(int on)` | DS:1EBE; bei on sofort dialog_update(0) |
 | `180C:1A86` | `dlg_set_1ec2` | `void __cdecl16far dlg_set_1ec2(int v)` | DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck |
 | `19B6:0212` | `room_setup` | `void __cdecl16far room_setup(int room, int arg)` | Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe) |
 | `19B6:186C` | `room_dialog_event` | `int __cdecl16far room_dialog_event(int code, int a, int b)` | Rückruf DS:1EAC, ruft DS:1ECE |
@@ -999,7 +1011,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1D22:0082` | `bubble_layout` |  | Parameter: Text, x, y, …, Modus, Rechteck; Breite = max. Zeile + 8, Höhe = Zeilen·Zeilenhöhe + 6; Lage nach mode 0..3 |
 | `1D22:01AF` | `bubble_draw` |  | UNVERIFIED Parameter |
 | `1D22:0303` | `menu_clear` | `void __cdecl16far menu_clear(void *menu)` | Auswahlmenü DS:058A |
+| `1D22:0345` | `menu_draw` | `void __cdecl16far menu_draw(void *menu)` | Optionen zeichnen, markierte (+2) mit Farbversatz +3 |
 | `1D22:048B` | `menu_add_option` | `void __cdecl16far menu_add_option(void *menu, char *text)` | text_flatten + Umbruch |
+| `1D22:0558` | `menu_unused_0558` |  | in XP01 nicht aufgerufen |
 
 ### Modul 1B7E: Bildübergänge, Textboxen, Speicherhandles (C)
 
