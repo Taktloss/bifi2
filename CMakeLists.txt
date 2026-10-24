@@ -49,9 +49,10 @@ add_library(bifi_engine STATIC
   src/engine/m1104.cpp
   src/engine/m1000.cpp
   src/engine/m1e5c.cpp
+  src/engine/m2ea0.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
-target_link_libraries(bifi_engine PUBLIC bifi_core)
+target_link_libraries(bifi_engine PUBLIC bifi_core bifi_gfx)
 bifi_warnings(bifi_engine)
 
 add_library(bifi_gfx STATIC

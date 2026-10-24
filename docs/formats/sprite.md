@@ -39,6 +39,17 @@ oder hoch sind nicht vorgesehen (keine im Datenbestand der Räume). Bei op 0E wi
 ## Zeichenziel
 `2EA0:0E24 sprite_set_target(clip_x, clip_y, clip_w, clip_h, pitch, ?, far ziel)` setzt
 Cliprechteck und Ziel (Standard: A000, 320×200, Zeile 320 – Daten in `CS:00D4…00E2`).
+Zielzustand (`2EA0:0E24 sprite_set_target`): `+D4 x0, +D6 y0, +D8 x1 = x0+w, +DA y1 = y0+h,
++DC Zeilenlänge, +DE` (6. Argument, Bedeutung UNVERIFIED), `+E0` far Ziel. Pixeladresse
+`ES:(Ziel.off + y·Zeilenlänge + x)` – 16 Bit, läuft am Segmentende um.
+
+Varianten (per `tests/re/test_m2ea0_vs_original.py` bestätigt):
+- `2EA0:0E5F sprite_draw_clip`: Typ 0 deckend, Typ 1 zeilengepackt, Typ ≥ 2 roh mit Farbe 0
+  durchsichtig.
+- `2EA0:0EC3 sprite_draw_clip_tr`: Typ 0 roh **durchsichtig** (Rückgabe 0), jeder Typ ≥ 1
+  zeilengepackt (Rückgabe 1).
+- `2EA0:0F16 sprite_draw`: ohne Clipping; Typ 0 deckend (`2EA0:039B`), **jeder** andere Typ
+  zeilengepackt.
 
 ## Clipping (`2EA0:00F0 clip_compute`) – Original-Eigenheit
 Waagrecht: liegt x links vom Clipbereich, wird nur links beschnitten – der rechte Rand wird

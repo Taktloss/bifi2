@@ -872,6 +872,7 @@
 2EA0:0E1E  sprite_target_state    void * __cdecl16far sprite_target_state(void)  # Zeiger auf Zielbeschreibung CS:00D4
 2EA0:0E24  sprite_set_target      void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)
 2EA0:0E5F  sprite_draw_clip       void __cdecl16far sprite_draw_clip(int x, int y, void *spr)
+2EA0:0EC3  sprite_draw_clip_tr    int __cdecl16far sprite_draw_clip_tr(int x, int y, void *spr)  # Typ 0 durchsichtig, sonst gepackt
 2EA0:0F16  sprite_draw            void __cdecl16far sprite_draw(int x, int y, void *spr)  # ohne Clipping
 2EA0:0F74  text_draw_char         void __cdecl16far text_draw_char(int x, int y, char c)
 2EA0:0F8F  text_draw              void __cdecl16far text_draw(int x, int y, char *s)

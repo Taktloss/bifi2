@@ -101,7 +101,11 @@ Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
   64000 Byte).
 - Interne Zustände der Assembler-Module, die nur deren eigene Routinen nutzen (z. B. die
   Dirty-Blöcke `2C3C:0000`, die Zähler des Zeitgebers), dürfen als C++-Zustand gehalten
-  werden; die Differenztests sichern die Gleichheit.
+  werden; die Differenztests sichern die Gleichheit. Zustände, die **anderer** Code über
+  Zeiger verändert, liegen dagegen an der Originaladresse: Das Sprite-Ziel
+  (`2EA0:00D4…00E3`) wird z. B. von `16E3:0209` über `sprite_target_state` direkt
+  beschrieben. Reine Temporärvariablen einer Routine (Clip-Werte `2EA0:00C2…00D3`) werden
+  nicht nachgebildet; der Prüfstand blendet sie aus (`SKIP` in `tests/re/xp01diff.py`).
 - 16-Bit-Arithmetik genau nachbilden (`int16_t`, `uint16_t`, Hilfen für `imul`/`idiv`/`adc`).
 
 ## 5. Quellbaum

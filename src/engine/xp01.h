@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
+#include "gfx/sprite.h"
 
 namespace bifi::engine {
 
@@ -86,6 +88,14 @@ public:
     static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
 
+    // ---- 2EA0: sprites ----
+    FarPtr sprite_target_state() const;                                   // 2EA0:0E1E
+    void sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch, std::uint16_t pitch,
+                           std::uint16_t u, FarPtr dst);                  // 2EA0:0E24
+    std::int16_t sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr);    // 2EA0:0E5F
+    std::int16_t sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr spr); // 2EA0:0EC3
+    void sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr);                 // 2EA0:0F16
+
     // ---- 1E5C: PSMP2L.DAT ----
     void p2l_open(std::int16_t music, std::int16_t samples);              // 1E5C:0009
     void p2l_close();                                                     // 1E5C:0119
@@ -132,6 +142,9 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    FarPtr sprite_state_ptr(std::uint16_t off) const;
+    gfx::SpriteTarget sprite_target();
+    std::span<const std::uint8_t> sprite_bytes(FarPtr p);
     FarPtr p2l_get_ab(std::uint16_t flag, std::uint16_t count, std::uint16_t tab, std::int32_t idx, FarPtr buf,
                       std::int32_t max);
     std::map<std::string, ProbeFn> probes_;

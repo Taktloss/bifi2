@@ -69,6 +69,15 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1E5C:0191"] = [this, sdw](const auto& a) { return ret(p2l_get_b(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
     p["1E5C:0210"] = [this, sdw](const auto& a) { return ret(p2l_get_a(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
     p["1E5C:028F"] = [this, sdw](const auto& a) { return ret(p2l_get_song(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
+    auto sw = [](const auto& a, std::size_t i) { return static_cast<std::int16_t>(a.at(i)); };
+    p["2EA0:0E1E"] = [this](const auto&) { return ret(sprite_target_state()); };
+    p["2EA0:0E24"] = [this, sw](const auto& a) {
+        sprite_set_target(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3), a.at(4), a.at(5), fp(a, 6));
+        return 0u;
+    };
+    p["2EA0:0E5F"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip(sw(a, 0), sw(a, 1), fp(a, 2))); };
+    p["2EA0:0EC3"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip_tr(sw(a, 0), sw(a, 1), fp(a, 2))); };
+    p["2EA0:0F16"] = [this, sw](const auto& a) { sprite_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

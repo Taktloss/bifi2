@@ -32,7 +32,10 @@ PROBE = os.path.join(ROOT, "build/bifi_probe")
 GAME = os.path.join(ROOT, "re/private/run/c")
 DATA = os.path.join(ROOT, "Bi-Fi 2 - Action in Hollywood")
 MEM = 0x110000
-SKIP = [(0x90000, 0xA0000), (0xF000, 0xF010)]
+_SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
+# Emulator stack/scratch; 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
+# (not reproduced by the port, see src/engine/m2ea0.cpp).
+SKIP = [(0x90000, 0xA0000), (0xF000, 0xF010), (_SPR + 0xC2, _SPR + 0xD4)]
 
 
 class Dos:
@@ -312,10 +315,11 @@ class Xp01Diff:
         masks = [m if r_orig[i] != -1 else FATAL_MASK for i, m in enumerate(masks[:len(r_orig)])]
         diff = []
         for a in range(0, MEM, 4096):
-            if any(lo <= a < hi for lo, hi in SKIP):
+            if any(lo <= a and a + 4096 <= hi for lo, hi in SKIP):
                 continue
             if after[a:a + 4096] != mine[a:a + 4096]:
-                diff += [i for i in range(a, a + 4096) if after[i] != mine[i]]
+                diff += [i for i in range(a, a + 4096)
+                         if after[i] != mine[i] and not any(lo <= i < hi for lo, hi in SKIP)]
         bad_ret = [i for i in range(len(r_orig))
                    if (r_orig[i] ^ r_port[i]) & masks[i] or (r_orig[i] == -1) != (r_port[i] == -1)]
         ok = not diff and not bad_ret
