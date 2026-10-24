@@ -3,6 +3,7 @@
 //
 //   bifi_probe sprite CASES   – case: int16 clip x0, y0, w, h, x, y; uint32 len; sprite bytes.
 //                               Target 320×200, pitch 320, prefilled with (i * 7 + case) & 0xFF.
+//   bifi_probe ramps          – pal_ramp_build for all start/n, one hex line each.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "data/crc32.h"
+#include "gfx/palette.h"
 #include "gfx/sprite.h"
 
 namespace {
@@ -44,12 +46,28 @@ int probe_sprite(const char* path)
     return 0;
 }
 
+// All ramps: one line per (start 0..63, n 1..64): 64 bytes hex (pal_ramp_build into ramp 0).
+int probe_ramps()
+{
+    for (unsigned start = 0; start < 64; ++start)
+        for (unsigned n = 1; n <= 64; ++n) {
+            bifi::gfx::Ramps r;
+            r.build(0, start, n);
+            for (unsigned i = 0; i < 64; ++i)
+                std::printf("%02x", r.at(0, i));
+            std::printf("\n");
+        }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
 {
     if (argc == 3 && !std::strcmp(argv[1], "sprite"))
         return probe_sprite(argv[2]);
-    std::fprintf(stderr, "usage: bifi_probe sprite CASES\n");
+    if (argc == 2 && !std::strcmp(argv[1], "ramps"))
+        return probe_ramps();
+    std::fprintf(stderr, "usage: bifi_probe sprite CASES | ramps\n");
     return 2;
 }

@@ -47,3 +47,10 @@ Damit ist Bit 0001 (`#JumpCheat`) der Raumsprung über F2 belegt.
 
 Für den Port: Schalter als Option nachbilden (gleiche Namen), Wirkungen in Phase 4 je Bit
 belegen.
+
+## Weitere Kommandozeilenoption `/TEXT:n` (XP01 `1060:0010…0043`)
+Zahl 8…24 (sonst ignoriert) → `DS:02BA` (Standard 20) = Teiler der Helligkeitsrampe 0
+(`pal_ramp_build(0, 0, n)` in `sys_init`), mit der `pal_load` die obere Palettenhälfte
+(Farben 0x80…0xFF) als abgedunkelte Kopie von 0x00…0x7F erzeugt (Hintergrund unter
+Texten/Menüs). Kleiner = dunkler. Port: Option `text_dim`, Rampen per Emulation geprüft
+(`tests/re/test_palette_vs_original.py`).
