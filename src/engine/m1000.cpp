@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
 
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+
 namespace bifi::engine {
 
 namespace {
@@ -66,6 +70,49 @@ std::uint32_t Xp01::tc_lxlsh(std::uint32_t v, std::uint8_t cl)
         ax = 0;
     }
     return static_cast<std::uint32_t>(dx) << 16 | ax;
+}
+
+} // namespace bifi::engine
+
+namespace bifi::engine {
+
+// orig: XP01 1000:01C8 tc_lxmul (Turbo C LXMUL@) – low 32 bits of the product.
+std::uint32_t Xp01::tc_lxmul(std::uint32_t a, std::uint32_t b)
+{
+    return a * b;
+}
+
+// orig: XP01 1000:02B1 tc_lxrsh (Turbo C LXRSH@) – arithmetic shift right; counts >= 16 shift
+// the high word by cl-16 (5-bit CPU mask), the high word becomes the sign.
+std::uint32_t Xp01::tc_lxrsh(std::uint32_t v, std::uint8_t cl)
+{
+    const auto ax = static_cast<std::uint16_t>(v);
+    const auto dx = static_cast<std::int16_t>(v >> 16);
+    if (cl < 16) {
+        if (cl == 0)
+            return v;
+        const auto lo = static_cast<std::uint16_t>((ax >> cl) | static_cast<std::uint16_t>(static_cast<std::uint16_t>(dx) << (16 - cl)));
+        const auto hi = static_cast<std::uint16_t>(dx >> cl);
+        return static_cast<std::uint32_t>(hi) << 16 | lo;
+    }
+    const unsigned n = (cl - 16u) & 31u;
+    const auto lo = static_cast<std::uint16_t>(n >= 16 ? (dx < 0 ? 0xFFFF : 0) : static_cast<std::uint16_t>(dx >> n));
+    const std::uint16_t hi = dx < 0 ? 0xFFFF : 0;
+    return static_cast<std::uint32_t>(hi) << 16 | lo;
+}
+
+// Far call through a function pointer stored in memory (room hooks etc.): dispatched to the
+// ported function registered under the original address (same table as the differential
+// tests). Calling an address that is not ported yet is a port error, not original behaviour.
+std::uint32_t Xp01::far_call(FarPtr fn, const std::vector<std::uint16_t>& args)
+{
+    char key[16];
+    std::snprintf(key, sizeof key, "%04X:%04X", static_cast<unsigned>(fn.seg - core::kLoadSeg + 0x1000), fn.off);
+    const auto& fns = probe_functions();
+    auto it = fns.find(key);
+    if (it == fns.end())
+        throw std::logic_error(std::string("far call to function not ported yet: XP01 ") + key);
+    return it->second(args);
 }
 
 } // namespace bifi::engine

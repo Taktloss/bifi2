@@ -92,6 +92,9 @@ public:
     static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
     static std::uint32_t tc_lxlsh(std::uint32_t v, std::uint8_t cl);      // 1000:0290
+    static std::uint32_t tc_lxmul(std::uint32_t a, std::uint32_t b);      // 1000:01C8
+    static std::uint32_t tc_lxrsh(std::uint32_t v, std::uint8_t cl);      // 1000:02B1
+    std::uint32_t far_call(FarPtr fn, const std::vector<std::uint16_t>& args); // lcall [ptr]
 
     // ---- 1EC8: samples ----
     FarPtr sample_file_load(std::int16_t n);                              // 1EC8:0005
@@ -139,6 +142,10 @@ public:
     void dirty_copy_age(FarPtr src, FarPtr dst);                          // 2C3C:22B6
     void copy_rect_mark(FarPtr src, FarPtr dst, std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2326
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
+
+    // ---- 16E3: drawing the room ----
+    void sprite_draw_entry(FarPtr e);                                     // 16E3:0005 (near)
+    void room_redraw();                                                   // 16E3:01E1
 
     // ---- 27C7: scaling ----
     std::uint16_t sprite_scale(FarPtr src, FarPtr dst, std::uint16_t max, std::int16_t sx, std::int16_t sy); // 27C7:0470

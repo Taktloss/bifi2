@@ -48,14 +48,15 @@ Ressourcentabelle: Eintrag 0 = Teilpalette (`start, count, rgb[count]`, 6 Bit), 
 ### Ebene (0x14 Byte)
 | Offset | Inhalt |
 |---|---|
-| 00 | Typ: 1 = Kachelkarte (bestätigt), 2 = UNVERIFIED |
+| 00 | Typ: 1 = Kachelkarte (Byte je Zelle), 2 = Wortmaske je Zelle (UND mit der Dirty-Karte); andere: keine Kacheln |
 | 02 | UNVERIFIED (0x10) |
 | 04 | Offset Karte: Spalten × Zeilen Byte, Kachelindex (0 = leer) |
 | 08 | Offset Bildtabelle: uint32-Offsets, Kachelindex k → Eintrag k−1 |
 | 0C | Offset UNVERIFIED (Tabelle, 0x20 Byte je Eintrag, Anzahl in +02?) |
 | 10 | UNVERIFIED |
 
-Darstellung (`16E3:01E1`): Für jede Zelle mit gesetztem Dirty-Flag (`DS:165C`, Spalten ×
+Darstellung (`16E3:01E1`, portiert und per `tests/re/test_room_redraw_vs_original.py` für
+alle Räume mit Bild bestätigt): Clip unten = Raumhöhe (Sprite-Zustand `+06`). Für jede Zelle mit gesetztem Dirty-Flag (`DS:165C`, Spalten ×
 Zeilen Byte, UND-Maske mit dem Kartenbyte) wird das Kachelbild an (Spalte·16, Zeile·16)
 gezeichnet; Bilder dürfen größer als eine Kachel sein. Kontrolle: Ebene 0 von Raum 1 ergibt
 das Restaurant-Bild der Startszene.
