@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (752 Einträge)
+## XP01 (756 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -1009,6 +1009,15 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1B7E:0215` | `room_transition` | `void __cdecl16far room_transition(int colormask)` | docs/modules/frameloop.md |
 | `1B7E:0570` | `text_draw_centered` |  | UNVERIFIED Parameter |
 | `1B7E:0B48` | `handle_check` |  | "Zugriff auf NULL!" |
+
+### Modul 1284: Rolltext im Fenster (nur Raum 26, 267B). Doku: docs/modules/textroll.md
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1284:0001` | `roll_seek` | `int __cdecl16far roll_seek(int pos)` | aktuelle Zeile vorrücken bis Zeile.y > pos; Summe der Pausen ('*' 0x50, '+' 0x28, '-' 0x14); DS:1D28 = pos |
+| `1284:0079` | `roll_draw` | `void __cdecl16far roll_draw(void)` | sichtbare Zeilen ab DS:1D2A zeichnen, Clip 0x67..0xD9 / 0x11..0x46 |
+| `1284:015E` | `roll_build` | `int __cdecl16far roll_build(void)` | Zeilentabelle aus Texttabelle DS:0BCE aufbauen ({x, y, far text}), liefert Gesamthöhe |
+| `1284:029A` | `roll_free` | `void __cdecl16far roll_free(void)` |  |
 
 ## XP00 (142 Einträge)
 
