@@ -1,0 +1,55 @@
+// Bi-Fi 2 source port – probe for differential tests against the original (tests/re/*.py).
+// Reads test cases from a file, runs the ported function, prints one CRC-32 per case.
+//
+//   bifi_probe sprite CASES   – case: int16 clip x0, y0, w, h, x, y; uint32 len; sprite bytes.
+//                               Target 320×200, pitch 320, prefilled with (i * 7 + case) & 0xFF.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <vector>
+
+#include "data/crc32.h"
+#include "gfx/sprite.h"
+
+namespace {
+
+int probe_sprite(const char* path)
+{
+    std::ifstream f(path, std::ios::binary);
+    std::vector<std::uint8_t> in((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::size_t p = 0;
+    auto i16 = [&]() {
+        int v = static_cast<std::int16_t>(in[p] | in[p + 1] << 8);
+        p += 2;
+        return v;
+    };
+    std::vector<std::uint8_t> screen(320 * 200);
+    for (unsigned n = 0; p + 16 <= in.size(); ++n) {
+        int x0 = i16(), y0 = i16(), w = i16(), h = i16(), x = i16(), y = i16();
+        std::uint32_t len = in[p] | in[p + 1] << 8 | in[p + 2] << 16 | static_cast<std::uint32_t>(in[p + 3]) << 24;
+        p += 4;
+        for (std::size_t i = 0; i < screen.size(); ++i)
+            screen[i] = static_cast<std::uint8_t>(i * 7 + n);
+        bifi::gfx::SpriteTarget t{screen.data(), 320, x0, y0, x0 + w, y0 + h};
+        int ax = bifi::gfx::sprite_draw_clip(t, x, y, std::span(in).subspan(p, len));
+        p += len;
+        std::printf("%08x %d\n", bifi::data::crc32(screen), ax);
+        if (const char* dump = std::getenv("BIFI_PROBE_DUMP"); dump && std::atoi(dump) == static_cast<int>(n)) {
+            std::ofstream o("probe_dump.bin", std::ios::binary);
+            o.write(reinterpret_cast<const char*>(screen.data()), static_cast<std::streamsize>(screen.size()));
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    if (argc == 3 && !std::strcmp(argv[1], "sprite"))
+        return probe_sprite(argv[2]);
+    std::fprintf(stderr, "usage: bifi_probe sprite CASES\n");
+    return 2;
+}

@@ -39,3 +39,13 @@ oder hoch sind nicht vorgesehen (keine im Datenbestand der Räume). Bei op 0E wi
 ## Zeichenziel
 `2EA0:0E24 sprite_set_target(clip_x, clip_y, clip_w, clip_h, pitch, ?, far ziel)` setzt
 Cliprechteck und Ziel (Standard: A000, 320×200, Zeile 320 – Daten in `CS:00D4…00E2`).
+
+## Clipping (`2EA0:00F0 clip_compute`) – Original-Eigenheit
+Waagrecht: liegt x links vom Clipbereich, wird nur links beschnitten – der rechte Rand wird
+**nicht** mehr geprüft (Sprung direkt zur y-Prüfung). Sonst wird rechts beschnitten.
+Senkrecht ebenso: oben beschnitten → unten **nicht** geprüft (Rücksprung). Das Bild wird dann
+bis zu seiner eigenen Breite/Höhe gezeichnet, linear im Speicher (über den Zeilenrand in die
+nächste Zeile). Ganz außerhalb (Rest ≤ 0) → nichts gezeichnet, Rückgabe 1.
+Belegt per Emulation: `tests/re/test_sprite_vs_original.py` (6000 Zufallsfälle mit allen
+Raumbildern, Port = Original). Rückgabewert von `sprite_draw_clip`: 1 bei Typ 0/1 oder
+außerhalb, 0 bei Typ ≥ 2.

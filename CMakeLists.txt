@@ -45,6 +45,10 @@ if(BIFI_BUILD_TESTS)
   target_link_libraries(bifi_tests PRIVATE bifi_data)
   bifi_warnings(bifi_tests)
   add_test(NAME bifi_tests COMMAND bifi_tests)
+  # Probe for the differential tests against the emulated original (tests/re/*.py).
+  add_executable(bifi_probe tests/probe.cpp)
+  target_link_libraries(bifi_probe PRIVATE bifi_data bifi_gfx)
+  bifi_warnings(bifi_probe)
 endif()
 
 if(BIFI_BUILD_GAME)
