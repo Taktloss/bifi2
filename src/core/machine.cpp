@@ -38,7 +38,8 @@ void Machine::present()
 
 void Machine::publish_locked()
 {
-    std::copy_n(vga.begin(), published_.vga.size(), published_.vga.begin());
+    auto v = vga();
+    std::copy_n(v.begin(), published_.vga.size(), published_.vga.begin());
     published_.dac = dac;
     published_.number = ++frame_number_;
     frame_ready_ = true;

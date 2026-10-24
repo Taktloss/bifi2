@@ -28,11 +28,13 @@ add_library(bifi_data STATIC
   src/data/rib.cpp
 )
 add_library(bifi_core STATIC
+  src/core/dosmem.cpp
   src/core/vtime.cpp
   src/core/rng.cpp
   src/core/machine.cpp
 )
 target_include_directories(bifi_core PUBLIC src)
+target_link_libraries(bifi_core PUBLIC bifi_data)
 bifi_warnings(bifi_core)
 
 add_library(bifi_gfx STATIC

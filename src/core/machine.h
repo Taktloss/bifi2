@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <span>
 
+#include "core/dosmem.h"
 #include "core/rng.h"
 #include "core/vtime.h"
 
@@ -35,9 +37,10 @@ public:
     explicit Machine(unsigned frame_rate = 60) : frame_rate_(frame_rate) {}
 
     // ---- used by the game logic thread ----
-    // Video memory segment A000 (64 KiB; the visible 320×200 screen is the first 64000 bytes,
-    // the rest is off-screen RAM the original's unclipped routines may write and read).
-    std::array<std::uint8_t, 0x10000> vga{};
+    DosMemory mem;
+    // Video memory = segment A000 of `mem` (64 KiB; the visible 320×200 screen is the first
+    // 64000 bytes, the rest is off-screen RAM the original's unclipped routines may use).
+    std::span<std::uint8_t, 0x10000> vga() { return std::span<std::uint8_t, 0x10000>(mem.span_linear(0xA0000, 0x10000)); }
     std::array<std::uint8_t, 256 * 3> dac{};
     VirtualPit pit;
     GameRng rng;
@@ -56,7 +59,8 @@ public:
     // ---- used by the platform thread ----
     // Blocks until a new frame is published (or quit); returns false after quit.
     bool wait_frame(Frame& out);
-    // Releases the logic thread for the next frame period (call once per real frame).
+    // Releases the logic thread for the next frame period. Call after wait_frame() returned
+    // the current frame (once per real frame); the logic never runs ahead.
     void frame_tick();
     void push_input(const InputEvent& ev);
     void quit();

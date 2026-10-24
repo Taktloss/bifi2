@@ -108,3 +108,25 @@ TEST("rib and fgroup reproduce the reference resources")
     CHECK_EQ(crc32(room1), 0x01e025fbu);
     CHECK_EQ(memgroup_entries(room1).size(), std::size_t(6)); // NOD ANI OMP DLG MBX RDO
 }
+
+#include "core/dosmem.h"
+
+TEST("xp01 loads into dos memory like DOSBox (PSP 0814h)")
+{
+    DosImage img = unpack_game_exe(archive().read("XP01.EXE"));
+    bifi::core::DosMemory mem;
+    mem.load_program(img);
+    const std::uint16_t ds = bifi::core::ghidra_seg(0x350A);
+    CHECK_EQ(ds, 0x2D2E);
+    // DS:0B12 = path of CMBMOU.DAT (sys_init); compare only the length, not the text.
+    std::size_t n = 0;
+    while (mem.u8(ds, static_cast<std::uint16_t>(0x0B12 + n)))
+        ++n;
+    CHECK_EQ(n, std::size_t(19));
+    // Relocated far pointer: status line format table DS:116A points into DGROUP.
+    CHECK_EQ(mem.ptr(ds, 0x116E).seg, ds);
+    // Room table at 3181:0007, relocated handler pointer of room 4 (+2C) -> code segment 20BC.
+    auto room4 = mem.ptr(bifi::core::ghidra_seg(0x3181), static_cast<std::uint16_t>(0x0007 + 4 * 0x44 + 0x2C));
+    CHECK_EQ(room4.seg, bifi::core::ghidra_seg(0x20BC));
+    CHECK_EQ(room4.off, 0x0196);
+}

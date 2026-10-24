@@ -77,7 +77,7 @@ TEST("machine publishes frames at exact boundaries and quits cleanly")
     std::thread logic([&] {
         try {
             for (;;) {
-                m.vga[0] = static_cast<std::uint8_t>(m.vga[0] + 1);
+                m.vga()[0] = static_cast<std::uint8_t>(m.vga()[0] + 1);
                 m.present();
                 seen_elapsed = m.pit.elapsed();
             }
@@ -99,11 +99,11 @@ TEST("machine publishes frames at exact boundaries and quits cleanly")
     Frame f;
     std::uint64_t last = 0;
     for (int i = 0; i < 120; ++i) {
-        m.frame_tick();
         CHECK(m.wait_frame(f));
         CHECK_EQ(f.number, last + 1);
         CHECK_EQ(f.vga[0], static_cast<std::uint8_t>(f.number));
         last = f.number;
+        m.frame_tick();
     }
     m.quit();
     logic.join();

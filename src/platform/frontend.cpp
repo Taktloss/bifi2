@@ -105,7 +105,6 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
                                         ev.type == SDL_EVENT_KEY_DOWN});
             }
         }
-        machine.frame_tick();
         if (!machine.wait_frame(frame))
             break;
         void* pixels;
@@ -125,6 +124,7 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         SDL_RenderClear(ren);
         SDL_RenderTexture(ren, tex, nullptr, nullptr);
         SDL_RenderPresent(ren);
+        machine.frame_tick(); // only now may the logic run the next frame period
         next += period_ns;
         Uint64 now = SDL_GetTicksNS();
         if (next > now)
@@ -157,8 +157,9 @@ core::Frame capture_frame(core::Machine& machine, const std::function<void(core:
     core::Frame frame;
     bool ok = true;
     for (unsigned i = 0; i <= frame_index && ok; ++i) {
-        machine.frame_tick();
         ok = machine.wait_frame(frame);
+        if (ok && i < frame_index)
+            machine.frame_tick();
     }
     machine.quit();
     logic_thread.join();

@@ -59,7 +59,7 @@ void run_room_viewer(core::Machine& m, const std::vector<std::vector<std::uint8_
         auto parts = data::memgroup_entries(rooms[static_cast<std::size_t>(r)]);
         if (parts.size() > 5 && !parts[5].empty())
             draw_room_background(parts[5], pal, ramps, screen);
-        std::copy(screen.begin(), screen.end(), m.vga.begin());
+        std::copy(screen.begin(), screen.end(), m.vga().begin());
         m.dac = pal.rgb;
     };
     room = std::clamp(room, 1, n - 1);
