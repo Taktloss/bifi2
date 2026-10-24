@@ -78,6 +78,8 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2EA0:0E5F"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip(sw(a, 0), sw(a, 1), fp(a, 2))); };
     p["2EA0:0EC3"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip_tr(sw(a, 0), sw(a, 1), fp(a, 2))); };
     p["2EA0:0F16"] = [this, sw](const auto& a) { sprite_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
+    p["1E40:000C"] = [this](const auto& a) { actions_set_global(fp(a, 0)); return 0u; };
+    p["1E40:0031"] = [this](const auto& a) { actions_set_room(fp(a, 0)); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

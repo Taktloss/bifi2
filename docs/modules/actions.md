@@ -2,9 +2,13 @@
 
 Belege: XP01 `1E40` (Assembler). Registrierung: `1E40:000C` setzt die **globale** Tabelle
 (Aufruf `1060:0326` mit `3336:0130`), `1E40:0031` die **Raumtabelle** (aus den
-Raummodulen). `1E40:005A` verkettet beim Registrieren Einträge mit gleichem `obj1`
-(Feld `+0`) und liefert den Index des ersten Eintrags mit `obj1 = −1` (+1) als
-Standard-Einstieg.
+Raummodulen). `1E40:005A` verkettet beim Registrieren Einträge mit gleichem Objekt 1
+(Feld `+6`): Es löscht alle Verkettungswörter `+0` (auch das des Endeintrags) und setzt
+dann in jedem Eintrag `+0` = Offset des **nächsten späteren** Eintrags mit demselben
+Objekt (0 = keiner). Rückgabe = **Offset + 1** des ersten Eintrags mit `obj1 = −1`
+(0 = keiner), gespeichert in `CS:0008` (global) bzw. `CS:000A` (Raum); die Tabellenzeiger
+liegen in `CS:0000`/`CS:0004`. (Korrektur 2026-10-24: vorher „Feld +0“ und „Index“;
+geprüft mit `tests/re/test_m1e40_vs_original.py`.)
 
 ## Eintrag (14 Byte, Ende: `mask = 0`)
 | Offset | Inhalt |

@@ -88,6 +88,11 @@ public:
     static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
 
+    // ---- 1E40: action tables ----
+    void actions_set_global(FarPtr table);                                // 1E40:000C
+    void actions_set_room(FarPtr table);                                  // 1E40:0031
+    std::uint16_t actions_link(FarPtr table);                             // 1E40:005A (near)
+
     // ---- 2EA0: sprites ----
     FarPtr sprite_target_state() const;                                   // 2EA0:0E1E
     void sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch, std::uint16_t pitch,
@@ -142,6 +147,7 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    FarPtr actions_state() const;
     FarPtr sprite_state_ptr(std::uint16_t off) const;
     gfx::SpriteTarget sprite_target();
     std::span<const std::uint8_t> sprite_bytes(FarPtr p);
