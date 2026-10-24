@@ -41,3 +41,27 @@ Aufruf aus `room_leave` (`19B6:01D4`) mit `rnd_range(1, 6)` als Farbmaske
    Schritt um 2/10/4). Jeder Schritt dauert mindestens 3/100 s (`DS:1CF6 ≥ 3`, Zähler
    vorher 0).
 Zeitbedarf damit ≥ 32 · 30 ms ≈ 1 s; mit Retrace-Wartezeit länger.
+
+## Raumaufbau und Einblendung (`19B6:00BB room_show`)
+Ablauf: Cursor aus, `sprites_update(0)`, `room_redraw`, `panel_draw`, dann Einblendeffekt
+und Musik nach Raum bzw. Raumart (`room_kind`, Raumtabelle +00):
+| Fall | Effekt | Raummusik (`DS:2D08`) starten |
+|---|---|---|
+| Raum 1 | Vorhang (`1B7E:039F screen_curtain_in`) | ja |
+| Raum 0x24 | keiner | nein |
+| Art 2 (Flur), 7 (Zwischensequenz) | Vorhang | nein (läuft weiter) |
+| Art 4 (Labyrinth) | Bänder (`1B7E:0C80 screen_bands_in`) | nein |
+| sonst | Bänder | ja (`snd_play_music(…, −1)`) |
+Danach Cursor wieder frei, Tastaturpuffer leeren, zwei `input_get_event`, Statistik des
+kleinsten freien Speichers (`DS:1EDC`/`1EDA`, nur für `#MemStat`), Leiste zeigen (falls
+`2D46` Bit 1 frei), `DS:1CEA = 0` (dt-Zähler zurück), `180C:1A6D(1)`.
+
+**Vorhang** (`039F`): 24 Schritte (Startzeile −0x40, +8 je Schritt bis 0x80); je Schritt
+werden 8 Bänder zu 8 Zeilen von oben/unten mit schwarzen Linien (mittig, Breiten
+0xA0 − di, …) maskiert und aus dem Engine-Puffer (`DS:1D24`) nach A000 kopiert; zwischen
+den Schritten Warten bis `DS:1CF6 ≥ 4` (≥ 4/100 s, Zähler vorher 0) → ca. 0,96 s.
+**Bänder** (`0C80`): 32 Schritte, je Schritt `copy_band_interlaced` von links (Engine-Puffer)
+und rechts (Puffer `DS:02C4`) mit wachsender Breite (10 + 10·i), Warten bis
+`DS:1CF6 ≥ 2`; am Ende ganzer Puffer nach A000 → ca. 0,64 s.
+Beide Effekte hängen am 1/100-s-Zähler und laufen daher im Port mit derselben Dauer;
+Einzelheiten der Linienmaske beim Portieren aus dem Listing übernehmen.

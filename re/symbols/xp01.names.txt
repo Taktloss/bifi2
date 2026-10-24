@@ -861,7 +861,27 @@
 1B7E:0186  draw_frame_bars        # 4 Balken vom Rand (surf_put_image_part)
 1B7E:0215  room_transition        void __cdecl16far room_transition(int colormask)  # docs/modules/frameloop.md
 1B7E:0570  text_draw_centered     # UNVERIFIED Parameter
-1B7E:0B48  handle_check           # "Zugriff auf NULL!"
+1B7E:00F0  gfx_state_save         void __cdecl16far gfx_state_save(void *buf)  # 32 Byte: Zeichenfläche (surf_get), Bildpuffer-Deskriptor DS:1D24, Clip DS:19E4
+1B7E:013B  gfx_state_restore      void __cdecl16far gfx_state_restore(void *buf)
+1B7E:039F  screen_curtain_in      void __cdecl16far screen_curtain_in(void)  # Einblendung 'Vorhang', 24 Schritte je >= 4/100 s (DS:1CF6); docs/modules/frameloop.md
+1B7E:04E2  screen_reset           void __cdecl16far screen_reset(void)  # in XP01 nicht aufgerufen; Bild aus, löschen, Palette schwarz, Palette DS:19DC laden, Clip voll
+1B7E:053C  clip_reset_full        void __cdecl16far clip_reset_full(void)  # Clip DS:19E4 = 0,0,320,200, Ziel A000:0000
+1B7E:059C  text_draw_centered_xy  void __cdecl16far text_draw_centered_xy(int x, int y, char far *s)  # waagrecht und senkrecht (Schrifthöhe/2) zentriert
+1B7E:05D5  text_list_max_width    int __cdecl16far text_list_max_width(char far **list)  # max text_width(s+1) über NULL-terminierte Liste
+1B7E:0624  text_list_height       int __cdecl16far text_list_height(char far **list, int lineh)  # leere Zeile zählt lineh/2
+1B7E:0666  text_draw_formatted    # (x, y, char far *s, int breite, int *ox, *oy, *ow, *oh): 1. Zeichen Format: C/c zentriert, F/f Blocksatz (Leerzeichen verteilen; Breite < 0 = von rechts), u/zu breit = linksbündig; liefert Rechteck
+1B7E:09B9  text_block_draw        # in XP01 nicht aufgerufen; (x, y, char far **zeilen, int breite, int zeilenhöhe, int dirty): Block mittig, Zeilen mit text_draw_formatted, Seite des Blocksatzes wechselt je Zeile; dirty 1/2 = dirty_mark/dirty_mark3
+1B7E:0A70  palette_fade_out       void __cdecl16far palette_fade_out(void)  # in XP01 nicht aufgerufen; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz
+1B7E:0AF1  input_reset_all        void __cdecl16far input_reset_all(void)  # in XP01 nicht aufgerufen; Tastaturpuffer, Eingabe zurück, Cursor zeigen
+1B7E:0B01  input_wait_any         void __cdecl16far input_wait_any(void)  # in XP01 nicht aufgerufen; bis ein Ereignis (DS:19A6 != 0)
+1B7E:0B13  alloc_track_set        void * __cdecl16far alloc_track_set(void **list)  # in XP01 nicht aufgerufen; Liste der verfolgten Blöcke setzen (geleert), liefert alte
+1B7E:0B48  alloc_track_add        void * __cdecl16far alloc_track_add(void *p)  # an Liste anhängen; ohne Liste fatal DS:1422
+1B7E:0BA7  alloc_track_free       void __cdecl16far alloc_track_free(unsigned n)  # die letzten n Blöcke freigeben (n > Anzahl -> alle)
+1B7E:0C1C  alloc_track_restore    void __cdecl16far alloc_track_restore(void **old)  # in XP01 nicht aufgerufen; alle freigeben, alte Liste wieder setzen
+1B7E:0C35  xalloc_tracked         void * __cdecl16far xalloc_tracked(long n)  # in XP01 nicht aufgerufen
+1B7E:0C51  alloc_huge_tracked     void * __cdecl16far alloc_huge_tracked(long n)  # in XP01 nicht aufgerufen; mem_alloc_huge_fill, NULL erlaubt
+1B7E:0C80  screen_bands_in        void __cdecl16far screen_bands_in(void)  # Einblendung 'Bänder', 32 Schritte je >= 2/100 s
+1B7E:0D39  screen_bands_out       # in XP01 nicht aufgerufen; UNVERIFIED: Gegenstück zu 0C80 (gleicher Aufbau mit DS:02C4)
 # ---- Modul 1284: Rolltext im Fenster (nur Raum 26, 267B). Doku: docs/modules/textroll.md
 1284:0001  roll_seek              int __cdecl16far roll_seek(int pos)  # aktuelle Zeile vorrücken bis Zeile.y > pos; Summe der Pausen ('*' 0x50, '+' 0x28, '-' 0x14); DS:1D28 = pos
 1284:0079  roll_draw              void __cdecl16far roll_draw(void)  # sichtbare Zeilen ab DS:1D2A zeichnen, Clip 0x67..0xD9 / 0x11..0x46
