@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """segdis-Listing kompakt ausgeben (zum Lesen von Raummodulen): ohne Bytespalte, ohne
-Rahmencode (push bp/mov bp,sp/pop bp/enter/leave/add sp/pop cx), Funktionsnamen als Überschrift.
+Rahmencode (nur mov bp,sp / enter / leave / nop; push bp, pop cx, add sp bleiben sichtbar,
+weil sie auch Logik sein können), Funktionsnamen als Überschrift.
 
 Aufruf: tools/re/compact.py SEG [START [END]]   (XP01, hex)
 """
@@ -9,7 +10,7 @@ import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-SKIP = re.compile(r"^(push bp|mov bp, sp|pop bp|leave|enter |add sp, |pop cx|nop)")
+SKIP = re.compile(r"^(mov bp, sp|leave|enter |nop)")
 LINE = re.compile(r"^([0-9A-F]{4}):([0-9A-F]{4})\s+[0-9a-f]+\s+(.*)$")
 
 
