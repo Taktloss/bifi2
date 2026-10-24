@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (790 Einträge)
+## XP01 (810 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -460,6 +460,8 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1F48:01A1` | `ani_sprite_reset` | `void __cdecl16far ani_sprite_reset(void *spr, int seg)` |  |
 | `1F48:0260` | `ani_room_bind` | `void __cdecl16far ani_room_bind(void *arg)` | ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen |
 | `1F48:0611` | `ani_save_state` | `void __cdecl16far ani_save_state(void *buf)` | Zustand der Raumanimationen sichern (DS:2018 + 32*Raum, beim Verlassen); UNVERIFIED Einzelheiten |
+| `1F48:06B9` | `sprite_sync_zone` | `void __cdecl16far sprite_sync_zone(void *spr)` | Kennung (+13) != 0 und Typ 5..: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0) |
+| `1F48:074B` | `layer_is_open` | `int __cdecl16far layer_is_open(int id)` | kein Sprite -> 1; Sprite-Typ 4: Bit 1 von +2 (offen); sonst UNVERIFIED (vermutlich 1) |
 | `1F48:0784` | `layer_group_show` | `void * __cdecl16far layer_group_show(int id)` | Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt |
 | `1F48:082B` | `room_kind` | `int __cdecl16far room_kind(void)` | Art (+07) des aktuellen Raums |
 | `1F48:08AA` | `layer_group_hide` | `void __cdecl16far layer_group_hide(int id)` | Gegenstück zu layer_group_show (Bit 0 löschen); UNVERIFIED Einzelheiten |
@@ -558,9 +560,15 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `15DC:0838` | `walk_update` | `void __cdecl16far walk_update(int dt)` | aus world_update |
 | `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void)` |  |
 | `15DC:0B92` | `walk_to` | `void __cdecl16far walk_to(void)` | UNVERIFIED Parameter |
+| `15DC:0D6A` | `actor_relink` | `void __cdecl16far actor_relink(void *actor)` | Animation zurück, aus Ebenenliste lösen und neu einhängen |
+| `15DC:0D95` | `actor_detach` | `void __cdecl16far actor_detach(void *actor)` | Animation zurück, aus Ebenenliste lösen (Figur verschwindet) |
 | `15DC:0DB4` | `actor_place_on_graph` |  | (void *actor, int a, int knoten, int b): Figur an Knoten des Wegegraphen setzen; UNVERIFIED Parameter a/b |
 | `15DC:0EFD` | `nod_block` | `void __cdecl16far nod_block(void *actor, int knoten)` | Knoten-Kennung im Graphen der Figur sperren (15DC:0EAF mit 0x3FF) |
 | `15DC:0F57` | `nod_unblock` | `void __cdecl16far nod_unblock(void *actor, int knoten)` | Gegenstück (15DC:0EAF mit 0) |
+| `15DC:0E45` | `actor_remove_from_graph` | `void __cdecl16far actor_remove_from_graph(void *actor)` | wie detach, vorher Graph der Figur (Feld +24) als aktuell setzen und neu zeichnen |
+| `15DC:0EAF` | `nod_set_edge_flags` |  | near (int knoten, int wert): Kantenfeld +8 aller Kanten des Knotens setzen (0x3FF = gesperrt, 0 = frei) |
+| `15DC:0FB0` | `actor_halt` | `void __cdecl16far actor_halt(void *actor)` | walk_to(aktueller Knoten +28, Richtung +2C/(+15+1)): an Ort und Stelle anhalten |
+| `15DC:105F` | `player_ani_reset` | `void __cdecl16far player_ani_reset(void)` | ani_sprite_reset(Spielfigur DS:176E) |
 | `15DC:0FF2` | `walk_to_node` | `void __cdecl16far walk_to_node(void)` |  |
 
 ### Modul 173C: Bedienleiste laden (C)
@@ -698,6 +706,15 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:1A6D` | `dlg_enable` | `void __cdecl16far dlg_enable(int on)` | DS:1EBE; bei on sofort dialog_update(0) |
 | `180C:1A86` | `dlg_set_1ec2` | `void __cdecl16far dlg_set_1ec2(int v)` | DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck |
 | `19B6:0212` | `room_setup` | `void __cdecl16far room_setup(int room, int arg)` | Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe) |
+| `19B6:0465` | `action_escape` | `int __cdecl16far action_escape(int arg)` | Abbruch-Rückruf DS:2D66 (Esc während Aktion): arg != 0 -> 0; Slot 0 beenden; DS:2D46 Bit 3: außer in Raum 0x24 globaler Baum ~0x4B, Wartebits -> 0x10; sonst options_menu; verb_state_reset, Leiste zeigen; 1 |
+| `19B6:13D6` | `seq_pending_reset` | `void __cdecl16far seq_pending_reset(void)` | DS:1F3A != 0: Ebenen-Sprite DS:1F3A Sequenz 0, DS:1F3A = 0 |
+| `19B6:13FA` | `status_line_build` |  | near; Statuszeile: Verbformat DS:116A[Verb] mit Objektnamen (fehlend: DS:05D1), Farben nach Modus 2D3A (9/0x0D), bei 2D44 = 5 Objekte vertauscht; ohne Verb und mit DS:1F38 Bit 5: Raumnummer und -name (Debug, Format DS:0606); sonst DS:05D9; -> panel_text |
+| `19B6:17D4` | `panel_lock` | `void __cdecl16far panel_lock(void)` | DS:2D46 \|= 2, panel_mode_set(4) |
+| `19B6:17E2` | `panel_unlock` | `void __cdecl16far panel_unlock(void)` | DS:2D46 &= ~2, panel_show(4) |
+| `19B6:17F0` | `status_text_set` | `void __cdecl16far status_text_set(char far *s, int mode)` | s: panel_text, 2D46 \|= 4; NULL: Bit 2 löschen, Statuszeile neu (2D6E = 1) |
+| `19B6:1820` | `action_mark_skippable` | `void __cdecl16far action_mark_skippable(void)` | DS:2D46 \|= 8 (Esc spricht dann statt Optionsmenü) |
+| `19B6:1826` | `cursor_disable` | `void __cdecl16far cursor_disable(void)` | DS:1ED6 = 0, Cursor aus |
+| `19B6:1837` | `cursor_enable` | `void __cdecl16far cursor_enable(void)` | DS:1ED6 = 1, Tastaturpuffer leeren, Cursor zeigen |
 | `19B6:186C` | `room_dialog_event` | `int __cdecl16far room_dialog_event(int code, int a, int b)` | Rückruf DS:1EAC, ruft DS:1ECE |
 | `19B6:1A75` | `room_ani_event` | `int __cdecl16far room_ani_event(int value)` | ANI-Opcode 17, ruft DS:1ED2 |
 | `19B6:1BD2` | `room_handler_null` | `void __cdecl16far room_handler_null(void)` |  |
@@ -736,6 +753,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `2746:0188` | `maze_compute_dirs` |  | near |
 | `2746:01FE` | `maze_init` |  | near |
 | `2746:0226` | `maze_room_handler` | `void __cdecl16far maze_room_handler(void)` |  |
+| `1FE3:02E6` | `glob_use_exit` | `int __cdecl16far glob_use_exit(void)` | benutzen auf Ausgang: offen (layer_is_open) -> Verb 12, sonst Verb 6 (öffnen); Rückgabe 5 |
 | `1FE3:0112` | `glob_act_v1_o28` |  | globale Aktionstabelle 3336:0130: Verb 1, Maske 0004, Objekt 28/0 |
 | `1FE3:013E` | `glob_act_v5_o25` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/0 |
 | `1FE3:014E` | `glob_act_v5_o25_o23` |  | globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/23 |
@@ -767,6 +785,8 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1FE3:0733` | `glob_act_v6_std` |  | globale Aktionstabelle 3336:0130: Verb 6, Maske 0004, Objekt -1/0 |
 | `1FE3:07D2` | `glob_act_v12_std` |  | globale Aktionstabelle 3336:0130: Verb 12, Maske 0004, Objekt -1/0 |
 | `1FE3:083A` | `glob_act_v0_std` |  | globale Aktionstabelle 3336:0130: Verb 0, Maske 0001, Objekt -1/0 |
+| `1FE3:0848` | `exit_walk_cancel` | `int __cdecl16far exit_walk_cancel(int arg)` | Abbruch-Rückruf von exit_walk_start: arg == 0 -> Verb 12 (durchgehen), Modus 4, zu Objekt 2D3C laufen; liefert 0 |
+| `1FE3:088A` | `exit_walk_start` | `void __cdecl16far exit_walk_start(int obj)` | automatisch durch Ausgang obj gehen: Rückruf 0848, Wartebits 0x12, Objekt 1 = obj, Modus 7 |
 | `207A:0020` | `room01_main` |  | Raum 1 (Raumtabelle) |
 | `207A:01AA` | `room01_dialog_event` |  | Raum 1 (Raumtabelle) |
 | `209A:0001` | `room02_main` |  | Raum 2 (Raumtabelle) |
