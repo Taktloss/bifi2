@@ -8,7 +8,12 @@ Die Namen stehen nicht im Klartext im Programm, sondern werden aus zwei verschle
 Bausteinen (Far-Segment `3181:1877…189C` und `DS:0088…00A7`) zusammengesetzt; dem Ergebnis
 wird `#` vorangestellt. Das erste Zeichen eines Bausteins bestimmt die Decodierung:
 `a` = Rest rückwärts, `b` = jedes Zeichen −1, `c` = erster Buchstabe groß, sonst = Rest
-unverändert (Tabelle `1060:066C`).
+unverändert (Tabelle `1060:066C`). Bei `c` wird der Buchstabe **im Baustein selbst**
+(Speicher) groß gesetzt. Vergleich mit argv[1…] exakt, Groß-/Kleinschreibung zählt
+(`cmdline_option(name, 0)`). Alle acht Namen und ihre Flags per Emulation bestätigt
+(2026-10-24, `tests/re/test_m1060_opts_vs_original.py`); Korrektur: der Schalter für 0020
+heißt `#RaumInfo` (vorher falsch `#InfoRaum` – die Bausteine werden in der Reihenfolge
+`DS:00A7`, dann `3181:1888` zusammengesetzt).
 
 | Schalter | Bausteine | Flags | Wirkung (Stand) |
 |---|---|---|---|
@@ -19,7 +24,7 @@ unverändert (Tabelle `1060:066C`).
 | `#KillDiag` | „bLjmm“ + „agaiD“ | 0002 | UNVERIFIED (Dialoge überspringen?) |
 | `#MemStat` | „bNfn“ + „cstat“ | 0008 | Speicherstatistik `XP01STAT.DMP` (`1060:000A`) |
 | `#HighSpeed` | „*High“ + „bTqffe“ | 0010 | UNVERIFIED |
-| `#InfoRaum` | „aofnI“ + „amuaR“ | 0020 | UNVERIFIED (Raumanzeige „[ %s (%02d) ]“ in `19B6:1435`) |
+| `#RaumInfo` | „amuaR“ (`DS:00A7`) + „aofnI“ (`3181:1888`) | 0020 | UNVERIFIED (Raumanzeige „[ %s (%02d) ]“ in `19B6:1435`) |
 
 Weitere Bits: `8000` Entwicklermodus (lädt `RESOURCE.TMP\…`; wird gelöscht, wenn
 `RESOURCE.TMP\DIALOG.DLX` fehlt, `1060:02CF`), `4000` (Hauptschleife setzt

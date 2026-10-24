@@ -146,6 +146,8 @@ class Dos:
 
 
 SCRATCH = 0x9F00
+# near functions (called with a near return address)
+NEAR = {"1060:06C7", "1060:05BA", "1060:067C"}
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 HEAP_START = 0x3060
 TEST_BUFFERS = 0x6800
@@ -290,7 +292,7 @@ class Xp01Diff:
             addr, args = c[0], c[1]
             seg, off = (int(x, 16) for x in addr.split(":"))
             self.fatal = None
-            ax, dx = self.emu.call_far(self.emu.seg(seg), off, args)
+            ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
             cmd += ([] if i == 0 else ["--"]) + [addr] + [str(a & 0xFFFF) for a in args]
             if self.fatal is not None:
                 print("%s %s: Original endet mit fatal_exit DS:%04X" % (addr, label, self.fatal))

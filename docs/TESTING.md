@@ -29,6 +29,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_m1104_vs_original.py` | `1104`, `3044`, `2E84` | `engine/m1104.cpp`, `m3044.cpp` | Pfade, FGROUP, Räume laden, entpacken |
 | `test_res_vs_original.py` | `1104:0AE4…`, `206F` | `engine/m1104.cpp` | Ressourcen laden (echte Dateien) |
 | `test_m1e40_vs_original.py` | `1E40:000C/0031/005A` | `engine/m1e40.cpp` | Aktionstabellen verketten |
+| `test_m1060_opts_vs_original.py` | `1060:05BA/067C/06C7`, `1104:0E6C`, `3044:010E/0272` | `engine/m1060.cpp` u. a. | versteckte Schalter, argv-Suche |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
@@ -40,7 +41,8 @@ Rückgabewerte. DOS-Dateidienste: im Emulator ein INT-21h-Nachbau mit gleicher S
 `core/dos.cpp`. Speicheranforderungen (`307D`) gehen in beiden an denselben deterministischen
 Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt ab 6800h.
 `fatal_exit` (`1104:084E`) beendet im Emulator den Lauf (Haltepunkt), im Port wirft es
-`FatalExit`; verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
+`FatalExit`; near-Funktionen (Liste `NEAR`) bekommen eine near-Rücksprungadresse
+`seg:FFFEh`, an der die Emulation anhält. Verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne

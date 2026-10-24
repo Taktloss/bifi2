@@ -456,3 +456,35 @@ FarPtr Xp01::res_load_tmp(FarPtr fi, FarPtr name)
 }
 
 } // namespace bifi::engine
+
+namespace bifi::engine {
+
+// orig: XP01 1104:0E6C cmdline_option(name, mode) – searches argv[1..argc-1] (DS:005F argc,
+// DS:0061 far argv); each argument is copied to a buffer (bp-8Ah), upper-cased if mode & 1.
+// mode & 2: prefix match, returns argv[i] + strlen(name); otherwise exact match (str_cmp),
+// returns argv[i]. NULL if not found.
+FarPtr Xp01::cmdline_option(FarPtr name, std::uint16_t mode)
+{
+    const FarPtr buf{0x0400, core::kScratchSeg};
+    auto n = static_cast<std::int16_t>(ds.u16(0x5F));
+    FarPtr p = ds.ptr(0x61);
+    while (--n > 0) {
+        p = p + 4;
+        str_copy(ptr(p, 0), buf);
+        if (mode & 1)
+            str_upper(buf);
+        if (mode & 2) {
+            auto len = static_cast<std::int16_t>(str_len(name));
+            if (static_cast<std::int16_t>(str_len(buf)) < len)
+                continue;
+            if (mem_cmp_len(name, buf, len) != len)
+                continue;
+            return ptr(p, 0) + len;
+        }
+        if (str_cmp(name, buf) == 0)
+            return ptr(p, 0);
+    }
+    return {};
+}
+
+} // namespace bifi::engine

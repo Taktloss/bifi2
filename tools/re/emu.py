@@ -82,15 +82,21 @@ class Emu:
     def read(self, seg, off, n):
         return bytes(self.uc.mem_read(seg * 16 + off, n))
 
-    def call_far(self, seg, off, args, regs=None, max_insns=200_000_000):
+    def call_far(self, seg, off, args, regs=None, max_insns=200_000_000, near=False):
+        """near=True: near function (ret); the return address is seg:FFFEh, where the
+        emulation stops (code never runs there)."""
         uc = self.uc
         sp = 0xFFF0
         words = [w & 0xFFFF for w in args]
         stack = b"".join(struct.pack("<H", w) for w in words)
         sp -= len(stack)
         uc.mem_write(STACK_SEG * 16 + sp, stack)
-        sp -= 4
-        uc.mem_write(STACK_SEG * 16 + sp, struct.pack("<HH", SENTINEL[1], SENTINEL[0]))
+        if near:
+            sp -= 2
+            uc.mem_write(STACK_SEG * 16 + sp, struct.pack("<H", 0xFFFE))
+        else:
+            sp -= 4
+            uc.mem_write(STACK_SEG * 16 + sp, struct.pack("<HH", SENTINEL[1], SENTINEL[0]))
         for r, v in ((UC_X86_REG_SS, STACK_SEG), (UC_X86_REG_SP, sp), (UC_X86_REG_DS, self.dgroup),
                      (UC_X86_REG_ES, self.dgroup), (UC_X86_REG_CS, seg), (UC_X86_REG_IP, off),
                      (UC_X86_REG_FLAGS, 0x0202), (UC_X86_REG_BP, 0), (UC_X86_REG_SI, 0),
@@ -98,7 +104,7 @@ class Emu:
             uc.reg_write(r, v)
         for r, v in (regs or {}).items():
             uc.reg_write(r, v)
-        stop = SENTINEL[0] * 16 + SENTINEL[1]
+        stop = seg * 16 + 0xFFFE if near else SENTINEL[0] * 16 + SENTINEL[1]
         try:
             uc.emu_start(seg * 16 + off, stop, count=max_insns)
         except UcError as e:

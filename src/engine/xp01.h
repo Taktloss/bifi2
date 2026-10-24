@@ -64,6 +64,8 @@ public:
     void str_copy_n(FarPtr src, FarPtr dst, std::uint16_t n);              // 3044:00BA
     void str_copy(FarPtr src, FarPtr dst);                                 // 3044:00E8
     FarPtr str_cat(FarPtr dst, FarPtr src);                                // 3044:014C
+    std::int16_t str_cmp(FarPtr a, FarPtr b);                              // 3044:010E
+    FarPtr str_upper(FarPtr s);                                            // 3044:0272
     std::uint16_t str_len(FarPtr s);                                       // 3044:0296
 
     // ---- 2E84: RIB unpacker (assembler) ----
@@ -87,6 +89,13 @@ public:
     // ---- 1000: Turbo C runtime ----
     static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
+
+    FarPtr cmdline_option(FarPtr name, std::uint16_t mode);               // 1104:0E6C
+
+    // ---- 1060: main program ----
+    FarPtr optname_decode(FarPtr dst, FarPtr src);                        // 1060:05BA (near)
+    std::uint16_t optname_check(std::uint16_t flag, FarPtr a, FarPtr b);  // 1060:067C (near)
+    std::uint16_t debug_flags_from_cmdline();                             // 1060:06C7 (near)
 
     // ---- 1E40: action tables ----
     void actions_set_global(FarPtr table);                                // 1E40:000C

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
 
+#include <algorithm>
+
 namespace bifi::engine {
 
 // orig: XP01 3044:000C wstrlen – despite the name: number of uint32 entries before the first
@@ -73,6 +75,33 @@ FarPtr Xp01::str_cat(FarPtr dst, FarPtr src)
             break;
     }
     return e + i;
+}
+
+// orig: XP01 3044:010E str_cmp(a, b) – compares up to the shorter length incl. the 0 byte;
+// 0 equal, 1 if a > b (unsigned bytes), -1 otherwise.
+std::int16_t Xp01::str_cmp(FarPtr a, FarPtr b)
+{
+    const std::uint16_t n = std::min<std::uint16_t>(static_cast<std::uint16_t>(str_len(a) + 1),
+                                                    static_cast<std::uint16_t>(str_len(b) + 1));
+    for (std::uint16_t i = 0; i < n; ++i) {
+        std::uint8_t x = this->b(a, i), y = this->b(b, i);
+        if (x != y)
+            return x > y ? 1 : -1;
+    }
+    return 0;
+}
+
+// orig: XP01 3044:0272 str_upper(s) – in place through the table CS:0172 (xlat) until the
+// TRANSLATED byte is 0; returns s.
+FarPtr Xp01::str_upper(FarPtr s)
+{
+    const FarPtr table{0x0172, core::ghidra_seg(0x3044)};
+    for (std::uint16_t i = 0;; ++i) {
+        std::uint8_t c = this->b(table, b(s, i));
+        setb(s, i, c);
+        if (!c)
+            return s;
+    }
 }
 
 } // namespace bifi::engine
