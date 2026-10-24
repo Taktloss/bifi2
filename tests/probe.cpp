@@ -222,7 +222,14 @@ int probe_call(int argc, char** argv)
             std::fprintf(stderr, "unknown function %s\n", name.c_str());
             return 2;
         }
-        std::printf("%08x\n", it->second(args));
+        try {
+            std::printf("%08x\n", it->second(args));
+        } catch (const bifi::engine::FatalExit& e) {
+            // The original would end the program; report it and keep the memory for analysis.
+            std::printf("fatal\n");
+            std::fprintf(stderr, "fatal_exit: %s\n", e.what());
+            break;
+        }
     }
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);

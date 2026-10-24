@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,10 @@
 namespace bifi::engine {
 
 using core::FarPtr;
+
+struct FatalExit : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 
 class Xp01 {
 public:
@@ -49,6 +54,36 @@ public:
     void mem_set(FarPtr dst, std::uint8_t v, std::uint16_t n);           // 306F:0000
     void mem_copy(FarPtr src, FarPtr dst, std::uint16_t n);              // 306F:001E
     std::int16_t mem_cmp_len(FarPtr a, FarPtr b, std::int16_t n);         // 306F:0042
+
+    // ---- 3044: strings (assembler) ----
+    std::uint16_t wstrlen(FarPtr s);                                       // 3044:000C
+    FarPtr str_rfind(FarPtr s, std::uint8_t c);                            // 3044:0032
+    FarPtr str_find(FarPtr s, std::uint8_t c);                             // 3044:0062
+    void str_copy_n(FarPtr src, FarPtr dst, std::uint16_t n);              // 3044:00BA
+    void str_copy(FarPtr src, FarPtr dst);                                 // 3044:00E8
+    std::uint16_t str_len(FarPtr s);                                       // 3044:0296
+
+    // ---- 2E84: RIB unpacker (assembler) ----
+    void rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked); // 2E84:0000
+
+    // ---- 1104 / 10D7: files, groups, allocation with abort ----
+    std::int16_t file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n);  // 10D7:0073
+    std::int16_t file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n); // 10D7:00DD
+    FarPtr unpack_in_memory(FarPtr src, std::uint32_t srclen, FarPtr dst, std::uint32_t dstmax); // 1104:09C0
+    void path_make(FarPtr name, FarPtr dst, std::uint16_t max);           // 1104:0CE7
+    std::uint32_t file_load_into(FarPtr name, FarPtr buf, std::uint32_t max); // 1104:0D58
+    void file_save(FarPtr name, FarPtr buf, std::uint32_t n);             // 1104:0E0D
+    FarPtr xalloc(std::uint32_t size);                                    // 1104:0F42
+    void file_seek_or_die(FarPtr name, std::uint16_t handle, std::uint32_t pos); // 1104:106B
+    FarPtr fgroup_open(FarPtr name, FarPtr fg);                           // 1104:11A9
+    FarPtr fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t max); // 1104:1556
+    void fgroup_close_file(FarPtr fg);                                    // 1104:16FC
+    std::uint32_t memgroup_size(FarPtr table, std::uint16_t i);           // 1104:172F
+    FarPtr memgroup_get(FarPtr table, std::uint16_t i, FarPtr buf, std::uint32_t max); // 1104:175E
+    std::uint16_t memgroup_reloc(FarPtr table);                            // 1104:17A5
+    // orig: XP01 1104:084E fatal_exit – shuts everything down and prints the message; the port
+    // throws FatalExit (message = format string from memory, see m1104.cpp).
+    [[noreturn]] void fatal_exit(std::uint16_t fmt_off, FarPtr arg = {});
 
     // ---- 2FF3 / 3017: DOS file wrappers (assembler) ----
     std::int16_t dos_open(FarPtr name, std::uint8_t mode);                // 2FF3:0005

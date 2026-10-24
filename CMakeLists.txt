@@ -45,6 +45,8 @@ add_library(bifi_engine STATIC
   src/engine/m10d7.cpp
   src/engine/m306f.cpp
   src/engine/m2ff3.cpp
+  src/engine/m3044.cpp
+  src/engine/m1104.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
 target_link_libraries(bifi_engine PUBLIC bifi_core)

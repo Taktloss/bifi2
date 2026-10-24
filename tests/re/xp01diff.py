@@ -144,6 +144,7 @@ class Dos:
 
 SCRATCH = 0x9F00
 HEAP_START = 0x3060
+TEST_BUFFERS = 0x6800
 
 
 class Heap:
@@ -223,8 +224,10 @@ class Xp01Diff:
         self.tmp = tempfile.mkdtemp()
         self.failures = 0
         self.cases = 0
+        # Test buffers (emu.alloc) live above the heap: heap 3060h..6800h, buffers from 6800h.
         self.heap = Heap(self.emu)
-        self.heap.init()
+        self.heap.init(HEAP_START, TEST_BUFFERS)
+        self.emu.next_free = TEST_BUFFERS
         # The original's allocator (307D) is replaced by the port's (see core/heap.h).
         seg307d = self.emu.seg(0x307D)
         self.hooks = {(seg307d, 0x0750): "alloc", (seg307d, 0x0790): "alloc_fill",
@@ -285,7 +288,10 @@ class Xp01Diff:
             print("%s %s: Probe-Fehler %s" % (calls[0][0], label, out.stderr.strip()))
             return False
         mine = open(dst, "rb").read()
-        r_port = [int(x, 16) for x in out.stdout.split()]
+        if "fatal" in out.stdout:
+            print("%s %s: Port endet mit fatal_exit: %s" % (calls[0][0], label, out.stderr.strip()))
+        r_port = [int(x, 16) if x != "fatal" else -1 for x in out.stdout.split()]
+        r_port += [-1] * (len(calls) - len(r_port))
         diff = []
         for a in range(0, MEM, 4096):
             if any(lo <= a < hi for lo, hi in SKIP):

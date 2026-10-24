@@ -233,7 +233,7 @@
 1104:0AE4  file_load              void __cdecl16far file_load(void *fileinfo)  # {+00 Name[81], +51 Größe, +55 Max, +59 Puffer}; RIB-Dateien werden entpackt
 1104:0C81  fileinfo_alloc         # alloziert Puffer für file_load
 1104:0CAB  fileinfo_free
-1104:0CE7  path_make              void __cdecl16far path_make(char *name, char *dst, int max)  # '*' am Anfang = Programmverzeichnis (argv[0]); UNVERIFIED Detail
+1104:0CE7  path_make              void __cdecl16far path_make(char *name, char *dst, int max)  # ohne '*' wird das Programmverzeichnis (argv[0]) vorangestellt, mit '*' bleibt der Name (ohne '*') unverändert
 1104:0D58  file_load_into         long __cdecl16far file_load_into(char *name, void *buf, long max)
 1104:0E0D  file_save              void __cdecl16far file_save(char *name, void *buf, long n)
 1104:0E6C  cmdline_option         char * __cdecl16far cmdline_option(char *name)  # sucht Schalter in argv (Großschreibung); Rest-String

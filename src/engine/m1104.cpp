@@ -1,0 +1,366 @@
+// Bi-Fi 2 source port – XP01 module 1104 (C): files, FGROUP/memory groups, allocation with
+// abort; plus 10D7:0073/00DD (huge file I/O) and 2E84:0000 (RIB unpacker).
+// Stack locals of the original live in the port's scratch segment (core::kScratchSeg).
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "engine/xp01.h"
+
+
+namespace bifi::engine {
+
+namespace {
+constexpr std::uint16_t kRibMagic = 0x04BC;  // DS:04BC "RIB\0"
+constexpr std::uint16_t kNullPtr = 0x04C2;   // DS:04C2 "NULLPTR"
+const FarPtr kPathBuf{0x0200, core::kScratchSeg};  // fgroup_open: path (bp-66h, 51h bytes)
+const FarPtr kHdr8{0x0260, core::kScratchSeg};     // fgroup_open: 8-byte entry header (bp-16h)
+
+FarPtr advance(FarPtr p, std::uint32_t n) { return Xp01::ptr_add(p, n); }
+} // namespace
+
+// orig: XP01 10D7:0073 file_read_huge(handle, buf, n) – chunks of at most 7E00h bytes, the
+// pointer is normalised after each chunk; 1 = everything read, 0 = short read or error.
+std::int16_t Xp01::file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
+{
+    if (n == 0)
+        return 1; // UNVERIFIED: the original returns from CX of its caller here
+    std::uint16_t last = 0;
+    FarPtr p = buf;
+    for (;;) {
+        p = advance(p, last); // "add ax, si; adc dx, 0" normalisation
+        std::uint16_t chunk = (n >> 16) == 0 && (n & 0xFFFF) < 0x7E00 ? static_cast<std::uint16_t>(n) : 0x7E00;
+        auto r = static_cast<std::uint16_t>(dos_read(handle, p, chunk));
+        if (r != chunk)
+            return 0;
+        n -= r;
+        if (n == 0)
+            return 1;
+        last = r;
+    }
+}
+
+// orig: XP01 10D7:00DD file_write_huge – like file_read_huge with dos_write.
+std::int16_t Xp01::file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
+{
+    if (n == 0)
+        return 1; // UNVERIFIED (see file_read_huge)
+    std::uint16_t last = 0;
+    FarPtr p = buf;
+    for (;;) {
+        p = advance(p, last);
+        std::uint16_t chunk = (n >> 16) == 0 && (n & 0xFFFF) < 0x7E00 ? static_cast<std::uint16_t>(n) : 0x7E00;
+        auto r = static_cast<std::uint16_t>(dos_write(handle, p, chunk));
+        if (r != chunk)
+            return 0;
+        n -= r;
+        if (n == 0)
+            return 1;
+        last = r;
+    }
+}
+
+// orig: XP01 2E84:0000 – RIB data at the start of `buf` (packed bytes) unpacked in place to
+// `unpacked` bytes, backwards (docs/formats/rib.md). Works directly on the emulated memory
+// like the original (no bounds checks; reading below the buffer reads whatever is there).
+// Same algorithm as data::rib_unpack, which is verified bit-identical by emulation.
+void Xp01::rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked)
+{
+    if (packed == unpacked)
+        return;
+    const std::int64_t base = buf.linear();
+    std::int64_t si = static_cast<std::int64_t>(packed) - 1;   // next byte to read
+    std::int64_t di = static_cast<std::int64_t>(unpacked) - 1; // next byte to write
+    auto at = [&](std::int64_t i) -> std::uint8_t& { return mem.b(static_cast<std::uint32_t>((base + i) & 0xFFFFF)); };
+    auto rd = [&]() -> unsigned { return at(si--); };
+    auto rd_word = [&]() -> unsigned {
+        unsigned v = at(si - 1) | at(si) << 8;
+        si -= 2;
+        return v;
+    };
+    auto put = [&](std::uint8_t v) {
+        if (di >= 0)
+            at(di) = v;
+        --di;
+    };
+    while (di >= 0 && si < di) {
+        unsigned c = rd();
+        unsigned hi = c >> 4;
+        std::uint32_t count = 0, dist = 0;
+        if (hi >= 6) {
+            count = hi - 2;
+            dist = ((c & 0x0F) << 8 | rd()) + 2;
+        } else if (hi == 5) {
+            unsigned lo = rd();
+            count = rd() + 0x0E;
+            dist = ((c & 0x0F) << 8 | lo) + 2;
+        } else if (hi == 4) {
+            if (c == 0x40) {
+                count = rd_word();
+                while (count-- && di >= 0)
+                    put(static_cast<std::uint8_t>(rd()));
+                continue;
+            }
+            if (c == 0x41) {
+                dist = rd_word();
+                count = rd_word();
+            } else if (c == 0x42) {
+                dist = rd_word();
+                count = rd() + 0x11;
+            } else {
+                count = (c & 0x0F) + 1;
+                dist = rd() << 8;
+                dist |= rd();
+            }
+        } else {
+            if (hi == 3)
+                count = ((c & 0x0F) << 8 | rd()) + 0x11;
+            else if (hi == 2)
+                count = (c & 0x0F) + 1;
+            if (hi >= 2) {
+                while (count-- && di >= 0)
+                    put(static_cast<std::uint8_t>(rd()));
+                continue;
+            }
+            count = hi == 1 ? ((c & 0x0F) << 8 | rd()) + 0x14 : c + 4;
+            auto v = static_cast<std::uint8_t>(rd());
+            while (count-- && di >= 0)
+                put(v);
+            continue;
+        }
+        std::int64_t src = di + dist;
+        while (count-- && di >= 0)
+            put(at(src--));
+    }
+}
+
+// orig: XP01 1104:09C0 unpack_in_memory(src, srclen, dst, dstmax) – RIB or raw; dst NULL ->
+// xalloc(size + dstmax) (sic: dstmax is added to the size).
+FarPtr Xp01::unpack_in_memory(FarPtr src, std::uint32_t srclen, FarPtr dst, std::uint32_t dstmax)
+{
+    auto lt = [](std::uint32_t a, std::uint32_t b) { return static_cast<std::int32_t>(a) < static_cast<std::int32_t>(b); };
+    if (!lt(srclen, 8) && mem_cmp_len({kRibMagic, ds.seg()}, src, 4) == 4) {
+        src = src + 4;
+        srclen -= 8;
+        std::uint32_t unpacked = d(src);
+        src = src + 4;
+        if (dst.null())
+            dst = xalloc(unpacked + dstmax);
+        else if (lt(dstmax, unpacked))
+            fatal_exit(0x06EC);
+        mem_copy_huge(src, dst, srclen);
+        rib_unpack(dst, srclen, unpacked);
+        return dst;
+    }
+    if (dst.null())
+        dst = xalloc(srclen + dstmax);
+    else if (lt(dstmax, srclen))
+        fatal_exit(0x06EC);
+    mem_copy_huge(src, dst, srclen);
+    return dst;
+}
+
+// orig: XP01 1104:0CE7 path_make(name, dst, max) – names WITHOUT a leading '*' get the
+// program directory (argv[0], truncated after the last '\' by sys_init) in front; with '*'
+// the rest of the name is used as is.
+void Xp01::path_make(FarPtr name, FarPtr dst, std::uint16_t max)
+{
+    std::uint16_t si = max;
+    if (b(name) == '*') {
+        name = name + 1;
+    } else {
+        FarPtr argv = ds.ptr(0x0061);
+        str_copy_n(ptr(argv), dst, si);
+        setb(dst, si, 0);
+        std::uint16_t len = str_len(dst);
+        dst = dst + len;
+        si = static_cast<std::uint16_t>(si - len);
+    }
+    str_copy_n(name, dst, si);
+    setb(dst, si, 0);
+}
+
+// orig: XP01 1104:0D58 file_load_into(name, buf, max) – whole file; returns its size.
+std::uint32_t Xp01::file_load_into(FarPtr name, FarPtr buf, std::uint32_t max)
+{
+    auto size = static_cast<std::uint32_t>(dos_file_size(name));
+    if (static_cast<std::int32_t>(size) < 0)
+        fatal_exit(0x0916, name);
+    if (static_cast<std::int32_t>(size) > static_cast<std::int32_t>(max))
+        fatal_exit(0x080A, name);
+    std::int16_t h = dos_open(name, 2);
+    if (h < 0)
+        fatal_exit(0x0833, name);
+    if (!file_read_huge(static_cast<std::uint16_t>(h), buf, size))
+        fatal_exit(0x088B, name);
+    dos_close(static_cast<std::uint16_t>(h));
+    return size;
+}
+
+// orig: XP01 1104:0E0D file_save(name, buf, n)
+void Xp01::file_save(FarPtr name, FarPtr buf, std::uint32_t n)
+{
+    std::int16_t h = dos_create(name, 0x20);
+    if (h < 0)
+        fatal_exit(0x08B4, name);
+    if (!file_write_huge(static_cast<std::uint16_t>(h), buf, n))
+        fatal_exit(0x08DC, name);
+    dos_close(static_cast<std::uint16_t>(h));
+}
+
+// orig: XP01 1104:0F42 xalloc – mem_alloc_huge_fill or abort "not enough memory" (DS:06EC).
+FarPtr Xp01::xalloc(std::uint32_t size)
+{
+    FarPtr p = mem_alloc_huge_fill(size);
+    if (p.null())
+        fatal_exit(0x06EC);
+    return p;
+}
+
+// orig: XP01 1104:106B file_seek_or_die (near)
+void Xp01::file_seek_or_die(FarPtr name, std::uint16_t handle, std::uint32_t pos)
+{
+    if (static_cast<std::uint32_t>(dos_seek(handle, static_cast<std::int32_t>(pos))) != pos)
+        fatal_exit(0x093D, name);
+}
+
+// orig: XP01 1104:11A9 fgroup_open(name, fg) – docs/formats/fgroup.md. fg NULL -> allocated.
+// Runtime structure: +00 handle, +02 n, +04 path (80), +54/+58/+5C far offset[]/size[]/
+// unpacked[], tables from +60.
+FarPtr Xp01::fgroup_open(FarPtr name, FarPtr fg)
+{
+    const FarPtr path = kPathBuf;
+    path_make(name, path, 0x4F);
+    setb(path, 0x50, 0);
+    auto size = static_cast<std::int32_t>(dos_file_size(path));
+    if (size <= 12)
+        fatal_exit(0x09FD, path);
+    std::int16_t h = dos_open(path, 0);
+    if (h < 0)
+        fatal_exit(0x0833, path);
+    std::uint32_t n = size > 0x1400 ? 0x1400 : static_cast<std::uint32_t>(size);
+    FarPtr tmp = xalloc(n);
+    if (!file_read_huge(static_cast<std::uint16_t>(h), tmp, n))
+        fatal_exit(0x088B, path);
+    if (mem_cmp_len({kRibMagic, ds.seg()}, tmp, 4) == 4)
+        fatal_exit(0x09D6, path);
+    const std::uint32_t words = n >> 2;
+    std::uint16_t si = 0;
+    while (si < words && d(advance(tmp, 4u * si)) != 0)
+        ++si;
+    if (si == 0 || si == words)
+        fatal_exit(0x09FD, path);
+    mem_free(tmp);
+    file_seek_or_die(path, static_cast<std::uint16_t>(h), 0);
+    const std::uint32_t hdr = (static_cast<std::uint32_t>(si) << 3) + 4;
+    if (fg.null())
+        fg = xalloc(hdr + 4u * si + 0x60);
+    setw(fg, 0, static_cast<std::uint16_t>(h));
+    setw(fg, 2, si);
+    const FarPtr tables = fg + 0x60;
+    setptr(fg, 0x54, tables);
+    setptr(fg, 0x58, tables);
+    setptr(fg, 0x5C, tables);
+    str_copy(path, fg + 4);
+    setw(fg, 0x58, static_cast<std::uint16_t>(w(fg, 0x58) + (si + 1) * 4));
+    setw(fg, 0x5C, static_cast<std::uint16_t>(w(fg, 0x5C) + (si * 2 + 1) * 4));
+    if (!file_read_huge(static_cast<std::uint16_t>(h), tables, hdr))
+        fatal_exit(0x088B, path);
+    for (std::uint16_t i = 0; i < si; ++i) {
+        FarPtr off_e = ptr(fg, 0x54) + 4 * i, size_e = ptr(fg, 0x58) + 4 * i, unp_e = ptr(fg, 0x5C) + 4 * i;
+        if (d(size_e) >= 8) {
+            file_seek_or_die(fg + 4, static_cast<std::uint16_t>(h), d(off_e));
+            if (dos_read(static_cast<std::uint16_t>(h), kHdr8, 8) != 8)
+                fatal_exit(0x088B, fg + 4);
+            if (mem_cmp_len({kNullPtr, ds.seg()}, kHdr8, 4) == 4) {
+                setd(off_e, 0, 0);
+                setd(size_e, 0, 0);
+            } else {
+                if (mem_cmp_len({kRibMagic, ds.seg()}, kHdr8, 4) == 4) {
+                    setd(off_e, 0, d(off_e) + 8);
+                    setd(size_e, 0, d(size_e) - 8);
+                    setd(unp_e, 0, d(kHdr8, 4));
+                }
+                continue;
+            }
+        }
+        setd(unp_e, 0, 0);
+    }
+    return fg;
+}
+
+// orig: XP01 1104:1556 fgroup_load(fg, idx, buf, max) – loads and unpacks entry idx; NULL for
+// null entries. Original check "n < idx" lets idx == n through (off by one, kept).
+FarPtr Xp01::fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t max)
+{
+    if (w(fg, 2) < idx)
+        fatal_exit(0x0A1C);
+    if (static_cast<std::int16_t>(w(fg, 0)) < 0) {
+        std::int16_t h = dos_open(fg + 4, 0);
+        setw(fg, 0, static_cast<std::uint16_t>(h));
+        if (h < 0)
+            fatal_exit(0x0833, fg + 4);
+    }
+    const FarPtr off_e = ptr(fg, 0x54) + 4 * idx;
+    if (d(off_e) == 0)
+        return {};
+    file_seek_or_die(fg + 4, w(fg, 0), d(off_e));
+    std::uint32_t size = d(ptr(fg, 0x58) + 4 * idx);
+    std::uint32_t unp = d(ptr(fg, 0x5C) + 4 * idx);
+    std::uint32_t need = unp ? unp : size;
+    if (buf.null())
+        buf = xalloc(need);
+    else if (static_cast<std::int32_t>(need) > static_cast<std::int32_t>(max))
+        fatal_exit(0x080A, fg + 4);
+    if (!file_read_huge(w(fg, 0), buf, size))
+        fatal_exit(0x088B, fg + 4);
+    if (unp)
+        rib_unpack(buf, size, need);
+    return buf;
+}
+
+// orig: XP01 1104:16FC fgroup_close_file
+void Xp01::fgroup_close_file(FarPtr fg)
+{
+    if (static_cast<std::int16_t>(w(fg, 0)) >= 0) {
+        dos_close(w(fg, 0));
+        setw(fg, 0, 0xFFFF);
+    }
+}
+
+// orig: XP01 1104:172F memgroup_size(table, i) – size[i] of a memory group.
+std::uint32_t Xp01::memgroup_size(FarPtr table, std::uint16_t i)
+{
+    return d(table, (wstrlen(table) + i + 1) * 4);
+}
+
+// orig: XP01 1104:175E memgroup_get(table, i, buf, max)
+FarPtr Xp01::memgroup_get(FarPtr table, std::uint16_t i, FarPtr buf, std::uint32_t max)
+{
+    return unpack_in_memory(ptr(table, 4 * i), memgroup_size(table, i), buf, max);
+}
+
+// orig: XP01 1104:17A5 memgroup_reloc – offsets -> pointers, "NULLPTR" entries -> NULL.
+std::uint16_t Xp01::memgroup_reloc(FarPtr table)
+{
+    std::uint16_t n = reloc_offset_list(table);
+    for (std::uint16_t k = 0; k < n; ++k)
+        if (mem_cmp_len(ptr(table, 4 * k), {kNullPtr, ds.seg()}, 7) == 7)
+            setptr(table, 4 * k, {});
+    return n;
+}
+
+// orig: XP01 1104:084E fatal_exit. The port stops with an exception; the text is the format
+// string with a single %s argument substituted (the original formats with printf).
+void Xp01::fatal_exit(std::uint16_t fmt_off, FarPtr arg)
+{
+    auto read = [&](FarPtr p) {
+        std::string s;
+        for (std::uint16_t i = 0; i < 200 && b(p, i); ++i)
+            s.push_back(static_cast<char>(b(p, i)));
+        return s;
+    };
+    std::string fmt = read({fmt_off, ds.seg()});
+    if (auto pos = fmt.find("%s"); pos != std::string::npos && !arg.null())
+        fmt.replace(pos, 2, read(arg));
+    throw FatalExit(fmt);
+}
+
+} // namespace bifi::engine
