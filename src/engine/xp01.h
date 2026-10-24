@@ -166,6 +166,7 @@ public:
     void clear_band_interlaced(FarPtr dst, std::uint16_t w);                                // 1DE4:02EA
 
     // ---- 1B7E: screen output and effects (engine buffer *DS:1D24, screen *DS:02C4) ----
+    void screen_present();                                                                  // 1B7E:000E
     void gfx_state_save(FarPtr buf);                                                        // 1B7E:00F0
     void gfx_state_restore(FarPtr buf);                                                     // 1B7E:013B
     void draw_frame_bars(FarPtr img, std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h,

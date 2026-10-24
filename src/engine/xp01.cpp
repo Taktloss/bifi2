@@ -164,6 +164,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     };
     p["1DE4:0289"] = [this](const auto& a) { copy_band_interlaced(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
     p["1DE4:02EA"] = [this](const auto& a) { clear_band_interlaced(fp(a, 0), a.at(2)); return 0u; };
+    p["1B7E:000E"] = [this](const auto&) { screen_present(); return 0u; };
     p["1B7E:00F0"] = [this](const auto& a) { gfx_state_save(fp(a, 0)); return 0u; };
     p["1B7E:013B"] = [this](const auto& a) { gfx_state_restore(fp(a, 0)); return 0u; };
     p["1B7E:0186"] = [this](const auto& a) {

@@ -53,6 +53,9 @@ def main():
     e.write(ds, 0x45A, struct.pack("<HHHH", 0, bg[0], 0, bg[1]))
     e.write(ds, 0x3D4, shape(0))            # built-in 0
     e.write(ds, 0x3D4 + 0x40, shape(0x20))  # built-in 40h (wait shape)
+    back = e.alloc(64000 + 16)  # engine buffer: descriptor {w, h, far pixels} + pixels
+    e.write(back, 0, struct.pack("<HHHH", 320, 200, 8, back) + bytes(rng.randrange(256) for _ in range(64000)))
+    e.write(ds, 0x1D24, struct.pack("<HH", 0, back))
     keymap = e.alloc(16)
     e.write(keymap, 0, bytes([0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x39, 0x1C, 0x2A, 0x36]))
     for i in range(16):  # zones {next, flags, shapes, x, y, w, h, code}
@@ -110,6 +113,12 @@ def main():
                 calls.append((rng.choice(["2819:098D", "2819:0987", "2819:0843", "2819:07E9"]), [], 0xFFFF))
             elif op < 0.86:
                 calls.append(("2819:09A1", [rng.choice([w for _, w in keys] + [rng.randrange(0x10000)])], 0xFFFF))
+            elif op < 0.87:
+                for _ in range(rng.randrange(0, 4)):
+                    calls.append(("2C3C:2036", [rng.randrange(0, 300), rng.randrange(0, 190),
+                                                rng.randrange(1, 60), rng.randrange(1, 40)], 0))
+                calls.append(("1B7E:000E", [], 0))
+                calls.append(("2C3C:1FA4", [], 0))
             elif op < 0.88:
                 calls.append(("2819:0233", [rng.randrange(0, 3)], 0))
             elif op < 0.90:

@@ -22,6 +22,33 @@ void Xp01::engine_buffer_reset()
     surf_set(d);
 }
 
+// orig: XP01 1B7E:000E screen_present – dirty spans from the engine buffer to A000. With a
+// visible cursor over a dirty area the cursor is drawn into the buffer for the copy (its
+// background saved in the current cursor buffer first) and removed again; no retrace wait.
+void Xp01::screen_present()
+{
+    dirty_build_spans();
+    const FarPtr scr{0, 0xA000};
+    if (!(ds.u16(0x3B6) & 1)) {
+        dirty_copy_spans(ptr(ds.ptr(0x1D24), 4), scr);
+        return;
+    }
+    cursor_freeze();
+    FarPtr f = ds.ptr(0x3CC);
+    if (dirty_test(static_cast<std::int16_t>(ds.u16(0x48E)), static_cast<std::int16_t>(ds.u16(0x490)),
+                   static_cast<std::int16_t>(w(f)), static_cast<std::int16_t>(w(f, 2)))) {
+        FarPtr bg = ds.ptr(static_cast<std::uint16_t>(ds.u16(0x458) + 0x45A));
+        cursor_save_bg_from(bg, ptr(ds.ptr(0x1D24), 4));
+        cursor_draw_to(ds.ptr(0x3CC), ptr(ds.ptr(0x1D24), 4));
+        dirty_copy_spans(ptr(ds.ptr(0x1D24), 4), scr);
+        bg = ds.ptr(static_cast<std::uint16_t>(ds.u16(0x458) + 0x45A));
+        cursor_draw_to(bg, ptr(ds.ptr(0x1D24), 4));
+    } else {
+        dirty_copy_spans(ptr(ds.ptr(0x1D24), 4), scr);
+    }
+    cursor_unfreeze();
+}
+
 // orig: XP01 1B7E:00F0 gfx_state_save(buf) – 32 bytes: surface (surf_get), engine buffer
 // descriptor (*DS:1D24, 8 bytes), clip block (*DS:19E4, 16 bytes).
 void Xp01::gfx_state_save(FarPtr buf)
