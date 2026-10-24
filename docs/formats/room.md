@@ -161,8 +161,11 @@ Endknoten (x/y und z nach Figur +4/+6/+E/+10), hängt sie ggf. in die Ebene der 
 um und wählt mit `walk_next_edge` die nächste Kante; Ergebnis −1 = Ziel erreicht (Figur
 +2E = 2, Graph-Zustand 1), ≥ 2 = neue Blickrichtung (`actor_face`). Dauer einer Kante
 damit ≈ `0x8000 / schritt` Zeiteinheiten = `Tempo·Länge / 5,25` · 1/120 s (ganzzahlig
-gerundet über die Division in `schritt`). Bei Ankunft spielt die Figur je nach Feld +9
-Geräusch 0 bzw. 1 (`15DC:0B36`, Schritte; UNVERIFIED Zuordnung).
+gerundet über die Division in `schritt`). Die Sprite-Position folgt bei jedem
+Animationsschritt der laufenden Figur (`sprite_anim_step` `13F7:0160` → `actor_sync_step`
+`15DC:0AE9`): Graph +28/+2A/+2C → Sprite +4/+6/+E/+10; bei Bild 1 bzw. 4 der Laufphase
+(Sprite +9) Schrittgeräusch 0 bzw. 1. Die angezeigte Position ändert sich also nur im
+Animationstakt, nicht in jedem Bild.
 
 ## OMP
 `"OMP\0"`, `uint16 n`, `uint16` (0x3F bei 788-Byte-Dateien), 24 Byte 0, dann n Einträge à

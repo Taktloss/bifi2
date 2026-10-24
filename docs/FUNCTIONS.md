@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (816 Einträge)
+## XP01 (817 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -562,6 +562,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `15DC:05C8` | `walk_start` | `void __cdecl16far walk_start(void)` |  |
 | `15DC:0838` | `walk_update` | `void __cdecl16far walk_update(int dt)` | aus world_update |
+| `15DC:0AE9` | `actor_sync_step` |  | (void *spr): aus sprite_anim_step; Position aus dem Graphen (+28..+2C) übernehmen, bei Laufbild 1/4 Schrittgeräusch 0/1 |
 | `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void)` |  |
 | `15DC:0B92` | `walk_to` | `void __cdecl16far walk_to(void)` | UNVERIFIED Parameter |
 | `15DC:0D6A` | `actor_relink` | `void __cdecl16far actor_relink(void *actor)` | Animation zurück, aus Ebenenliste lösen und neu einhängen |
