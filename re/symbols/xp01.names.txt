@@ -287,8 +287,8 @@
 2C3C:217A  dirty_copy_blocks      void __cdecl16far dirty_copy_blocks(void *src, void *dst)  # markierte 4x4-Blöcke kopieren (Zeile 320)
 2C3C:21EA  dirty_build_spans      void __cdecl16far dirty_build_spans(void)
 2C3C:226E  dirty_copy_spans       void __cdecl16far dirty_copy_spans(void *src, void *dst)
-2C3C:22B6  dirty_copy_age         void __cdecl16far dirty_copy_age(void *src, void *dst)  # Flag >>= 1, kopieren falls Bit 0 war gesetzt
-2C3C:2326  copy_rect_mark         void __cdecl16far copy_rect_mark(void *src, void *dst, int x, int y, int w, int h)
+2C3C:22B6  dirty_copy_age         void __cdecl16far dirty_copy_age(void *src, void *dst)  # Flag >>= 1, kopieren wenn danach != 0 (also Flag >= 2); per Emulation belegt
+2C3C:2326  copy_rect_mark         void __cdecl16far copy_rect_mark(void *src, void *dst, int x, int y, int w, int h) # Original-Bug: je "Zeile" w Byte ohne Zeilenvorschub (kopiert w*h zusammenhängende Byte)
 2C3C:23C0  dirty_to_tilemap       int __cdecl16far dirty_to_tilemap(void *map, int tw, int th, int cols, int rows)  # 4x4-Flags -> Kachel-Dirtykarte; UNVERIFIED Parameterreihenfolge
 2C3C:23F8  dirty_to_tilemap_row   # near
 

@@ -38,6 +38,7 @@ bifi_warnings(bifi_core)
 add_library(bifi_gfx STATIC
   src/gfx/palette.cpp
   src/gfx/sprite.cpp
+  src/gfx/dirty.cpp
 )
 target_include_directories(bifi_gfx PUBLIC src)
 bifi_warnings(bifi_gfx)
