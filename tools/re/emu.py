@@ -28,6 +28,7 @@ from mz import MZ  # noqa: E402
 
 LOAD_SEG = 0x1000
 STACK_SEG = 0x9000
+STACK_TOP = 0xEFF0  # linear 9EFF0: below the port's scratch segment 9F00 (mouse model, key word)
 SENTINEL = (0x0F00, 0x0000)   # RETF-Ziel: dort steht HLT
 
 
@@ -86,7 +87,7 @@ class Emu:
         """near=True: near function (ret); the return address is seg:FFFEh, where the
         emulation stops (code never runs there)."""
         uc = self.uc
-        sp = 0xFFF0
+        sp = STACK_TOP
         words = [w & 0xFFFF for w in args]
         stack = b"".join(struct.pack("<H", w) for w in words)
         sp -= len(stack)

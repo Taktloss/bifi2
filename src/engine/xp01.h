@@ -292,6 +292,63 @@ public:
     void player_load(std::uint16_t slot, std::int16_t force);             // 1B73:0003
     void player_free(std::uint16_t slot);                                 // 1B73:007F
     void room_enter();                                                    // 19B6:0004
+    // 1E17 text helpers (dx:ax results as uint32: high = dx)
+    std::uint32_t text_expand(FarPtr table, FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:002D
+    std::uint32_t text_copy_to_cr(FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:00B5
+    std::uint32_t text_copy_line(FarPtr src, FarPtr dst, std::uint16_t max);  // 1E17:0100
+    std::uint32_t text_copy_word(FarPtr src, FarPtr dst, std::uint16_t max);  // 1E17:014F
+    std::uint32_t text_measure(FarPtr s, std::uint16_t n, std::int16_t spacing); // 1E17:01A0
+    void text_flatten(FarPtr s);                                          // 1E17:01FB
+    // 1D22 bubbles and menu
+    void rect_clamp_into(std::int16_t x0, std::int16_t y0, std::int16_t x1, std::int16_t y1, FarPtr r); // 1D22:0008
+    std::int16_t bubble_layout(FarPtr text, std::int16_t x, std::int16_t y, FarPtr colours, std::uint16_t mode,
+                               FarPtr r);                                 // 1D22:0082
+    std::int16_t bubble_draw(FarPtr r);                                   // 1D22:01AF
+    void menu_clear(FarPtr m);                                            // 1D22:0303
+    void menu_draw(FarPtr m);                                             // 1D22:0345
+    std::uint16_t menu_add_option(FarPtr m, FarPtr text);                 // 1D22:048B
+    std::uint16_t text_wrap_len(FarPtr text, std::int16_t width);         // 1D22:0558
+    // 180C dialogs
+    void dlg_slot_invalidate(std::uint16_t s);                            // 180C:0006
+    std::uint16_t dlg_tree_speakers(std::uint16_t slot, FarPtr tree);     // 180C:008C
+    std::int16_t dlg_text_ctrl(std::uint16_t slot, FarPtr text);          // 180C:01B6
+    std::uint16_t dlg_bubble_pos(std::uint16_t slot, std::uint16_t speaker); // 180C:02A4
+    void dlg_bubble_follow(std::uint16_t slot);                           // 180C:048F
+    void dlg_slot_clear(std::uint16_t slot);                              // 180C:0549
+    std::uint16_t dlg_start_tree(std::int16_t tree, std::uint16_t slot);  // 180C:0579
+    void dlg_set_mode(std::uint16_t m);                                   // 180C:05F8
+    void dlg_mode_default();                                              // 180C:0616
+    void dlg_slot_stop(std::uint16_t slot);                               // 180C:0628
+    std::int16_t dlg_count_chars(FarPtr text);                            // 180C:0666
+    std::int16_t dlg_next_bubble(std::uint16_t slot);                     // 180C:069D
+    void dlg_prepare_text(std::uint16_t slot, std::uint16_t speaker, std::uint16_t flags, FarPtr text); // 180C:086D
+    std::uint16_t dlg_step(std::uint16_t slot, std::uint16_t force);      // 180C:0932
+    void dlg_choose();                                                    // 180C:0E47
+    void dlg_init(std::uint16_t flag);                                    // 180C:0EAB
+    std::int16_t dlg_input();                                             // 180C:0F22
+    std::int16_t dialog_update(std::int16_t dt);                          // 180C:1109
+    void dlg_slot_draw(std::uint16_t slot);                               // 180C:1482
+    void dlg_menu_draw();                                                 // 180C:154C
+    std::int16_t dialog_draw();                                           // 180C:15F2
+    std::uint16_t dlg_say(std::int16_t tree);                             // 180C:164C
+    std::uint16_t dlg_say_queued(std::int16_t tree);                      // 180C:169E
+    std::uint16_t dlg_show_text(FarPtr text, std::uint16_t mode, std::uint16_t a0, std::uint16_t a1, std::uint16_t a2,
+                                std::uint16_t a3);                        // 180C:172D
+    std::uint16_t dlg_player_text(FarPtr text);                           // 180C:17D9
+    std::uint16_t dlg_say_slot1(std::int16_t tree, std::uint16_t flags);  // 180C:185C
+    std::uint16_t dlg_say_slot1_random(std::uint16_t lo, std::uint16_t hi, std::uint16_t flags); // 180C:18B5
+    std::uint16_t dlg_slot_end(std::uint16_t slot);                       // 180C:191F
+    void dlg_slot_pause(std::uint16_t slot);                              // 180C:193F
+    void dlg_slot_resume(std::uint16_t slot);                             // 180C:1950
+    void speaker_set_object(std::uint16_t n, std::uint16_t kind, FarPtr obj); // 180C:1972
+    void speaker_set_object2(std::uint16_t n, std::uint16_t kind, FarPtr obj); // 180C:19B4
+    void speaker_set(std::uint16_t n, std::uint16_t flags, std::uint16_t x, std::uint16_t y); // 180C:19F8
+    void speaker_set_kind(std::uint16_t n, std::uint16_t kind);           // 180C:1A24
+    std::uint16_t dlg_active_speakers();                                  // 180C:1A39
+    void dlg_set_event_callback(FarPtr fn);                               // 180C:1A5B
+    void dlg_enable(std::uint16_t on);                                    // 180C:1A6D
+    void dlg_set_1ec2(std::uint16_t v);                                   // 180C:1A86
+    std::uint16_t cursor_set_select(std::uint16_t n);                     // 1104:0640
     void actor_sync_step(FarPtr spr);                                     // 15DC:0AE9
     void sfx_play_id(std::uint16_t id);                                   // 19B6:184D
     std::uint16_t rnd_range(std::uint16_t lo, std::uint16_t hi);          // 303D:0024
@@ -380,6 +437,14 @@ private:
     class Scaler;
     class Input;
     class Anim;
+    std::uint16_t text_len_codes(FarPtr s);                               // 1E17:000A (near)
+    std::uint32_t text_copy_until(FarPtr src, FarPtr dst, std::uint16_t max, bool stop_lf, bool stop_space);
+    FarPtr dlg_slot(std::uint16_t s) const;
+    void dlg_event(std::uint16_t type, std::uint16_t a, std::uint16_t slot); // lcall [DS:1EAC]
+    void dlg_dirty_panel();                                               // 180C:003A
+    void dlg_dirty_choices();                                             // 180C:004D
+    std::uint16_t dlg_slot1_begin(std::uint16_t flags);
+    std::int16_t dlg_pos_x = 0, dlg_pos_y = 0, dlg_pos_h = 0;             // stale locals of 180C:02A4 (kind > 3)
     void ani_bind_layer_sprite(FarPtr dst, FarPtr anis, std::uint16_t id, std::uint8_t mode);
     int anis_end_depth = 0;
     std::uint16_t anis_caller_di = 0; // DI of sprites_update when anis_run starts (see m13f7.cpp)

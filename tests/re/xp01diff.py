@@ -331,10 +331,10 @@ class Xp01Diff:
 
     def irq(self, vector):
         """Hardware interrupt: call the handler from the vector table with an IRET frame."""
-        from emu import SENTINEL, STACK_SEG
+        from emu import SENTINEL, STACK_SEG, STACK_TOP
         uc = self.emu.uc
         off, seg = struct.unpack("<HH", self.emu.read(0, vector * 4, 4))
-        sp = 0xFFF0 - 6
+        sp = STACK_TOP - 6
         uc.mem_write(STACK_SEG * 16 + sp, struct.pack("<HHH", SENTINEL[1], SENTINEL[0], 0x0202))
         for r, v in ((UC_X86_REG_SS, STACK_SEG), (UC_X86_REG_SP, sp), (UC_X86_REG_DS, 0x40),
                      (UC_X86_REG_ES, 0), (UC_X86_REG_CS, seg), (UC_X86_REG_IP, off),
@@ -496,6 +496,16 @@ class Xp01Diff:
                 calls[0][0], label, len(diff), diff[0], after[diff[0]], mine[diff[0]]))
         for i in bad_ret:
             print("%s %s: Rückgabe Original %08X, Port %08X" % (calls[i][0], label, r_orig[i], r_port[i]))
+        if diff and os.environ.get("XP01DIFF_VERBOSE"):  # runs of differing bytes and the calls
+            runs = []
+            for i in diff:
+                if runs and i - runs[-1][1] <= 4:
+                    runs[-1][1] = i
+                else:
+                    runs.append([i, i])
+            for lo, hi in runs[:24]:
+                print("   %05X..%05X orig %s port %s" % (lo, hi, after[lo:hi + 1][:16].hex(), mine[lo:hi + 1][:16].hex()))
+            print("   Aufrufe:", [(c[0], [a & 0xFFFF for a in c[1]]) for c in calls], "Rückgaben", [hex(x) for x in r_orig])
         if not ok:
             self.failures += 1
         return ok, r_orig, r_port

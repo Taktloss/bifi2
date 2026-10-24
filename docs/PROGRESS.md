@@ -178,3 +178,30 @@
    (1B7E:000E). Dann im Programm `bifi2` den Betrachter durch die Engine ersetzen.
 2. Animationen (13F7, ANIS-Zustandsmaschine), Eingabe (2819), Verben (19B6), Dialoge (180C),
    Wege (15DC), Raummodule; Klang.
+
+### Stand 2026-10-24 (spät): Dialoge – Pause auf Wunsch des Nutzers
+- Committet (0c35a2c): 13F7 (ANIS), 1F48 (Raumbindung), 19B6:0004 `room_enter`, 1B73 Spieler.
+- Neu portiert: 1E17 (Textfunktionen), 1D22 (Sprechblasen, Menü, `text_wrap_len` 1D22:0558),
+  180C (gesamte Dialogmaschine), 1104:0640 `cursor_set_select`. Test
+  `tests/re/test_dialog_vs_original.py` (echte Bäume aus Raum-DLG/DIALOG.DAT in 15 Räumen,
+  dazu synthetische Bäume in Raum 30): zuletzt 1515 Fälle ohne Abweichung (ohne synth.);
+  Lauf mit synthetischen Bäumen nach der Stapelkorrektur noch nicht ausgewertet.
+- Befunde: nur **2** Dialogslots (Schleifen ab `si = 2` mit Vordekrement);
+  `dlg_active_speakers` prüft nur Slot 1; 1D22:0558 ist `text_wrap_len` und wird benutzt;
+  `bubble_draw` setzt die Farbe nur einmal (Farbwechsel wirkt über Zeilen hinweg).
+- **Original-Bug:** Auswahlmenü – sind die Optionstexte zusammen > DS:1EC4 (500) Byte, wird
+  der Restplatz FFFFh und `text_expand` überschreibt den Heap (im Port nachgebildet).
+- Sprecherart > 3 (nur durch ungültige Aufrufe) nutzt im Original SI/DI/Stapel des Aufrufers;
+  Port: UNVERIFIED-Modell, im Test ausgeschlossen.
+- Prüfstand: Emulatorstapel begann bei 9000:FFF0 = im Scratch-Segment 9F00 (Mausmodell wurde
+  überschrieben) → jetzt `STACK_TOP = 0xEFF0` (tools/re/emu.py). `XP01DIFF_VERBOSE=1` zeigt
+  abweichende Bereiche und Aufrufe.
+
+### Nächste Schritte (ab hier weiter)
+1. Abdeckung des Dialogtests prüfen (Skript covdlg.py im Scratchpad: Haken auf Sprungziele
+   180C/1D22/1E17); restliche Lücken liegen in `dlg_step` (Knotenflags) – über synthetische
+   Bäume schließen oder als unerreichbar begründen.
+2. Doku `docs/modules/dialog.md` schreiben; `docs/formats/resources.md` und
+   `re/symbols/xp01.names.txt` korrigieren (2 Slots, `text_wrap_len`, `dlg_active_speakers`);
+   `docs/TESTING.md` ergänzen; übrige Tests nach der Stapeländerung erneut laufen lassen.
+3. `room_show` (19B6:00BB), `room_leave`, `game_frame`, dann Betrachter in `bifi2` ersetzen.
