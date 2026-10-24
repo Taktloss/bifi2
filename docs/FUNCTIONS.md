@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (742 Einträge)
+## XP01 (747 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -394,6 +394,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `19B6:15DB` | `dlg_say_next` |  | (char far *zaehler, int baum0, ..., -1): Baum [zaehler] sprechen (dlg_say), zaehler++ bis zum letzten; Baum-ID > 0x32 -> Abbruch DS:0615 |
 | `19B6:164D` | `dlg_say_next_obj` |  | (int obj, int b, char far *zaehler, int baum0, ..., -1): wie dlg_say_next, Ausgabe über 19B6:16C4(obj, b, baum) |
 | `19B6:16C4` | `verb_set_target` |  | UNVERIFIED Zweck: obj >= 0x30 Zone im Raum (DS:2D04), sonst Gegenstand (DS:10AA); setzt DS:2D3C, DS:2D44 = 3 |
+| `19B6:184D` | `sfx_play_id` | `void __cdecl16far sfx_play_id(int id)` | Geräusch aus Tabelle DS:1F4A (far Zeiger) über snd_play_sfx(p, 0) |
 
 ### Modul 1B7E: Bildschirmausgabe, Übergänge, Schrift (C, = XP00 1248)
 
@@ -409,6 +410,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `13F7:011C` | `sprite_anim_step` |  | near; Bildwechsel je Modus +12 (Tabelle 13F7:02BA) |
 | `13F7:02D0` | `sprites_update` | `void __cdecl16far sprites_update(int dt)` | alle Ebenen-Sprites: Wartezeit +16 -= dt |
 | `13F7:03A0` | `sprite_set_frame` | `void __cdecl16far sprite_set_frame(void *spr, int frame)` | <0: verstecken |
+| `13F7:1CF9` | `sprite_play_seq` | `void __cdecl16far sprite_play_seq(void *spr, int seq)` | nur Sprite-Typ 7/8/9: ANIS-Sequenz seq starten (anis_start_sequence) |
 | `13F7:0436` | `anis_check_trigger` |  | near |
 | `13F7:0532` | `anis_start_sequence` |  | near; Sequenz n starten (Offset +78[n]) |
 | `13F7:05BF` | `anis_jump` |  | near |
@@ -457,7 +459,10 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1F48:009F` | `ani_find_for_sprite` | `int __cdecl16far ani_find_for_sprite(void *spr)` |  |
 | `1F48:01A1` | `ani_sprite_reset` | `void __cdecl16far ani_sprite_reset(void *spr, int seg)` |  |
 | `1F48:0260` | `ani_room_bind` | `void __cdecl16far ani_room_bind(void *arg)` | ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen |
+| `1F48:0611` | `ani_save_state` | `void __cdecl16far ani_save_state(void *buf)` | Zustand der Raumanimationen sichern (DS:2018 + 32*Raum, beim Verlassen); UNVERIFIED Einzelheiten |
+| `1F48:0784` | `layer_group_show` | `void * __cdecl16far layer_group_show(int id)` | Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt |
 | `1F48:082B` | `room_kind` | `int __cdecl16far room_kind(void)` | Art (+07) des aktuellen Raums |
+| `1F48:08AA` | `layer_group_hide` | `void __cdecl16far layer_group_hide(int id)` | Gegenstück zu layer_group_show (Bit 0 löschen); UNVERIFIED Einzelheiten |
 
 ### Modul 1EE6: Spielstand/Optionen (C). Doku: docs/formats/savegame.md
 

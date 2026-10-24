@@ -1,0 +1,38 @@
+# Dialogereignisse an die Raummodule (XP01 `180C` → Raumtabelle +38)
+
+Die Dialogmaschine (`180C`, Format: [../formats/resources.md](../formats/resources.md)) ruft
+über den Zeiger `DS:1EAC` den Rückruf `room_dialog_event` (`19B6:186C`), der an den
+Handler des aktuellen Raums (`DS:1ECE`, Raumtabelle +38) weitergibt:
+`handler(int typ, int a, int b)` (far, cdecl). `b` ist meist der Sprechblasen-Slot
+(0–3, Slotfelder je 0x4A Byte ab `DS:1E18`; Slot 0 = Auswahl/Spielerdialog).
+
+| Typ | a | b | Auslöser (Beleg) |
+|---|---|---|---|
+| 0 | Sprecher-Bitmaske des Baums (Bit *n*−1 = Sprecher *n*) | Slot | Baum gestartet; vorher Typ 6 für verdrängte Slots (`dlg_tree_speakers` `180C:0194`) |
+| 1 | Slot | Slot | Auswahlmenü erscheint (`dlg_step` `0D84`, Modus 4) |
+| 2 | Wert `[bp−2]` in `dlg_step` (UNVERIFIED: Knoten/Option) | Slot | Sprechblase eines Knotens erscheint (`0DC9`) |
+| 3 | 0 | Slot | Auswahl beendet (`0BFD`, nach Typ 9 mit a = −1) |
+| 4 | Ereigniswert des Knotens (`DS:1764`) | Slot | Knoten mit Ereignis erreicht (`09BC`, `0C90`, `0D53`) |
+| 5 | Slot | Slot | Baum regulär zu Ende (`dialog_update` `1265`) |
+| 6 | Sprechermaske (bei Verdrängung) bzw. Slot | Slot | Slot abgebrochen/beendet (`017A`, `1354`) |
+| 7 | *n* | Slot | Steuercode `03 n` mit *n* = 0 oder > 4 im Text (`dlg_text_ctrl` `0262`, auch in `DS:1766`) |
+| 8 | Sprecher des Slots (`1E1C`), bei Menü −1 | Slot | Textzeile beginnt (`01DF`; Menü `0AFB`) |
+| 9 | wie 8 | Slot | Textzeile zu Ende (`\0`, `0214`; Menü `0BE8`) |
+
+## Globale Vorverarbeitung in `room_dialog_event` (`19B6:186C`)
+Vor dem Raumhandler (der danach **immer** mit denselben Argumenten aufgerufen wird,
+`19F7…19FC`) behandelt der Rückruf die Typen 4–8 (Sprungtabelle `19B6:1A6B`):
+| Typ | Bedingung | Wirkung |
+|---|---|---|
+| 4 | a = 10 / 11 / 12 | Gegenstand 9 entfernen / 10 hinzufügen / 10 entfernen |
+| 5, 6 | b = 0, `DS:1ECC ≠ 0`, Figur im Zustand 10 (`DS:1780`) | Laufen stoppen (`walk_stop`, Richtung `DS:1ECA`) |
+| 7 | n = 50…59 | Geräusch abspielen (`19B6:184D` → `snd_play_sfx`, Tabelle `DS:1F4A`): Geräusch 5, 6, 7, 8, 9, 10, 12, 11, 13, 14 (56/57 vertauscht) |
+| 7 | n = 90…93 | Blickrichtung n−90 → `DS:1ECA`; läuft die Figur (`DS:1796 ≠ −1`), sofort anhalten, sonst `DS:179C` setzen; `DS:1ECC = 0` |
+| 7 | n = 94…97 | wenn Figur steht (Zustand 0 oder 10): zu Knoten n−94 laufen, `DS:1ECC = 1` |
+| 7 | n = 98, 99 | wie oben zu Knoten n−98, `DS:1ECC = 2`, `DS:1ECA = DS:179A / (DS:1783 + 1)` |
+| 8 | b = 0, `DS:1ECC = 2`, Zustand 10, Figur läuft | Laufen stoppen |
+(Genaue Bedeutung von `DS:1780`/`1796`/`179A`/`1783` siehe Wegesystem, UNVERIFIED im Einzelnen.)
+
+Typische Nutzung in den Raummodulen: 0/8/9 schalten Sprechanimationen der Figuren (Sprite-
+Phasen), 4 löst Spielfolgen aus (Gegenstände geben/nehmen, Zustandsvariablen setzen),
+7 setzt Gesten mitten im Text. Beispiel: [rooms/room04.md](rooms/room04.md).
