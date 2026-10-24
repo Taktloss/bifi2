@@ -30,6 +30,7 @@ add_library(bifi_data STATIC
 add_library(bifi_core STATIC
   src/core/vtime.cpp
   src/core/rng.cpp
+  src/core/machine.cpp
 )
 target_include_directories(bifi_core PUBLIC src)
 bifi_warnings(bifi_core)

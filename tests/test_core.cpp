@@ -64,3 +64,50 @@ TEST("vpit bios ticks every 65536 PIT ticks")
     // Each IRQ adds 2386 to a 16-bit accumulator; a carry chains to the BIOS clock.
     CHECK_EQ(pit.bios_ticks(), 100u);
 }
+
+#include <thread>
+
+#include "core/machine.h"
+
+TEST("machine publishes frames at exact boundaries and quits cleanly")
+{
+    Machine m(60);
+    std::uint64_t seen_elapsed = 0;
+    bool quit_seen = false;
+    std::thread logic([&] {
+        try {
+            for (;;) {
+                m.vga[0] = static_cast<std::uint8_t>(m.vga[0] + 1);
+                m.present();
+                seen_elapsed = m.pit.elapsed();
+            }
+        } catch (const QuitRequest&) {
+            quit_seen = true;
+        }
+    });
+    struct Joiner { // on a failed CHECK the exception must not leave a joinable thread
+        Machine& m;
+        std::thread& t;
+        ~Joiner()
+        {
+            if (t.joinable()) {
+                m.quit();
+                t.join();
+            }
+        }
+    } joiner{m, logic};
+    Frame f;
+    std::uint64_t last = 0;
+    for (int i = 0; i < 120; ++i) {
+        m.frame_tick();
+        CHECK(m.wait_frame(f));
+        CHECK_EQ(f.number, last + 1);
+        CHECK_EQ(f.vga[0], static_cast<std::uint8_t>(f.number));
+        last = f.number;
+    }
+    m.quit();
+    logic.join();
+    CHECK(quit_seen);
+    // 120 frames at 60 Hz = exactly 2 s of PIT ticks (boundaries n * 1193182 / 60).
+    CHECK(seen_elapsed >= 119ull * kPitHz / 60 && seen_elapsed <= 120ull * kPitHz / 60);
+}

@@ -1,0 +1,80 @@
+// Bi-Fi 2 source port – the virtual machine the ported game code runs on: VGA memory and
+// DAC, virtual time (PIT) and input. The game logic runs in its own thread (docs/ARCHITECTURE.md
+// §2/§3); the platform thread shows published frames and feeds input.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <array>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <mutex>
+
+#include "core/rng.h"
+#include "core/vtime.h"
+
+namespace bifi::core {
+
+// Thrown inside the logic thread when the user closes the window; unwinds the game code.
+struct QuitRequest {};
+
+struct Frame {
+    std::array<std::uint8_t, 320 * 200> vga{};  // A000:0000
+    std::array<std::uint8_t, 256 * 3> dac{};    // 6-bit RGB
+    std::uint64_t number = 0;
+};
+
+// Raw input as the original hardware would deliver it (translated by the platform layer).
+struct InputEvent {
+    enum class Type { MouseMove, MouseButton, Key } type;
+    int a = 0, b = 0; // MouseMove: dx, dy (mickeys); MouseButton: button, down; Key: scancode, down
+};
+
+class Machine {
+public:
+    explicit Machine(unsigned frame_rate = 60) : frame_rate_(frame_rate) {}
+
+    // ---- used by the game logic thread ----
+    std::array<std::uint8_t, 320 * 200> vga{};
+    std::array<std::uint8_t, 256 * 3> dac{};
+    VirtualPit pit;
+    GameRng rng;
+
+    // Let virtual time pass. Each crossed frame boundary publishes the VGA/DAC state and waits
+    // for the platform's frame clock. Throws QuitRequest after quit().
+    void advance(std::uint64_t pit_ticks);
+    // Advance to the next frame boundary (the original showed a finished frame).
+    void present();
+    // CPU cost of one iteration of an original busy-wait loop (virtual CPU speed).
+    void spend_cpu() { advance(cpu_cost_); }
+    void set_cpu_cost(std::uint32_t ticks) { cpu_cost_ = ticks; }
+    // Next input event, if any (non-blocking).
+    bool poll_input(InputEvent& ev);
+
+    // ---- used by the platform thread ----
+    // Blocks until a new frame is published (or quit); returns false after quit.
+    bool wait_frame(Frame& out);
+    // Releases the logic thread for the next frame period (call once per real frame).
+    void frame_tick();
+    void push_input(const InputEvent& ev);
+    void quit();
+    bool quitting() const;
+
+
+private:
+    void publish_locked();
+
+    const unsigned frame_rate_;
+    std::uint32_t cpu_cost_ = 2386; // default: one IRQ period per busy-wait iteration
+    std::uint64_t frame_number_ = 0; // frames published so far
+
+    mutable std::mutex mu_;
+    std::condition_variable cv_;
+    Frame published_{};
+    bool frame_ready_ = false;
+    unsigned ticks_granted_ = 0;
+    bool quit_ = false;
+    std::deque<InputEvent> input_;
+};
+
+} // namespace bifi::core
