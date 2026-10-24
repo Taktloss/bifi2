@@ -1,0 +1,57 @@
+// Bi-Fi 2 source port – XP01 (game engine). Ported functions operate on the emulated DOS
+// memory through the original addresses (docs/ARCHITECTURE.md §4). Each function carries an
+// "orig:" comment with its Ghidra address; module = source file engine/mSSSS.cpp.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "core/dosmem.h"
+
+namespace bifi::engine {
+
+using core::FarPtr;
+
+class Xp01 {
+public:
+    explicit Xp01(core::DosMemory& mem);
+
+    core::DosMemory& mem;
+    core::Segment ds; // DGROUP (Ghidra 350A)
+
+    // ---- memory helpers on far pointers ----
+    std::uint8_t b(FarPtr p, int o = 0) const { return mem.u8(p.seg, static_cast<std::uint16_t>(p.off + o)); }
+    std::uint16_t w(FarPtr p, int o = 0) const { return mem.u16(p.seg, static_cast<std::uint16_t>(p.off + o)); }
+    std::uint32_t d(FarPtr p, int o = 0) const { return mem.u32(p.seg, static_cast<std::uint16_t>(p.off + o)); }
+    FarPtr ptr(FarPtr p, int o = 0) const { return mem.ptr(p.seg, static_cast<std::uint16_t>(p.off + o)); }
+    void setb(FarPtr p, int o, std::uint8_t v) { mem.set8(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
+    void setw(FarPtr p, int o, std::uint16_t v) { mem.set16(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
+    void setd(FarPtr p, int o, std::uint32_t v) { mem.set32(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
+    void setptr(FarPtr p, int o, FarPtr v) { mem.set_ptr(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
+
+    // ---- 10D7: pointers and block copies ----
+    std::uint16_t reloc_offset_list(FarPtr table);                       // 10D7:0147
+    void reloc_offsets(FarPtr base, FarPtr table, std::uint16_t n);       // 10D7:018C
+    void reloc_offsets_nz(FarPtr base, FarPtr table, std::uint16_t n);    // 10D7:01C9
+    static FarPtr ptr_normalize(FarPtr p);                                // 10D7:020D
+    static FarPtr ptr_add(FarPtr p, std::uint32_t off);                   // 10D7:0220
+    void mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n);          // 10D7:0243
+
+    // ---- 306F: memory block routines ----
+    void mem_set(FarPtr dst, std::uint8_t v, std::uint16_t n);           // 306F:0000
+    void mem_copy(FarPtr src, FarPtr dst, std::uint16_t n);              // 306F:001E
+    std::int16_t mem_cmp_len(FarPtr a, FarPtr b, std::int16_t n);         // 306F:0042
+
+    // ---- differential tests: call a ported function by name with word arguments ----
+    using ProbeFn = std::function<std::uint32_t(const std::vector<std::uint16_t>&)>;
+    const std::map<std::string, ProbeFn>& probe_functions();
+
+private:
+    std::map<std::string, ProbeFn> probes_;
+};
+
+} // namespace bifi::engine

@@ -32,19 +32,22 @@ SENTINEL = (0x0F00, 0x0000)   # RETF-Ziel: dort steht HLT
 
 
 class Emu:
-    def __init__(self, exe, dgroup, int_handler=None):
+    def __init__(self, exe, dgroup, int_handler=None, load_seg=LOAD_SEG):
+        """load_seg: Ladesegment (Standard 1000h = Ghidra-Adressen; 0824h = wie DOSBox/Port).
+        dgroup und alle Segmentangaben beziehen sich dann auf dieses Ladesegment."""
+        self.load_seg = load_seg
         self.mz = MZ(exe)
         self.uc = Uc(UC_ARCH_X86, UC_MODE_16)
-        self.uc.mem_map(0, 0x100000)
+        self.uc.mem_map(0, 0x110000)
         img = bytearray(self.mz.image)
         for seg, off in self.mz.relocs:
             lin = seg * 16 + off
             v = struct.unpack_from("<H", img, lin)[0]
-            struct.pack_into("<H", img, lin, (v + LOAD_SEG) & 0xFFFF)
-        self.uc.mem_write(LOAD_SEG * 16, bytes(img))
+            struct.pack_into("<H", img, lin, (v + load_seg) & 0xFFFF)
+        self.uc.mem_write(load_seg * 16, bytes(img))
         self.uc.mem_write(SENTINEL[0] * 16 + SENTINEL[1], b"\xF4")  # hlt
         self.dgroup = dgroup
-        self.next_free = ((LOAD_SEG * 16 + len(img) + 0x10000) >> 4) + 0x100  # Platz für BSS
+        self.next_free = ((load_seg * 16 + len(img) + 0x10000) >> 4) + 0x100  # Platz für BSS
         self.int_handler = int_handler
         self.uc.hook_add(UC_HOOK_INTR, self._intr)
 
@@ -61,6 +64,17 @@ class Emu:
         if self.next_free >= STACK_SEG:
             raise MemoryError("Emulationsspeicher erschöpft")
         return seg
+
+    def seg(self, ghidra_seg):
+        """Ghidra-Segment (Basis 1000h) -> Segment bei diesem Ladesegment."""
+        return ghidra_seg - LOAD_SEG + self.load_seg
+
+    def snapshot(self, size=0x110000):
+        """Ganzer Speicher (für den Abgleich mit dem Port)."""
+        return bytes(self.uc.mem_read(0, size))
+
+    def restore(self, data):
+        self.uc.mem_write(0, bytes(data))
 
     def write(self, seg, off, data):
         self.uc.mem_write(seg * 16 + off, bytes(data))

@@ -1,0 +1,39 @@
+// Bi-Fi 2 source port – XP01 engine object and the probe table for differential tests.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "engine/xp01.h"
+
+namespace bifi::engine {
+
+Xp01::Xp01(core::DosMemory& m) : mem(m), ds(m, core::ghidra_seg(0x350A)) {}
+
+namespace {
+FarPtr fp(const std::vector<std::uint16_t>& a, std::size_t i) { return {a.at(i), a.at(i + 1)}; }
+std::uint32_t dw(const std::vector<std::uint16_t>& a, std::size_t i)
+{
+    return a.at(i) | static_cast<std::uint32_t>(a.at(i + 1)) << 16;
+}
+std::uint32_t ret(FarPtr p) { return p.off | static_cast<std::uint32_t>(p.seg) << 16; }
+} // namespace
+
+// Word arguments exactly as they are pushed for the original (cdecl, far pointers off, seg);
+// the result is DX:AX.
+const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
+{
+    if (!probes_.empty())
+        return probes_;
+    auto& p = probes_;
+    p["10D7:0147"] = [this](const auto& a) { return reloc_offset_list(fp(a, 0)); };
+    p["10D7:018C"] = [this](const auto& a) { reloc_offsets(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["10D7:01C9"] = [this](const auto& a) { reloc_offsets_nz(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["10D7:020D"] = [](const auto& a) { return ret(ptr_normalize(fp(a, 0))); };
+    p["10D7:0220"] = [](const auto& a) { return ret(ptr_add(fp(a, 0), dw(a, 2))); };
+    p["10D7:0243"] = [this](const auto& a) { mem_copy_huge(fp(a, 0), fp(a, 2), dw(a, 4)); return 0u; };
+    p["306F:0000"] = [this](const auto& a) { mem_set(fp(a, 0), static_cast<std::uint8_t>(a.at(2)), a.at(3)); return 0u; };
+    p["306F:001E"] = [this](const auto& a) { mem_copy(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["306F:0042"] = [this](const auto& a) {
+        return static_cast<std::uint32_t>(static_cast<std::uint16_t>(mem_cmp_len(fp(a, 0), fp(a, 2), static_cast<std::int16_t>(a.at(4)))));
+    };
+    return probes_;
+}
+
+} // namespace bifi::engine

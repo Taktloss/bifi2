@@ -38,6 +38,15 @@ target_include_directories(bifi_core PUBLIC src)
 target_link_libraries(bifi_core PUBLIC bifi_data)
 bifi_warnings(bifi_core)
 
+add_library(bifi_engine STATIC
+  src/engine/xp01.cpp
+  src/engine/m10d7.cpp
+  src/engine/m306f.cpp
+)
+target_include_directories(bifi_engine PUBLIC src)
+target_link_libraries(bifi_engine PUBLIC bifi_core)
+bifi_warnings(bifi_engine)
+
 add_library(bifi_gfx STATIC
   src/gfx/palette.cpp
   src/gfx/sprite.cpp
@@ -61,7 +70,7 @@ if(BIFI_BUILD_TESTS)
   add_test(NAME bifi_tests COMMAND bifi_tests)
   # Probe for the differential tests against the emulated original (tests/re/*.py).
   add_executable(bifi_probe tests/probe.cpp)
-  target_link_libraries(bifi_probe PRIVATE bifi_data bifi_gfx bifi_core)
+  target_link_libraries(bifi_probe PRIVATE bifi_data bifi_gfx bifi_core bifi_engine)
   bifi_warnings(bifi_probe)
 endif()
 

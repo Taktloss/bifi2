@@ -7,18 +7,21 @@
 //   bifi_probe vpit P N       – N IRQs with period P: counter block + BIOS ticks per IRQ.
 //   bifi_probe rng CASES SEED – rnd_range for each uint16 pair (lo, hi): result and state.
 //   bifi_probe dirty OPS      – dirty-map operation sequence (see probe_dirty).
+//   bifi_probe call SSSS:OOOO IN OUT [word …] – ported XP01 function on a memory snapshot.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <string>
 #include <fstream>
 #include <vector>
 
 #include "core/rng.h"
 #include "core/vtime.h"
 #include "data/crc32.h"
+#include "engine/xp01.h"
 #include "gfx/dirty.h"
 #include "gfx/palette.h"
 #include "gfx/sprite.h"
@@ -183,6 +186,32 @@ int probe_surface(const char* path)
     return 0;
 }
 
+// Generic engine call: load a memory snapshot (DosMemory::kSize bytes), call a ported XP01
+// function by its Ghidra address with word arguments, write the memory back, print DX:AX.
+int probe_call(int argc, char** argv)
+{
+    const std::string name = argv[2];
+    bifi::core::DosMemory mem;
+    {
+        std::ifstream f(argv[3], std::ios::binary);
+        f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+    }
+    std::vector<std::uint16_t> args;
+    for (int i = 5; i < argc; ++i)
+        args.push_back(static_cast<std::uint16_t>(std::strtoul(argv[i], nullptr, 0)));
+    bifi::engine::Xp01 x(mem);
+    auto it = x.probe_functions().find(name);
+    if (it == x.probe_functions().end()) {
+        std::fprintf(stderr, "unknown function %s\n", name.c_str());
+        return 2;
+    }
+    std::uint32_t r = it->second(args);
+    std::ofstream o(argv[4], std::ios::binary);
+    o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+    std::printf("%08x\n", r);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -191,6 +220,8 @@ int main(int argc, char** argv)
         return probe_sprite(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "ramps"))
         return probe_ramps();
+    if (argc >= 5 && !std::strcmp(argv[1], "call"))
+        return probe_call(argc, argv);
     if (argc == 3 && !std::strcmp(argv[1], "surface"))
         return probe_surface(argv[2]);
     if (argc == 3 && !std::strcmp(argv[1], "dirty"))
