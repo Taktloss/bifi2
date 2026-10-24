@@ -164,6 +164,17 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     };
     p["1DE4:0289"] = [this](const auto& a) { copy_band_interlaced(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
     p["1DE4:02EA"] = [this](const auto& a) { clear_band_interlaced(fp(a, 0), a.at(2)); return 0u; };
+    p["1B7E:00F0"] = [this](const auto& a) { gfx_state_save(fp(a, 0)); return 0u; };
+    p["1B7E:013B"] = [this](const auto& a) { gfx_state_restore(fp(a, 0)); return 0u; };
+    p["1B7E:0186"] = [this](const auto& a) {
+        draw_frame_bars(fp(a, 0), a.at(2), a.at(3), a.at(4), a.at(5), a.at(6), a.at(7));
+        return 0u;
+    };
+    p["1B7E:0215"] = [this](const auto& a) { room_transition(a.at(0)); return 0u; };
+    p["1B7E:039F"] = [this](const auto&) { screen_curtain_in(); return 0u; };
+    p["1B7E:053C"] = [this](const auto&) { clip_reset_full(); return 0u; };
+    p["1B7E:0C80"] = [this](const auto&) { screen_bands_in(); return 0u; };
+    p["1B7E:0D39"] = [this](const auto&) { screen_bands_out(); return 0u; };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };

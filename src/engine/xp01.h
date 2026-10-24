@@ -164,6 +164,17 @@ public:
     void copy_band_interlaced(FarPtr src, FarPtr dst, std::uint16_t w);                     // 1DE4:0289
     void clear_band_interlaced(FarPtr dst, std::uint16_t w);                                // 1DE4:02EA
 
+    // ---- 1B7E: screen output and effects (engine buffer *DS:1D24, screen *DS:02C4) ----
+    void gfx_state_save(FarPtr buf);                                                        // 1B7E:00F0
+    void gfx_state_restore(FarPtr buf);                                                     // 1B7E:013B
+    void draw_frame_bars(FarPtr img, std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h,
+                         std::uint16_t bw, std::uint16_t bh);                               // 1B7E:0186
+    void room_transition(std::uint16_t mask);                                               // 1B7E:0215
+    void screen_curtain_in();                                                               // 1B7E:039F
+    void clip_reset_full();                                                                 // 1B7E:053C
+    void screen_bands_in();                                                                 // 1B7E:0C80
+    void screen_bands_out();                                                                // 1B7E:0D39
+
     // ---- 2B72: drawing surface (state CS:02EE far pixels, CS:02F2 w/pitch, CS:02F4 h) ----
     void surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr dst); // 2B72:0008
     void surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img);                     // 2B72:0048
@@ -253,6 +264,7 @@ public:
 private:
     class Scaler;
     FarPtr surf_state() const;
+    void engine_buffer_reset();
     FarPtr surf_at(std::uint16_t x, std::uint16_t y) const;
     void rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n);
     void rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n);

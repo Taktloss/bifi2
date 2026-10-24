@@ -39,6 +39,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_m2b72_vs_original.py` | `2B72` | `engine/m2b72.cpp` | Zeichenfläche im Speicher (Zustand CS:02EE), Puffer und A000 |
 | `test_palette_mem_vs_original.py` | `10D7:0008/002B`, `1104:08D1/090E`, `12AF:01A0/01EF` | `engine/m10d7.cpp`, `m1104.cpp`, `m12af.cpp` | Palette im Speicher + DAC (Port-Modell 3C7h–3C9h) |
 | `test_m1de4_vs_original.py` | `1DE4` | `engine/m1de4.cpp` | Bildeffekte (Graustufen, Mosaik, Bänder) |
+| `test_m1b7e_fx_vs_original.py` | `1B7E:00F0…0D39` | `engine/m1b7e.cpp` | Raumübergang, Vorhang, Bänder, Grafikzustand (mit DAC und Warte-Stubs) |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
