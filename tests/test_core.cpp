@@ -111,3 +111,20 @@ TEST("machine publishes frames at exact boundaries and quits cleanly")
     // 120 frames at 60 Hz = exactly 2 s of PIT ticks (boundaries n * 1193182 / 60).
     CHECK(seen_elapsed >= 119ull * kPitHz / 60 && seen_elapsed <= 120ull * kPitHz / 60);
 }
+
+#include "core/heap.h"
+
+TEST("heap allocates paragraph aligned blocks and reuses freed space")
+{
+    DosMemory mem;
+    Heap h(mem, 0x3000, 0x3100);
+    FarPtr a = h.alloc_fill(100), b = h.alloc(16);
+    CHECK(!a.null() && !b.null());
+    CHECK_EQ(a.off, 0);
+    CHECK(b.seg > a.seg + 6);
+    CHECK_EQ(h.free(a), 0);
+    CHECK_EQ(h.free(a), 5);
+    FarPtr c = h.alloc(64);
+    CHECK_EQ(c.seg, a.seg); // first fit reuses the hole
+    CHECK(h.alloc_huge_fill(0x10000).null()); // 64 KiB does not fit into 256 paragraphs
+}

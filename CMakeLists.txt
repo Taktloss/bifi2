@@ -29,6 +29,7 @@ add_library(bifi_data STATIC
 )
 add_library(bifi_core STATIC
   src/core/dosmem.cpp
+  src/core/heap.cpp
   src/core/vtime.cpp
   src/core/rng.cpp
   src/core/machine.cpp
