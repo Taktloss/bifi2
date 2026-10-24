@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (810 Einträge)
+## XP01 (816 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -411,11 +411,13 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `13F7:02D0` | `sprites_update` | `void __cdecl16far sprites_update(int dt)` | alle Ebenen-Sprites: Wartezeit +16 -= dt |
 | `13F7:03A0` | `sprite_set_frame` | `void __cdecl16far sprite_set_frame(void *spr, int frame)` | <0: verstecken |
 | `13F7:1CF9` | `sprite_play_seq` | `void __cdecl16far sprite_play_seq(void *spr, int seq)` | nur Sprite-Typ 7/8/9: ANIS-Sequenz seq starten (anis_start_sequence) |
+| `13F7:1DAE` | `sprite_play_seq_any` | `int __cdecl16far sprite_play_seq_any(void *spr, int seq)` | wie sprite_play_seq, aber Typ 0 (mit ANIS-Bindung) und 0x0A; liefert Startwert |
 | `13F7:0436` | `anis_check_trigger` |  | near |
 | `13F7:0532` | `anis_start_sequence` |  | near; Sequenz n starten (Offset +78[n]) |
 | `13F7:05BF` | `anis_jump` |  | near |
 | `13F7:05F2` | `anis_run` |  | near; Zustandsmaschine +07 (Tabelle 0C5D), Opcodes über DS:0514 |
 | `13F7:0C6B` | `anis_step_linked` |  | near |
+| `13F7:0D26` | `ani_op_step_linked` |  | near; Opcode-Thunk -> anis_step_linked |
 | `13F7:0CF9` | `anis_step_parts` |  | near |
 | `13F7:0D37` | `ani_op_end` |  | Opcode 00 |
 | `13F7:0D7D` | `ani_op_return` |  | Opcode 01 |
@@ -442,6 +444,8 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `13F7:1585` | `ani_op_event` |  | Opcode 17: Rückruf DS:1F3E |
 | `13F7:15BE` | `ani_op_mirror` |  | Opcode 18 |
 | `13F7:163B` | `ani_seq_end` |  | near |
+| `13F7:164C` | `ani_op_end_b` |  | near; Opcode-Thunk -> ani_op_end |
+| `13F7:165D` | `ani_op_end_c` |  | near; Opcode-Thunk -> ani_op_end |
 | `13F7:166E` | `ani_set_frame_dur` |  | near |
 | `13F7:1688` | `ani_set_frame_rnddur` |  | near |
 | `13F7:16AE` | `ani_frame_duration` |  | near; Modus +08 (Tabelle 1792) |
@@ -999,6 +1003,8 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
+| `2EA0:00F0` | `clip_compute` |  | near (AX=x, BX=w, CX=y, DX=h): gegen Clip CS:00D4..00DA schneiden, CF=1 wenn außerhalb; CS:00CE Bits 8 links/0x10 rechts/2 oben/4 unten beschnitten |
+| `2EA0:039B` | `blit_rows` |  | near; BL Bytes x BH Zeilen von DS:SI nach ES:DI kopieren (wortweise), BP = Zeilenrest |
 | `2EA0:0E1E` | `sprite_target_state` | `void * __cdecl16far sprite_target_state(void)` | Zeiger auf Zielbeschreibung CS:00D4 |
 | `2EA0:0E24` | `sprite_set_target` | `void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)` |  |
 | `2EA0:0E5F` | `sprite_draw_clip` | `void __cdecl16far sprite_draw_clip(int x, int y, void *spr)` |  |
