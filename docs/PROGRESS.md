@@ -155,7 +155,9 @@
 - Grafik: Palette/Rampen, Sprite-Zeichner (Clip-Eigenheit), Dirty-Blöcke, Zeichenfläche –
   alle per Emulation geprüft.
 - Engine (Xp01): 10D7, 306F, 2FF3/3017, 3044 (Teil), 1104 (Dateien, FGROUP,
-  Speichergruppen), 2E84 – per allgemeinem Prüfstand (ganzer Speicher) ohne Abweichung.
+  Speichergruppen, file_load), 206F (res_load*), 2E84, 1E5C (PSMP2L), 1000:02F2/0336
+  (Huge-Zeiger) – per allgemeinem Prüfstand (ganzer Speicher) ohne Abweichung; der
+  Prüfstand vergleicht auch Abbrüche (`fatal_exit`).
 - Plattform: SDL3-Frontend, Datenordner-Auswahl, `--shot`; vorläufiger Raumbetrachter.
 - Korrekturen dabei: OMP wird ausgewertet (vorher falsch „ungenutzt“), `path_make`-Semantik,
   `dirty_copy_age`, Werkzeug `compact.py` (blendete Logik aus).
@@ -163,8 +165,10 @@
   Original maschinenabhängig); `fatal_exit` als Ausnahme.
 
 ### Nächste Schritte
-1. Startcode/`sys_init`-Teile, die der Raumaufbau braucht (argv, DOS-Version, Ressourcen
-   laden: `game_init_resources` 1060:02CF), dann `room_load` (12D5) mit OMP.
+1. Restliche Abhängigkeiten von `game_init_resources` (1060:02CF): `sprite_target_state`
+   (2EA0:0E1E), `actions_set_global` (1E40), `debug_flags_from_cmdline` (1060:06C7),
+   `global_samples_load` (1EC8:01CC); argv/DOS-Version aus `sys_init`; dann `room_load`
+   (12D5) mit OMP.
 2. Sprites/Animationen (13F7, 1F48, 16E3) → `room_redraw`, `screen_present` (1B7E:000E)
    → erster Raum über die echte Engine statt Betrachter.
 3. Eingabe (2819), Verben (19B6), Dialoge (180C), Wege (15DC), dann Raummodule; Klang.
