@@ -131,7 +131,7 @@
 2819:00DB  input_build_event       # near; füllt Ereignis DS:19A6 (Typ), 19A8 (Shift), 19AA (Code), 19AC.. (Pos/Hotspot), 19B8 (Zone)
 2819:01A2  input_peek_event        void * __cdecl16far input_peek_event(void)  # -> DS:19A6
 2819:01B0  input_get_event         void * __cdecl16far input_get_event(void)   # inkl. Tastaturübersetzung, BIOS 0040:0017 & 1F
-2819:0210  zone_remove             void __cdecl16far zone_remove(void *zone)
+2819:0210  zone_remove             void __cdecl16far zone_remove(void *zone)  # trotz Name: Zone (neu) vorn einhängen (zone_push_front); Port m2819.cpp
 2819:0233  zone_drop_first         void __cdecl16far zone_drop_first(int n)  # n Einträge vom Listenkopf DS:0496 entfernen
 2819:0270  cursor_save_bg          # near; aus A000 in Puffer [DS:045A + (DS:0458^4)]
 2819:02B6  cursor_clip             # near
@@ -170,8 +170,8 @@
 2819:0A07  zone_unlink             # near
 2819:0A20  zone_push_front         # near
 2819:0A35  zone_append             # near
-2819:0A67  zone_insert_after       # near
-2819:0A8E  zone_replace            # near
+2819:0A67  zone_insert_after       # near; tatsächlich: Zone dx:bx VOR Knoten cx:di einfügen (nicht gefunden: vorn)
+2819:0A8E  zone_replace            # near; tatsächlich: Zone dx:bx NACH Knoten cx:di einfügen
 2819:0AB0  cursor_show             int __cdecl16far cursor_show(void)
 2819:0B02  cursor_hide             int __cdecl16far cursor_hide(void)
 2819:0B2A  cursor_hide_in_rect     int __cdecl16far cursor_hide_in_rect(int x, int y, int w, int h)

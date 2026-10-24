@@ -77,3 +77,30 @@ wiederherstellen (`cursor_move_overlap`, Clip-Helfer `13F5…1546`).
 | 19AC–19B2 | Cursor x, y, Hotspot-x, Hotspot-y |
 | 19B4/19B6 | Position relativ zur Zone |
 | 19B8 | getroffene Zone (far) |
+
+## Portierung (`src/engine/m2819.cpp`, Stand 2026-10-24)
+Vollständig portiert und per Differenztest (`tests/re/test_m2819_vs_original.py`, ganzer
+Speicher inkl. A000, echte IRQ-1-Aufrufe über die IVT, INT-33h-Modell) ohne Abweichung geprüft.
+Die near-Routinen geben Werte in Registern und Flags weiter und sind befehlsgenau übertragen.
+Ergebnisse aus dem Listing:
+- `input_tick` (`0D32`) verzweigt auf die **Flags des Aufrufers** (`xchg`/`mov` setzen keine):
+  aus dem Timer-Slot `ZF = (DS:03B6 == 0)`, aus `cursor_show`/`cursor_unfreeze`
+  `ZF = !(DS:03B6 & 1)`. ZF = 1 → nur Maus lesen und Zonen prüfen, kein Zeichnen.
+- `DS:03B6` (Zeigerzustand): Bit 0 sichtbar, Bit 15 eingefroren (Timer zeichnet nicht),
+  `FFFFh` während eigener Zeichenvorgänge (Sperre gegen den IRQ).
+- Leerlaufzähler `DS:0464` (Startwert `DS:0462` = 20 Ticks): ohne Ereignisabfrage erscheint
+  die eingebaute Wartezeigerform 40h; Anforderungen anderer Formen werden solange in
+  `DS:03C8` vorgemerkt.
+- Zonen mit Flag Bit 1 (hotspot-relativ) treffen nur, wenn `x + w` bzw. `y + h` über 16 Bit
+  überlaufen (Breite/Höhe als negative Werte), und vergleichen y mit der **Zeigerposition**
+  `DS:0488`, nicht mit dem Hotspot (Eigenheit des Originals, nachgebildet).
+- `cursor_set_pos` aktualisiert bei unsichtbarem Zeiger `DS:048A/048C` (Hotspot-Position)
+  nicht (nachgebildet).
+- `zone_remove` (`0210`) hängt die Zone trotz des Namens **vorn ein**; `0A67` fügt vor, `0A8E`
+  nach einem Knoten ein (Namen in der Symboltabelle beibehalten, Beschreibung korrigiert).
+- Zufallsrahmen (`11CF`): neuer Zustand von `DS:19BC`, bei **ungerader Parität** des
+  niederwertigen Bytes zwei Bilder zurück (sonst unverändert).
+- Graue Pfeiltasten: das BIOS speichert sie als `Scancode:E0h`; da das Spiel den BIOS-Puffer
+  direkt liest (nicht über INT 16h), landen sie im Ziffernblock-Zweig von `key_translate` und
+  ergeben `(9, 14)`, während die Ziffernblock-Pfeile (`Scancode:00h`) Klasse 2 liefern. Die
+  Plattformschicht muss die BIOS-Wörter daher wie ein AT-BIOS mit MF2-Tastatur erzeugen.

@@ -214,6 +214,13 @@ int probe_call(int argc, char** argv)
     }
     bifi::engine::Xp01 x(mem, dos.get());
     x.dac = dac;
+    // Mouse hardware of the test (shared with tests/re/xp01diff.py): scratch 9F00:0F00 =
+    // {present, mickeys x, mickeys y, buttons}.
+    const bifi::core::FarPtr mhw{0x0F00, bifi::core::kScratchSeg};
+    x.mouse.present = x.w(mhw) != 0;
+    x.mouse.mx = static_cast<std::int16_t>(x.w(mhw, 2));
+    x.mouse.my = static_cast<std::int16_t>(x.w(mhw, 4));
+    x.mouse.buttons = x.w(mhw, 6);
     // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
     // pass (DS:1CF6 += 1); the retrace wait returns at once.
     x.hw_watchdog = [&x] { x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1)); };
@@ -237,6 +244,9 @@ int probe_call(int argc, char** argv)
             break;
         }
     }
+    x.setw(mhw, 2, static_cast<std::uint16_t>(x.mouse.mx));
+    x.setw(mhw, 4, static_cast<std::uint16_t>(x.mouse.my));
+    x.setw(mhw, 6, x.mouse.buttons);
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
     o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());

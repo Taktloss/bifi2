@@ -11,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/dos.h"
@@ -175,6 +176,58 @@ public:
     void screen_bands_in();                                                                 // 1B7E:0C80
     void screen_bands_out();                                                                // 1B7E:0D39
 
+    // ---- 2819: input and mouse cursor (state DS:0394…04A0, 1980…19BC; ring CS:06D0) ----
+    void cursor_set_pos(std::int16_t x, std::int16_t y);                                   // 2819:0000
+    FarPtr input_peek_event();                                                             // 2819:01A2
+    FarPtr input_get_event();                                                              // 2819:01B0
+    void zone_remove(FarPtr z);                                                            // 2819:0210
+    void zone_drop_first(std::uint16_t n);                                                 // 2819:0233
+    void cursor_save_bg_from(FarPtr dst, FarPtr src);                                      // 2819:03CA
+    void cursor_draw_to(FarPtr img, FarPtr dst);                                           // 2819:0409
+    void kbd_restore();                                                                    // 2819:0544
+    void kbd_set_keymap(FarPtr scancodes);                                                 // 2819:055F
+    std::int16_t kbd_gamekeys_mode(std::int16_t on);                                       // 2819:0590
+    std::uint16_t kbd_peek();                                                              // 2819:07E9
+    std::uint16_t kbd_wait();                                                              // 2819:07ED
+    std::uint16_t kbd_get();                                                               // 2819:0843
+    void kbd_flush();                                                                      // 2819:0847, 099D
+    std::uint16_t key_peek_event();                                                        // 2819:0987
+    std::uint16_t key_next_event();                                                        // 2819:098D
+    std::uint16_t key_wait_event();                                                        // 2819:0993
+    std::uint16_t key_translate(std::uint16_t key);                                        // 2819:09A1
+    std::uint16_t zone_remove_checked(FarPtr z);                                           // 2819:09B0
+    void zone_append(FarPtr z);                                                            // 2819:0A35 (near)
+    void zone_insert_before(FarPtr z, FarPtr n);                                           // 2819:0A67 (near)
+    void zone_insert_after(FarPtr z, FarPtr n);                                            // 2819:0A8E (near)
+    std::uint16_t cursor_show();                                                           // 2819:0AB0
+    std::uint16_t cursor_hide();                                                           // 2819:0B02
+    std::int16_t cursor_hide_in_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h); // 2819:0B2A
+    std::uint16_t cursor_freeze();                                                         // 2819:0B8A
+    std::uint16_t cursor_unfreeze();                                                       // 2819:0B9A
+    void cursor_define_shape(FarPtr src, FarPtr dst);                                      // 2819:0BE0
+    std::uint16_t input_init();                                                            // 2819:0C80
+    void input_shutdown();                                                                 // 2819:0CEE
+    void input_timer_slot(std::uint16_t ticks);                                            // 2819:0D10
+    void cursor_refresh_shape();                                                           // 2819:1297
+    void input_reset();                                                                    // 2819:15B1
+    // Keyboard IRQ: scancode from port 60h; `bios_word` = what the BIOS INT 9 stores.
+    void kbd_irq(std::uint8_t scancode, std::uint16_t bios_word);
+
+    // ---- mouse hardware (INT 33h driver model; the platform fills it) ----
+    struct MouseHw {
+        bool present = false;
+        std::int16_t mx = 0, my = 0;  // mickeys since the last INT 33h/0Bh
+        std::uint16_t buttons = 0;    // INT 33h/05h AX
+    } mouse;
+    bool mouse_reset() { return mouse.present; }                          // INT 33h/00h
+    std::pair<std::int16_t, std::int16_t> mouse_read_mickeys()            // INT 33h/0Bh
+    {
+        auto r = std::pair{mouse.mx, mouse.my};
+        mouse.mx = mouse.my = 0;
+        return r;
+    }
+    std::uint16_t mouse_buttons() const { return mouse.buttons; }         // INT 33h/05h
+
     // ---- 2B72: drawing surface (state CS:02EE far pixels, CS:02F2 w/pitch, CS:02F4 h) ----
     void surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr dst); // 2B72:0008
     void surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img);                     // 2B72:0048
@@ -197,6 +250,8 @@ public:
     std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
     std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
     void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965
+    std::function<void()> hw_spin;     // busy loops without a call (port: virtual CPU time)
+    void cpu_spin() { if (hw_spin) hw_spin(); else throw std::logic_error("busy wait without time source"); }
 
     // ---- 16E3: drawing the room ----
     void sprite_draw_entry(FarPtr e);                                     // 16E3:0005 (near)
@@ -263,6 +318,8 @@ public:
 
 private:
     class Scaler;
+    class Input;
+    void bios_int9(std::uint8_t scancode, std::uint16_t word);
     FarPtr surf_state() const;
     void engine_buffer_reset();
     FarPtr surf_at(std::uint16_t x, std::uint16_t y) const;

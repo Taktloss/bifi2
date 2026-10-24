@@ -39,6 +39,11 @@ _SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
 SKIP = [(0x90000, 0xA0000), (0xF000, 0xF010), (_SPR + 0xC2, _SPR + 0xD4)]
 
 
+def _s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
 class Dos:
     """INT 21h wie core/dos.cpp (gleiche Semantik, Dateien aus dem installierten Spiel)."""
 
@@ -67,6 +72,8 @@ class Dos:
         return os.path.join(GAME, *k.split("\\"))
 
     def __call__(self, emu, intno):
+        if intno == 0x33:
+            return self._mouse(emu)
         if intno != 0x21:
             return False
         uc = emu.uc
@@ -76,6 +83,14 @@ class Dos:
         ah, al = ax >> 8, ax & 0xFF
         flags = rd(UC_X86_REG_FLAGS) & ~1
         out = {}
+        if ah == 0x25:  # set interrupt vector DS:DX
+            emu.write(0, al * 4, struct.pack("<HH", dx, ds))
+            return True
+        if ah == 0x35:  # get interrupt vector -> ES:BX
+            off, seg = struct.unpack("<HH", emu.read(0, al * 4, 4))
+            uc.reg_write(UC_X86_REG_BX, off)
+            uc.reg_write(UC_X86_REG_ES, seg)
+            return True
 
         def fail(code):
             nonlocal flags
@@ -147,6 +162,52 @@ class Dos:
 
 
 SCRATCH = 0x9F00
+MOUSE_HW = 0x0F00  # SCRATCH:0F00 {present, mickeys x, mickeys y, buttons} (see tests/probe.cpp)
+KEY_WORD = 0x0F10  # SCRATCH:0F10 BIOS key word for the INT 9 stub
+BIOS_INT9 = (0xF000, 0x0100)
+
+
+def _mouse_int(self, emu):
+    uc = emu.uc
+    ax = uc.reg_read(UC_X86_REG_AX)
+    present, mx, my, btn = struct.unpack("<HhhH", emu.read(SCRATCH, MOUSE_HW, 8))
+    if ax == 0:
+        uc.reg_write(UC_X86_REG_AX, 0xFFFF if present else 0)
+        uc.reg_write(UC_X86_REG_BX, 2)
+    elif ax == 0x0B:
+        uc.reg_write(UC_X86_REG_CX, mx & 0xFFFF)
+        uc.reg_write(UC_X86_REG_DX, my & 0xFFFF)
+        emu.write(SCRATCH, MOUSE_HW + 2, struct.pack("<hh", 0, 0))
+    elif ax == 0x05:
+        uc.reg_write(UC_X86_REG_AX, btn)
+        for r in (UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX):
+            uc.reg_write(r, 0)
+    elif ax != 2:
+        raise RuntimeError("INT 33h AX=%04X" % ax)
+    return True
+
+
+Dos._mouse = _mouse_int
+
+
+def bios_int9(emu, scancode, word):
+    """Same minimal BIOS INT 9 as Xp01::bios_int9 (src/engine/m2819.cpp)."""
+    sh = emu.read(0x40, 0x17, 1)[0]
+    up = scancode & 0x80
+    bits = {0x36: 1, 0x2A: 2, 0x1D: 4, 0x38: 8}.get(scancode & 0x7F)
+    if bits:
+        sh = sh & ~bits if up else sh | bits
+    elif not up and word:
+        tail, = struct.unpack("<H", emu.read(0x40, 0x1C, 2))
+        lo, hi = struct.unpack("<HH", emu.read(0x40, 0x80, 4))
+        head, = struct.unpack("<H", emu.read(0x40, 0x1A, 2))
+        nxt = tail + 2
+        if not nxt < hi:
+            nxt = lo
+        if nxt != head:
+            emu.write(0x40, tail, struct.pack("<H", word))
+            emu.write(0x40, 0x1C, struct.pack("<H", nxt))
+    emu.write(0x40, 0x17, bytes([sh & 0xFF]))
 # near functions (called with a near return address)
 NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005"}
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
@@ -257,6 +318,29 @@ class Xp01Diff:
         # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
         self.stubs = {}
         self.stub("29C8:1965", self._watchdog)
+        # BIOS keyboard handler at F000:0100 (the old INT 9 the game chains to).
+        self.scancode = 0
+        lin = BIOS_INT9[0] * 16 + BIOS_INT9[1]
+        self.emu.uc.mem_write(lin, b"\xCF")  # iret (after the hook)
+        self.emu.uc.hook_add(UC_HOOK_CODE, self._bios9, begin=lin, end=lin)
+        self.emu.write(0, 0x24, struct.pack("<HH", BIOS_INT9[1], BIOS_INT9[0]))
+
+    def _bios9(self, uc, address, size, user):
+        word, = struct.unpack("<H", self.emu.read(SCRATCH, KEY_WORD, 2))
+        bios_int9(self.emu, self.scancode, word)
+
+    def irq(self, vector):
+        """Hardware interrupt: call the handler from the vector table with an IRET frame."""
+        from emu import SENTINEL, STACK_SEG
+        uc = self.emu.uc
+        off, seg = struct.unpack("<HH", self.emu.read(0, vector * 4, 4))
+        sp = 0xFFF0 - 6
+        uc.mem_write(STACK_SEG * 16 + sp, struct.pack("<HHH", SENTINEL[1], SENTINEL[0], 0x0202))
+        for r, v in ((UC_X86_REG_SS, STACK_SEG), (UC_X86_REG_SP, sp), (UC_X86_REG_DS, 0x40),
+                     (UC_X86_REG_ES, 0), (UC_X86_REG_CS, seg), (UC_X86_REG_IP, off),
+                     (UC_X86_REG_FLAGS, 0x0002)):
+            uc.reg_write(r, v)
+        uc.emu_start(seg * 16 + off, SENTINEL[0] * 16 + SENTINEL[1], count=10_000_000)
 
     def stub(self, addr, fn):
         sg, of = (int(x, 16) for x in addr.split(":"))
@@ -280,6 +364,8 @@ class Xp01Diff:
         return 0
 
     def _in(self, uc, port, size, user):
+        if port == 0x60:
+            return self.scancode
         if port == 0x3DA:
             self.retrace ^= 8
             return self.retrace
@@ -297,6 +383,8 @@ class Xp01Diff:
         elif port == 0x3C9:
             self.dac[self.dac_w % 768] = value & 0x3F
             self.dac_w = (self.dac_w + 1) % 768
+        elif port == 0x20 and value == 0x20:  # EOI
+            pass
         else:
             raise RuntimeError("OUT %04Xh, %02X" % (port, value))
 
@@ -344,10 +432,21 @@ class Xp01Diff:
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]
         for i, c in enumerate(calls):
             addr, args = c[0], c[1]
-            seg, off = (int(x, 16) for x in addr.split(":")) if addr != "POKE:0000" else (0, 0)
+            seg, off = (int(x, 16) for x in addr.split(":")) if addr[0] in "0123456789" else (0, 0)
             self.fatal = None
             if addr == "POKE:0000":  # test helper: word write (args: runtime seg, off, value)
                 self.emu.write(args[0], args[1], struct.pack("<H", args[2] & 0xFFFF))
+                ax, dx = 0, 0
+            elif addr == "MOUSE:0000":  # mickeys x, y (added), buttons
+                p, mx, my, _ = struct.unpack("<HhhH", self.emu.read(SCRATCH, MOUSE_HW, 8))
+                mx = (mx + _s16(args[0]) + 0x8000) % 0x10000 - 0x8000
+                my = (my + _s16(args[1]) + 0x8000) % 0x10000 - 0x8000
+                self.emu.write(SCRATCH, MOUSE_HW, struct.pack("<HhhH", p, mx, my, args[2] & 0xFFFF))
+                ax, dx = 0, 0
+            elif addr == "KEY:0000":  # keyboard IRQ: scancode, BIOS word
+                self.scancode = args[0] & 0xFF
+                self.emu.write(SCRATCH, KEY_WORD, struct.pack("<H", args[1] & 0xFFFF))
+                self.irq(9)
                 ax, dx = 0, 0
             else:
                 ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)

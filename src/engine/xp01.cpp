@@ -175,6 +175,46 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1B7E:053C"] = [this](const auto&) { clip_reset_full(); return 0u; };
     p["1B7E:0C80"] = [this](const auto&) { screen_bands_in(); return 0u; };
     p["1B7E:0D39"] = [this](const auto&) { screen_bands_out(); return 0u; };
+    auto u = [](std::uint16_t v) { return static_cast<std::uint32_t>(v); };
+    p["2819:0000"] = [this, sw](const auto& a) { cursor_set_pos(sw(a, 0), sw(a, 1)); return 0u; };
+    p["2819:01A2"] = [this](const auto&) { return ret(input_peek_event()); };
+    p["2819:01B0"] = [this](const auto&) { return ret(input_get_event()); };
+    p["2819:0210"] = [this](const auto& a) { zone_remove(fp(a, 0)); return 0u; };
+    p["2819:0233"] = [this](const auto& a) { zone_drop_first(a.at(0)); return 0u; };
+    p["2819:03CA"] = [this](const auto& a) { cursor_save_bg_from(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2819:0409"] = [this](const auto& a) { cursor_draw_to(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2819:0544"] = [this](const auto&) { kbd_restore(); return 0u; };
+    p["2819:055F"] = [this](const auto& a) { kbd_set_keymap(fp(a, 0)); return 0u; };
+    p["2819:0590"] = [this, sw, u](const auto& a) { return u(static_cast<std::uint16_t>(kbd_gamekeys_mode(sw(a, 0)))); };
+    p["2819:07E9"] = [this, u](const auto&) { return u(kbd_peek()); };
+    p["2819:0843"] = [this, u](const auto&) { return u(kbd_get()); };
+    p["2819:0847"] = [this](const auto&) { kbd_flush(); return 0u; };
+    p["2819:099D"] = [this](const auto&) { kbd_flush(); return 0u; };
+    p["2819:0987"] = [this, u](const auto&) { return u(key_peek_event()); };
+    p["2819:098D"] = [this, u](const auto&) { return u(key_next_event()); };
+    p["2819:09A1"] = [this, u](const auto& a) { return u(key_translate(a.at(0))); };
+    p["2819:09B0"] = [this, u](const auto& a) { return u(zone_remove_checked(fp(a, 0))); };
+    p["2819:0AB0"] = [this, u](const auto&) { return u(cursor_show()); };
+    p["2819:0B02"] = [this, u](const auto&) { return u(cursor_hide()); };
+    p["2819:0B2A"] = [this, u](const auto& a) {
+        return u(static_cast<std::uint16_t>(cursor_hide_in_rect(a.at(0), a.at(1), a.at(2), a.at(3))));
+    };
+    p["2819:0B8A"] = [this, u](const auto&) { return u(cursor_freeze()); };
+    p["2819:0B9A"] = [this, u](const auto&) { return u(cursor_unfreeze()); };
+    p["2819:0BE0"] = [this](const auto& a) { cursor_define_shape(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2819:0C80"] = [this, u](const auto&) { return u(input_init()); };
+    p["2819:0CEE"] = [this](const auto&) { input_shutdown(); return 0u; };
+    p["2819:0D10"] = [this](const auto& a) { input_timer_slot(a.at(0)); return 0u; };
+    p["2819:1297"] = [this](const auto&) { cursor_refresh_shape(); return 0u; };
+    p["2819:15B1"] = [this](const auto&) { input_reset(); return 0u; };
+    // test helpers: keyboard IRQ (scancode, BIOS word); mouse hardware lives in the probe
+    p["KEY:0000"] = [this](const auto& a) { kbd_irq(static_cast<std::uint8_t>(a.at(0)), a.at(1)); return 0u; };
+    p["MOUSE:0000"] = [this](const auto& a) {
+        mouse.mx = static_cast<std::int16_t>(mouse.mx + static_cast<std::int16_t>(a.at(0)));
+        mouse.my = static_cast<std::int16_t>(mouse.my + static_cast<std::int16_t>(a.at(1)));
+        mouse.buttons = a.at(2);
+        return 0u;
+    };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
