@@ -81,8 +81,9 @@ if(BIFI_BUILD_GAME)
     src/main.cpp
     src/platform/config.cpp
     src/platform/datapath.cpp
+    src/platform/frontend.cpp
     src/viewer/room_view.cpp
   )
-  target_link_libraries(bifi2 PRIVATE bifi_data bifi_gfx SDL3::SDL3)
+  target_link_libraries(bifi2 PRIVATE bifi_data bifi_gfx bifi_core SDL3::SDL3)
   bifi_warnings(bifi2)
 endif()

@@ -1,0 +1,190 @@
+// Bi-Fi 2 source port – SDL3 frontend: window, frame display, input to the virtual machine.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "platform/frontend.h"
+
+#include <SDL3/SDL.h>
+
+#include <atomic>
+#include <exception>
+#include <stdexcept>
+#include <thread>
+
+namespace bifi::platform {
+
+unsigned pc_scancode(int sc)
+{
+    // Letters and digits.
+    static const unsigned letters[26] = {0x1E, 0x30, 0x2E, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17,
+                                         0x24, 0x25, 0x26, 0x32, 0x31, 0x18, 0x19, 0x10, 0x13,
+                                         0x1F, 0x14, 0x16, 0x2F, 0x11, 0x2D, 0x15, 0x2C};
+    if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z)
+        return letters[sc - SDL_SCANCODE_A];
+    if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9)
+        return 0x02 + static_cast<unsigned>(sc - SDL_SCANCODE_1);
+    if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F10)
+        return 0x3B + static_cast<unsigned>(sc - SDL_SCANCODE_F1);
+    switch (sc) {
+    case SDL_SCANCODE_0: return 0x0B;
+    case SDL_SCANCODE_ESCAPE: return 0x01;
+    case SDL_SCANCODE_MINUS: return 0x0C;
+    case SDL_SCANCODE_EQUALS: return 0x0D;
+    case SDL_SCANCODE_BACKSPACE: return 0x0E;
+    case SDL_SCANCODE_TAB: return 0x0F;
+    case SDL_SCANCODE_LEFTBRACKET: return 0x1A;
+    case SDL_SCANCODE_RIGHTBRACKET: return 0x1B;
+    case SDL_SCANCODE_RETURN: return 0x1C;
+    case SDL_SCANCODE_LCTRL: return 0x1D;
+    case SDL_SCANCODE_SEMICOLON: return 0x27;
+    case SDL_SCANCODE_APOSTROPHE: return 0x28;
+    case SDL_SCANCODE_GRAVE: return 0x29;
+    case SDL_SCANCODE_LSHIFT: return 0x2A;
+    case SDL_SCANCODE_BACKSLASH: return 0x2B;
+    case SDL_SCANCODE_COMMA: return 0x33;
+    case SDL_SCANCODE_PERIOD: return 0x34;
+    case SDL_SCANCODE_SLASH: return 0x35;
+    case SDL_SCANCODE_RSHIFT: return 0x36;
+    case SDL_SCANCODE_LALT: return 0x38;
+    case SDL_SCANCODE_SPACE: return 0x39;
+    case SDL_SCANCODE_F11: return 0x57;
+    case SDL_SCANCODE_F12: return 0x58;
+    case SDL_SCANCODE_RCTRL: return 0xE01D;
+    case SDL_SCANCODE_RALT: return 0xE038;
+    case SDL_SCANCODE_HOME: return 0xE047;
+    case SDL_SCANCODE_UP: return 0xE048;
+    case SDL_SCANCODE_PAGEUP: return 0xE049;
+    case SDL_SCANCODE_LEFT: return 0xE04B;
+    case SDL_SCANCODE_RIGHT: return 0xE04D;
+    case SDL_SCANCODE_END: return 0xE04F;
+    case SDL_SCANCODE_DOWN: return 0xE050;
+    case SDL_SCANCODE_PAGEDOWN: return 0xE051;
+    case SDL_SCANCODE_INSERT: return 0xE052;
+    case SDL_SCANCODE_DELETE: return 0xE053;
+    default: return 0;
+    }
+}
+
+void run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
+                  const FrontendOptions& opt)
+{
+    constexpr int kW = 320, kH = 200;
+    SDL_Window* win = nullptr;
+    SDL_Renderer* ren = nullptr;
+    if (!SDL_CreateWindowAndRenderer(opt.title.c_str(), kW * opt.scale, kH * opt.scale * 6 / 5,
+                                     SDL_WINDOW_RESIZABLE, &win, &ren))
+        throw std::runtime_error(std::string("window: ") + SDL_GetError());
+    SDL_SetRenderVSync(ren, 0); // the frontend paces itself (logic frames at a fixed rate)
+    // 320x200 shown at 4:3 like on a CRT (pixel aspect 5:6).
+    SDL_SetRenderLogicalPresentation(ren, kW, kH * 6 / 5, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, kW, kH);
+    SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+
+    std::exception_ptr error;
+    std::atomic<bool> done{false};
+    std::thread logic_thread([&] {
+        try {
+            logic(machine);
+        } catch (const core::QuitRequest&) {
+        } catch (...) {
+            error = std::current_exception();
+        }
+        done = true;
+        machine.quit(); // wakes the frontend if it waits for a frame
+    });
+
+    core::Frame frame;
+    const Uint64 period_ns = SDL_NS_PER_SECOND / 60; // UNVERIFIED: frontend paces at 60 Hz
+    Uint64 next = SDL_GetTicksNS();
+    while (!done) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_EVENT_QUIT) {
+                machine.quit();
+            } else if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) {
+                if (unsigned code = pc_scancode(ev.key.scancode); code && !ev.key.repeat)
+                    machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code),
+                                        ev.type == SDL_EVENT_KEY_DOWN});
+            }
+        }
+        machine.frame_tick();
+        if (!machine.wait_frame(frame))
+            break;
+        void* pixels;
+        int pitch;
+        if (SDL_LockTexture(tex, nullptr, &pixels, &pitch)) {
+            auto up = [](std::uint8_t v) { return static_cast<std::uint32_t>(((v & 63) << 2) | ((v & 63) >> 4)); };
+            for (int y = 0; y < kH; ++y) {
+                auto* row = reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(pixels) + y * pitch);
+                for (int x = 0; x < kW; ++x) {
+                    const std::uint8_t* c = &frame.dac[frame.vga[static_cast<std::size_t>(y * kW + x)] * 3u];
+                    row[x] = up(c[0]) << 16 | up(c[1]) << 8 | up(c[2]);
+                }
+            }
+            SDL_UnlockTexture(tex);
+        }
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        SDL_RenderTexture(ren, tex, nullptr, nullptr);
+        SDL_RenderPresent(ren);
+        next += period_ns;
+        Uint64 now = SDL_GetTicksNS();
+        if (next > now)
+            SDL_DelayNS(next - now);
+        else
+            next = now; // fell behind: do not try to catch up
+    }
+    machine.quit();
+    logic_thread.join();
+    SDL_DestroyTexture(tex);
+    SDL_DestroyRenderer(ren);
+    SDL_DestroyWindow(win);
+    if (error)
+        std::rethrow_exception(error);
+}
+
+core::Frame capture_frame(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
+                          unsigned frame_index)
+{
+    std::exception_ptr error;
+    std::thread logic_thread([&] {
+        try {
+            logic(machine);
+        } catch (const core::QuitRequest&) {
+        } catch (...) {
+            error = std::current_exception();
+        }
+        machine.quit();
+    });
+    core::Frame frame;
+    bool ok = true;
+    for (unsigned i = 0; i <= frame_index && ok; ++i) {
+        machine.frame_tick();
+        ok = machine.wait_frame(frame);
+    }
+    machine.quit();
+    logic_thread.join();
+    if (error)
+        std::rethrow_exception(error);
+    if (!ok)
+        throw std::runtime_error("logic ended before the requested frame");
+    return frame;
+}
+
+bool save_frame_bmp(const core::Frame& f, const char* path)
+{
+    SDL_Surface* surf = SDL_CreateSurface(320, 200, SDL_PIXELFORMAT_XRGB8888);
+    if (!surf)
+        return false;
+    auto up = [](std::uint8_t v) { return static_cast<std::uint32_t>(((v & 63) << 2) | ((v & 63) >> 4)); };
+    for (int y = 0; y < 200; ++y) {
+        auto* row = reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(surf->pixels) + y * surf->pitch);
+        for (int x = 0; x < 320; ++x) {
+            const std::uint8_t* c = &f.dac[f.vga[static_cast<std::size_t>(y * 320 + x)] * 3u];
+            row[x] = up(c[0]) << 16 | up(c[1]) << 8 | up(c[2]);
+        }
+    }
+    bool ok = SDL_SaveBMP(surf, path);
+    SDL_DestroySurface(surf);
+    return ok;
+}
+
+} // namespace bifi::platform

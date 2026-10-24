@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "viewer/room_view.h"
 
+#include <algorithm>
+
 #include "data/bytes.h"
+#include "data/rib.h"
 #include "gfx/sprite.h"
 
 namespace bifi::viewer {
@@ -41,6 +44,40 @@ void draw_room_background(std::span<const std::uint8_t> rdo, gfx::Palette& pal,
                 gfx::sprite_draw_clip(t, static_cast<int>(x * tile_w), static_cast<int>(y * tile_h),
                                       rdo.subspan(img));
             }
+    }
+}
+
+void run_room_viewer(core::Machine& m, const std::vector<std::vector<std::uint8_t>>& rooms,
+                     std::span<const std::uint8_t> base_palette, int room)
+{
+    const auto ramps = gfx::make_default_ramps();
+    const int n = static_cast<int>(rooms.size());
+    auto show = [&](int r) {
+        gfx::Palette pal;
+        Screen screen{};
+        pal.load(base_palette, ramps);
+        auto parts = data::memgroup_entries(rooms[static_cast<std::size_t>(r)]);
+        if (parts.size() > 5 && !parts[5].empty())
+            draw_room_background(parts[5], pal, ramps, screen);
+        m.vga = screen;
+        m.dac = pal.rgb;
+    };
+    room = std::clamp(room, 1, n - 1);
+    show(room);
+    for (;;) {
+        m.present();
+        core::InputEvent ev;
+        while (m.poll_input(ev)) {
+            if (ev.type != core::InputEvent::Type::Key || !ev.b)
+                continue;
+            if (ev.a == 0x01)
+                return;
+            int step = ev.a == 0xE04D ? 1 : ev.a == 0xE04B ? -1 : 0;
+            if (step) {
+                room = (room - 1 + step + n - 1) % (n - 1) + 1;
+                show(room);
+            }
+        }
     }
 }
 
