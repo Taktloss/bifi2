@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (747 Einträge)
+## XP01 (752 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -463,6 +463,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1F48:0784` | `layer_group_show` | `void * __cdecl16far layer_group_show(int id)` | Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt |
 | `1F48:082B` | `room_kind` | `int __cdecl16far room_kind(void)` | Art (+07) des aktuellen Raums |
 | `1F48:08AA` | `layer_group_hide` | `void __cdecl16far layer_group_hide(int id)` | Gegenstück zu layer_group_show (Bit 0 löschen); UNVERIFIED Einzelheiten |
+| `1F48:096E` | `layer_set_frame` | `void * __cdecl16far layer_set_frame(int id, int frame)` | Ebenen-Sprite sichtbar (+2 Bit 0), Bild setzen (-1 = verstecken, sprite_set_frame) |
 
 ### Modul 1EE6: Spielstand/Optionen (C). Doku: docs/formats/savegame.md
 
@@ -557,6 +558,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `15DC:0838` | `walk_update` | `void __cdecl16far walk_update(int dt)` | aus world_update |
 | `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void)` |  |
 | `15DC:0B92` | `walk_to` | `void __cdecl16far walk_to(void)` | UNVERIFIED Parameter |
+| `15DC:0DB4` | `actor_place_on_graph` |  | (void *actor, int a, int knoten, int b): Figur an Knoten des Wegegraphen setzen; UNVERIFIED Parameter a/b |
+| `15DC:0EFD` | `nod_block` | `void __cdecl16far nod_block(void *actor, int knoten)` | Knoten-Kennung im Graphen der Figur sperren (15DC:0EAF mit 0x3FF) |
+| `15DC:0F57` | `nod_unblock` | `void __cdecl16far nod_unblock(void *actor, int knoten)` | Gegenstück (15DC:0EAF mit 0) |
 | `15DC:0FF2` | `walk_to_node` | `void __cdecl16far walk_to_node(void)` |  |
 
 ### Modul 173C: Bedienleiste laden (C)
@@ -680,6 +684,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:19B4` | `speaker_set_object2` | `void __cdecl16far speaker_set_object2(int n, int kind, void *obj)` |  |
 | `180C:19F8` | `speaker_set` | `void __cdecl16far speaker_set(int n, int flags, int x, int y)` |  |
 | `180C:1A24` | `speaker_set_kind` | `void __cdecl16far speaker_set_kind(int n, int kind)` |  |
+| `180C:1A86` | `dlg_set_1ec2` | `void __cdecl16far dlg_set_1ec2(int v)` | DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck |
 | `19B6:0212` | `room_setup` | `void __cdecl16far room_setup(int room, int arg)` | Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe) |
 | `19B6:186C` | `room_dialog_event` | `int __cdecl16far room_dialog_event(int code, int a, int b)` | Rückruf DS:1EAC, ruft DS:1ECE |
 | `19B6:1A75` | `room_ani_event` | `int __cdecl16far room_ani_event(int value)` | ANI-Opcode 17, ruft DS:1ED2 |
