@@ -343,6 +343,7 @@
 13F7:0CF9  anis_step_parts        # near
 13F7:0D37  ani_op_end             # Opcode 00
 13F7:0D7D  ani_op_return          # Opcode 01
+13F7:0E66  ani_op_loop_end        # Opcode 02; Schleifenzähler +58[Tiefe-1], sonst wie 01
 13F7:0F95  ani_op_call            # Opcode 03
 13F7:0FD0  ani_op_call2           # Opcode 04
 13F7:1025  ani_op_trig0           # Opcode 05
@@ -380,10 +381,10 @@
 # ---- Modul 1F48: ANI laden/verknüpfen (C)
 1F48:000E  ani_bind_layer_sprite  # near
 1F48:009F  ani_find_for_sprite    int __cdecl16far ani_find_for_sprite(void *spr)
-1F48:01A1  ani_sprite_reset       void __cdecl16far ani_sprite_reset(void *spr, int seg)
+1F48:01A1  ani_sprite_reset       void __cdecl16far ani_sprite_reset(void *spr)  # Gegenstück zu ani_find_for_sprite (Modus 0Ah -> 0)
 1F48:0260  ani_room_bind          void __cdecl16far ani_room_bind(void *arg)  # ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen
 1F48:0611  ani_save_state         void __cdecl16far ani_save_state(void *buf)  # Zustand der Raumanimationen sichern (DS:2018 + 32*Raum, beim Verlassen); UNVERIFIED Einzelheiten
-1F48:06B9  sprite_sync_zone       void __cdecl16far sprite_sync_zone(void *spr)  # Kennung (+13) != 0 und Typ 5..: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0)
+1F48:06B9  sprite_sync_zone       void __cdecl16far sprite_sync_zone(void *spr)  # Kennung (+13) != 0 und Typ 0 oder >= 5: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0)
 1F48:074B  layer_is_open          int __cdecl16far layer_is_open(int id)  # kein Sprite -> 1; Sprite-Typ 4: Bit 1 von +2 (offen); sonst UNVERIFIED (vermutlich 1)
 1F48:0784  layer_group_show       void * __cdecl16far layer_group_show(int id)  # Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt
 1F48:082B  room_kind              int __cdecl16far room_kind(void)  # Art (+07) des aktuellen Raums
@@ -478,8 +479,8 @@
 173C:012D  panels_palette         void __cdecl16far panels_palette(int variant)  # DS:1D42/1D46, aktiv DS:0576
 
 # ---- Modul 1B73: Spielfigur laden (C)
-1B73:0003  player_load            void __cdecl16far player_load(int a, int b)  # RESOURCE\PLAYER.DAT
-1B73:007F  player_free            void __cdecl16far player_free(void)
+1B73:0003  player_load            void __cdecl16far player_load(int slot, int force)  # RESOURCE\PLAYER.DAT nach DS:2D24[slot]; belegt: nur bei force >= 0 neu
+1B73:007F  player_free            void __cdecl16far player_free(int slot)
 
 # ---- Modul 1C59: Raummusik
 1C59:002E  room_music_get         void * __cdecl16far room_music_get(int room)  # über p2l

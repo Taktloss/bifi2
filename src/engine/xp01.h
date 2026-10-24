@@ -279,6 +279,38 @@ public:
     FarPtr font_state() const;                                                   // 2EA0:108C
     void sprite_recolor(FarPtr spr, std::uint8_t delta);                         // 2EA0:1175
 
+    // ---- 13F7: sprite animation, ANIS interpreter ----
+    void sprite_mark_dirty(FarPtr spr);                                   // 13F7:0001
+    void sprites_update(std::int16_t dt);                                 // 13F7:02D0
+    void sprite_set_frame(FarPtr spr, std::int16_t frame);                // 13F7:03A0
+    void sprite_play_seq(FarPtr spr, std::uint16_t seq);                  // 13F7:1CF9
+    std::uint16_t sprite_play_seq_any(FarPtr spr, std::uint16_t seq);     // 13F7:1DAE
+    std::uint16_t ani_find_for_sprite(FarPtr spr);                        // 1F48:009F
+    void ani_sprite_reset(FarPtr spr);                                    // 1F48:01A1
+    void ani_room_bind(FarPtr save);                                      // 1F48:0260
+    void sprite_sync_zone(FarPtr spr);                                    // 1F48:06B9
+    void player_load(std::uint16_t slot, std::int16_t force);             // 1B73:0003
+    void player_free(std::uint16_t slot);                                 // 1B73:007F
+    void room_enter();                                                    // 19B6:0004
+    void actor_sync_step(FarPtr spr);                                     // 15DC:0AE9
+    void sfx_play_id(std::uint16_t id);                                   // 19B6:184D
+    std::uint16_t rnd_range(std::uint16_t lo, std::uint16_t hi);          // 303D:0024
+    std::uint32_t rnd_seed(std::uint32_t s);                              // 303D:0006
+
+    // ---- 1104: sound wrappers around the driver stubs 2975 ----
+    void snd_play_music(FarPtr song, std::int16_t mode);                  // 1104:069C
+    void snd_fade_music(std::int16_t speed);                              // 1104:0798
+    void snd_stop_music();                                                // 1104:07E9
+    void snd_play_sfx(FarPtr sfx, std::uint16_t arg);                     // 1104:080B
+    void snd_stop_sfx();                                                  // 1104:0837
+    // Driver stub 2975:<off> (sound driver modules from PSMDRV.DAT; port: platform sound).
+    // Without a loaded module every stub jumps to 2975:0110 "xor ax,ax; cdq; retf" (DX:AX 0).
+    std::function<std::uint32_t(std::uint16_t off, const std::vector<std::uint16_t>& args)> hw_sound;
+    std::uint32_t snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args)
+    {
+        return hw_sound ? hw_sound(off, args) : 0;
+    }
+
     // ---- 173C / 1751: panel (verbs, inventory, status line) ----
     void panels_load();                                                   // 173C:0007
     void panels_palette(std::uint16_t dim);                               // 173C:012D
@@ -347,6 +379,12 @@ public:
 private:
     class Scaler;
     class Input;
+    class Anim;
+    void ani_bind_layer_sprite(FarPtr dst, FarPtr anis, std::uint16_t id, std::uint8_t mode);
+    int anis_end_depth = 0;
+    std::uint16_t anis_caller_di = 0; // DI of sprites_update when anis_run starts (see m13f7.cpp)
+    std::int16_t parts_x = 0, parts_px = 0, parts_si = 0; // stale locals of anis_update_parts
+    std::uint16_t parts_kind = 0;
     void bios_int9(std::uint8_t scancode, std::uint16_t word);
     FarPtr surf_state() const;
     void engine_buffer_reset();

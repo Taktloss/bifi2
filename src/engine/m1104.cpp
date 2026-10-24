@@ -515,4 +515,75 @@ void Xp01::pal_load(FarPtr p)
     }
 }
 
+// orig: XP01 1104:069C snd_play_music(song, mode) – only with music on (DS:02AC) and a driver
+// (DS:02B2). mode −1 remembers the song (DS:02B6). "PLX" data go straight to the player;
+// a song structure is relocated once (+34 = FFFFh as marker) and its PLX data (+10) played,
+// with the sample sets +14/+38 if digital sound is on (DS:02B0). Stub offsets: docs/modules/sound.md.
+void Xp01::snd_play_music(FarPtr song, std::int16_t mode)
+{
+    if (ds.u16(0x2AC) == 0 || song.null())
+        return;
+    ds.set16(0x2B4, static_cast<std::uint16_t>(mode));
+    ds.set_ptr(0x2B6, mode == -1 ? song : FarPtr{});
+    if (ds.u16(0x2B2) == 0)
+        return;
+    if (mem_cmp_len(song, {0x4B8, ds.seg()}, 3) == 3) {
+        if (ds.u16(0x2B0) != 0)
+            snd_stub(0x0445, {0, 0, 0, 0});
+        snd_stub(0x0235, {song.off, song.seg});
+    } else {
+        if (w(song, 0x34) == 0 && w(song, 0x36) == 0) {
+            reloc_offsets_nz(song, song + 0x10, 9);
+            setw(song, 0x36, 0xFFFF);
+            setw(song, 0x34, 0xFFFF);
+        }
+        if (ds.u16(0x2B0) != 0) {
+            const FarPtr a = song + 0x14, b2 = song + 0x38;
+            snd_stub(0x0445, {a.off, a.seg, b2.off, b2.seg});
+        }
+        snd_stub(0x0235, {w(song, 0x10), w(song, 0x12)});
+    }
+    snd_stub(0x024E, {static_cast<std::uint16_t>(mode)});
+}
+
+// orig: XP01 1104:0798 snd_fade_music(speed) – speed < 0: fade with −speed and wait until it
+// is silent, then stop. Forgets the remembered song.
+void Xp01::snd_fade_music(std::int16_t speed)
+{
+    if (ds.u16(0x2B2) != 0 && ds.u16(0x2AC) != 0) {
+        if (speed >= 0) {
+            snd_stub(0x0244, {static_cast<std::uint16_t>(speed)});
+        } else {
+            snd_stub(0x0244, {static_cast<std::uint16_t>(-speed)});
+            // busy wait on the driver (the fade runs in the timer interrupt)
+            while (snd_stub(0x025D, {}) != 0 && static_cast<std::int16_t>(snd_stub(0x0249, {})) > 0)
+                cpu_spin();
+            snd_stop_music();
+        }
+    }
+    ds.set_ptr(0x2B6, {});
+}
+
+// orig: XP01 1104:07E9 snd_stop_music – also without a driver (the stubs then return 0).
+void Xp01::snd_stop_music()
+{
+    snd_stub(0x0253, {});
+    snd_stub(0x0445, {0, 0, 0, 0});
+    ds.set_ptr(0x2B6, {});
+}
+
+// orig: XP01 1104:080B snd_play_sfx(sfx, arg)
+void Xp01::snd_play_sfx(FarPtr sfx, std::uint16_t arg)
+{
+    if (ds.u16(0x2B2) != 0 && ds.u16(0x2B0) != 0 && !sfx.null())
+        snd_stub(0x0431, {sfx.off, sfx.seg, arg});
+}
+
+// orig: XP01 1104:0837 snd_stop_sfx
+void Xp01::snd_stop_sfx()
+{
+    if (ds.u16(0x2B2) != 0 && ds.u16(0x2B0) != 0)
+        snd_stub(0x0436, {1});
+}
+
 } // namespace bifi::engine

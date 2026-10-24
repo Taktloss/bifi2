@@ -463,7 +463,11 @@ class Xp01Diff:
         self.cases += 1
         if out.returncode != 0:
             self.failures += 1
-            print("%s %s: Probe-Fehler %s" % (calls[0][0], label, out.stderr.strip()))
+            print("%s %s: Probe-Fehler (rc %d) %s" % (calls[0][0], label, out.returncode, out.stderr.strip()))
+            if os.environ.get("XP01DIFF_KEEP"):
+                import shutil
+                shutil.copy(src, os.environ["XP01DIFF_KEEP"])
+                open(os.environ["XP01DIFF_KEEP"] + ".cmd", "w").write(" ".join(cmd))
             return False
         mine = open(dst, "rb").read()
         if "fatal" in out.stdout:

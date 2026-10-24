@@ -42,6 +42,8 @@ cmake --build build && tests/re/run_all.sh
 | `test_m1b7e_fx_vs_original.py` | `1B7E:00F0…0D39` | `engine/m1b7e.cpp` | Raumübergang, Vorhang, Bänder, Grafikzustand (mit DAC und Warte-Stubs) |
 | `test_m2819_vs_original.py` | `2819` | `engine/m2819.cpp` | Eingabe, Mauszeiger, Zonen, Tastatur-IRQ (INT-33h-Modell, BIOS-Stub, IVT) |
 | `test_panel_vs_original.py` | `173C`, `1751`, `2EA0` (Schrift), `12AF:0217` | `engine/m173c.cpp`, `engine/m1751.cpp`, `engine/m2ea0.cpp`, `engine/m12af.cpp` | Leiste, Inventar, Statuszeile, Schrift mit echten Daten |
+| `test_anim_vs_original.py` | `13F7`, `1F48`, `1B73`, `19B6:0004` | `engine/m13f7.cpp`, `engine/m1f48.cpp`, `engine/m19b6.cpp` | Sprite-Animation/ANIS in allen Räumen nach `room_enter` |
+| `test_anis_synth_vs_original.py` | `13F7` (alle Opcodes) | `engine/m13f7.cpp`, `engine/m1f48.cpp` | Zufalls-Bytecode, Teil-Sprites, Bindung per Suche |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
