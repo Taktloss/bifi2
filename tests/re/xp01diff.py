@@ -147,7 +147,7 @@ class Dos:
 
 SCRATCH = 0x9F00
 # near functions (called with a near return address)
-NEAR = {"1060:06C7", "1060:05BA", "1060:067C"}
+NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF"}
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 HEAP_START = 0x3060
 TEST_BUFFERS = 0x6800

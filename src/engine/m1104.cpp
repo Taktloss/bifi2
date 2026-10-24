@@ -351,13 +351,18 @@ std::uint16_t Xp01::memgroup_reloc(FarPtr table)
 // string with a single %s argument substituted (the original formats with printf).
 void Xp01::fatal_exit(std::uint16_t fmt_off, FarPtr arg)
 {
+    fatal_exit_far({fmt_off, ds.seg()}, arg);
+}
+
+void Xp01::fatal_exit_far(FarPtr fmt_ptr, FarPtr arg)
+{
     auto read = [&](FarPtr p) {
         std::string s;
         for (std::uint16_t i = 0; i < 200 && b(p, i); ++i)
             s.push_back(static_cast<char>(b(p, i)));
         return s;
     };
-    std::string fmt = read({fmt_off, ds.seg()});
+    std::string fmt = fmt_ptr.null() ? std::string() : read(fmt_ptr);
     if (auto pos = fmt.find("%s"); pos != std::string::npos && !arg.null())
         fmt.replace(pos, 2, read(arg));
     throw FatalExit(fmt);

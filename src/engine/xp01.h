@@ -104,6 +104,7 @@ public:
     FarPtr optname_decode(FarPtr dst, FarPtr src);                        // 1060:05BA (near)
     std::uint16_t optname_check(std::uint16_t flag, FarPtr a, FarPtr b);  // 1060:067C (near)
     std::uint16_t debug_flags_from_cmdline();                             // 1060:06C7 (near)
+    void game_init_resources();                                           // 1060:02CF (near)
 
     // ---- 1E40: action tables ----
     void actions_set_global(FarPtr table);                                // 1E40:000C
@@ -139,6 +140,7 @@ public:
     // orig: XP01 1104:084E fatal_exit – shuts everything down and prints the message; the port
     // throws FatalExit (message = format string from memory, see m1104.cpp).
     [[noreturn]] void fatal_exit(std::uint16_t fmt_off, FarPtr arg = {});
+    [[noreturn]] void fatal_exit_far(FarPtr fmt, FarPtr arg = {});
 
     // ---- 2FF3 / 3017: DOS file wrappers (assembler) ----
     std::int16_t dos_open(FarPtr name, std::uint8_t mode);                // 2FF3:0005

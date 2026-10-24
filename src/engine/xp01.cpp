@@ -91,6 +91,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1EC8:00FA"] = [this, sw](const auto& a) { room_samples_load(sw(a, 0)); return 0u; };
     p["1EC8:0187"] = [this](const auto&) { room_samples_free(); return 0u; };
     p["1EC8:01CC"] = [this](const auto&) { global_samples_load(); return 0u; };
+    p["1060:02CF"] = [this](const auto&) { game_init_resources(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };
