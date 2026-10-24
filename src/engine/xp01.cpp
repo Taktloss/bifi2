@@ -216,6 +216,33 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         mouse.buttons = a.at(2);
         return 0u;
     };
+    p["12AF:0217"] = [this](const auto& a) {
+        pal_ramp_apply3(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), a.at(7));
+        return 0u;
+    };
+    p["2EA0:0F74"] = [this, sw](const auto& a) { text_draw_char(sw(a, 0), sw(a, 1), static_cast<std::uint8_t>(a.at(2))); return 0u; };
+    p["2EA0:0F8F"] = [this, sw](const auto& a) { text_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
+    p["2EA0:100D"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(text_width(fp(a, 0)))); };
+    p["2EA0:1062"] = [this](const auto& a) {
+        return static_cast<std::uint32_t>(static_cast<std::uint16_t>(char_width(static_cast<std::uint8_t>(a.at(0)))));
+    };
+    p["2EA0:1175"] = [this](const auto& a) { sprite_recolor(fp(a, 0), static_cast<std::uint8_t>(a.at(2))); return 0u; };
+    p["173C:0007"] = [this](const auto&) { panels_load(); return 0u; };
+    p["173C:012D"] = [this](const auto& a) { panels_palette(a.at(0)); return 0u; };
+    p["1751:000D"] = [this](const auto&) { panel_init(); return 0u; };
+    p["1751:0067"] = [this](const auto&) { panel_draw(); return 0u; };
+    p["1751:04A2"] = [this](const auto&) { panel_draw_dimmed(); return 0u; };
+    p["1751:057D"] = [this](const auto& a) { panel_mode_set(a.at(0)); return 0u; };
+    p["1751:05D6"] = [this](const auto& a) { panel_reset(a.at(0)); return 0u; };
+    p["1751:0635"] = [this](const auto& a) { panel_hide(a.at(0)); return 0u; };
+    p["1751:0655"] = [this](const auto& a) { panel_show(a.at(0)); return 0u; };
+    p["1751:089B"] = [this](const auto&) { return static_cast<std::uint32_t>(inv_hit()); };
+    p["1751:090E"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_add(a.at(0))); };
+    p["1751:099D"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_remove(a.at(0))); };
+    p["1751:0A43"] = [this](const auto& a) { inv_replace(a.at(0), a.at(1)); return 0u; };
+    p["1751:0A58"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_scroll(a.at(0))); };
+    p["1751:0ACD"] = [this](const auto& a) { return static_cast<std::uint32_t>(inv_has(a.at(0))); };
+    p["1751:0B06"] = [this](const auto& a) { return ret(panel_text(fp(a, 0), a.at(2))); };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };

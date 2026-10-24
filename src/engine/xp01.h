@@ -152,6 +152,8 @@ public:
     void pal_load(FarPtr p);                                                                // 1104:090E
     void pal_ramp_build(std::uint16_t ramp, std::uint16_t start, std::uint16_t n);          // 12AF:01A0
     void pal_ramp_apply(FarPtr src, FarPtr dst, std::uint16_t count);                       // 12AF:01EF
+    void pal_ramp_apply3(FarPtr src, FarPtr dst, std::uint16_t r, std::uint16_t g, std::uint16_t b,
+                         std::uint16_t count);                                                  // 12AF:0217
 
     // ---- 1DE4: image effects ----
     std::uint16_t rect_lerp(FarPtr r, std::uint16_t t);                                     // 1DE4:004E
@@ -270,6 +272,30 @@ public:
     std::int16_t sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr);    // 2EA0:0E5F
     std::int16_t sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr spr); // 2EA0:0EC3
     void sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr);                 // 2EA0:0F16
+    void text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c);         // 2EA0:0F74
+    void text_draw(std::int16_t x, std::int16_t y, FarPtr s);                    // 2EA0:0F8F
+    std::int16_t text_width(FarPtr s);                                           // 2EA0:100D
+    std::int16_t char_width(std::uint8_t c);                                     // 2EA0:1062
+    FarPtr font_state() const;                                                   // 2EA0:108C
+    void sprite_recolor(FarPtr spr, std::uint8_t delta);                         // 2EA0:1175
+
+    // ---- 173C / 1751: panel (verbs, inventory, status line) ----
+    void panels_load();                                                   // 173C:0007
+    void panels_palette(std::uint16_t dim);                               // 173C:012D
+    void panel_init();                                                    // 1751:000D
+    void panel_draw();                                                    // 1751:0067
+    void panel_draw_dimmed();                                             // 1751:04A2
+    void panel_mode_set(std::uint16_t m);                                 // 1751:057D
+    void panel_reset(std::uint16_t m);                                    // 1751:05D6
+    void panel_hide(std::uint16_t m);                                     // 1751:0635
+    void panel_show(std::uint16_t m);                                     // 1751:0655
+    std::uint16_t inv_hit();                                              // 1751:089B
+    std::uint16_t inv_add(std::uint16_t item);                            // 1751:090E
+    std::uint16_t inv_remove(std::uint16_t item);                         // 1751:099D
+    void inv_replace(std::uint16_t old, std::uint16_t neu);               // 1751:0A43
+    std::uint16_t inv_scroll(std::uint16_t item);                         // 1751:0A58
+    std::uint16_t inv_has(std::uint16_t item);                            // 1751:0ACD
+    FarPtr panel_text(FarPtr s, std::uint16_t align);                     // 1751:0B06
 
     // ---- 1E5C: PSMP2L.DAT ----
     void p2l_open(std::int16_t music, std::int16_t samples);              // 1E5C:0009
@@ -323,6 +349,7 @@ private:
     void bios_int9(std::uint8_t scancode, std::uint16_t word);
     FarPtr surf_state() const;
     void engine_buffer_reset();
+    void panel_items_draw(std::uint16_t mask);
     FarPtr surf_at(std::uint16_t x, std::uint16_t y) const;
     void rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n);
     void rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n);

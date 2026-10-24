@@ -475,7 +475,7 @@
 
 # ---- Modul 173C: Bedienleiste laden (C)
 173C:0007  panels_load            void __cdecl16far panels_load(void)  # RESOURCE\PANELS.DAT, Palette
-173C:012D  panels_palette         void __cdecl16far panels_palette(void)
+173C:012D  panels_palette         void __cdecl16far panels_palette(int variant)  # DS:1D42/1D46, aktiv DS:0576
 
 # ---- Modul 1B73: Spielfigur laden (C)
 1B73:0003  player_load            void __cdecl16far player_load(int a, int b)  # RESOURCE\PLAYER.DAT
@@ -497,24 +497,24 @@
 # ---- Modul 1751: Bedienleiste und Inventar (C). Inventar DS:1662 (Anzahl/Liste, UNVERIFIED Layout), Leistenzustand DS:0578..0588
 1751:000D  panel_init             void __cdecl16far panel_init(void)
 1751:0067  panel_draw             void __cdecl16far panel_draw(void)  # aus game_frame; Layoutdaten Far-Segment 330B
-1751:0381  panel_draw_label       # UNVERIFIED
-1751:0494  panel_draw_items       # UNVERIFIED
+# 1751:0381 ist keine Funktion (Sprungziel in panel_draw: Steuerzeichen 0Dh der Statuszeile)
+# 1751:0492 ist keine Funktion: Steuerzeichentabelle {0, 9, 0Ah, 0Dh} + Sprungziele von panel_draw
 1751:04A2  panel_draw_dimmed      void __cdecl16far panel_draw_dimmed(void)  # Leiste (Bild bei y 0x8C) + 8 Gegenstände ab DS:1663, Streifen y 0x80..0x8B schwarz, Bereich y 0x80..0xC7 mit Bit 7 (abgedunkelte Palettenhälfte)
-1751:057D  panel_mode_set         void __cdecl16far panel_mode_set(int mode)
-1751:05D6  panel_reset            void __cdecl16far panel_reset(void)
-1751:0635  panel_hide             void __cdecl16far panel_hide(void)  # UNVERIFIED
-1751:0655  panel_show             void __cdecl16far panel_show(int mode)  # UNVERIFIED
+1751:057D  panel_mode_set         void __cdecl16far panel_mode_set(int mask)  # dimmen, Palettenvariante 0
+1751:05D6  panel_reset            void __cdecl16far panel_reset(int mask)  # dimmen + aussetzen, Palettenvariante 1
+1751:0635  panel_hide             void __cdecl16far panel_hide(int mask)
+1751:0655  panel_show             void __cdecl16far panel_show(int mask)  # nach 3 Bildern ungedimmt/sichtbar
 1751:0673  panel_hit              int __cdecl16far panel_hit(void)  # Ereignis DS:19A6 auf Leiste abbilden
-1751:06A4  inv_item_at            # UNVERIFIED
-1751:07BF  panel_cursor_to        # UNVERIFIED
-1751:089B  inv_hit                # UNVERIFIED
+# 1751:06A4 ist keine Funktion (Fall in panel_hit)
+# 1751:07BF ist keine Funktion (Fall in panel_hit: Zeiger auf Zone setzen)
+1751:089B  inv_hit                int __cdecl16far inv_hit(void)  # Gegenstand unter Zone DS:19B8 (Code 11Eh..125h), Verb ~(Code-100h) für 101h..113h, sonst 0; -1 wenn gedimmt/versteckt
 1751:090E  inv_add                void __cdecl16far inv_add(int item)
 1751:099D  inv_remove             void __cdecl16far inv_remove(int item)
 1751:0A43  inv_replace            void __cdecl16far inv_replace(int old, int neu)
-1751:0A58  inv_scroll             # UNVERIFIED
+1751:0A58  inv_scroll             int __cdecl16far inv_scroll(int item)  # Fächer so verschieben, dass item sichtbar ist
 1751:0ACD  inv_has                int __cdecl16far inv_has(int item)
-1751:0B06  panel_text             void __cdecl16far panel_text(char *s)  # Statuszeile
-1751:0B93  panel_text_clear       void __cdecl16far panel_text_clear(void)
+1751:0B06  panel_text             char * __cdecl16far panel_text(char *s, int align)  # Statuszeile 330B:0132; align 0 links, 2 rechts, sonst Mitte
+# 1751:0B93 ist keine Funktion (totes jmp im switch von panel_text)
 
 # ---- Modul 1C5E: Optionsmenü (C)
 1C5E:0009  options_draw_frame     # UNVERIFIED

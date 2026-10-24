@@ -46,4 +46,24 @@ void Xp01::pal_ramp_apply(FarPtr src, FarPtr dst, std::uint16_t count)
     } while (--cx);
 }
 
+// orig: XP01 12AF:0217 pal_ramp_apply3(src, dst, r, g, b, count) – like pal_ramp_apply with
+// one ramp per channel (ramp numbers are not checked).
+void Xp01::pal_ramp_apply3(FarPtr src, FarPtr dst, std::uint16_t r, std::uint16_t g, std::uint16_t bl,
+                           std::uint16_t count)
+{
+    if (count == 0)
+        return;
+    const std::uint16_t seg = core::ghidra_seg(0x12AF);
+    const FarPtr t[3] = {{static_cast<std::uint16_t>(kRamps + (r << 6)), seg},
+                         {static_cast<std::uint16_t>(kRamps + (g << 6)), seg},
+                         {static_cast<std::uint16_t>(kRamps + (bl << 6)), seg}};
+    std::uint16_t i = 0;
+    do {
+        for (const FarPtr& ramp : t) {
+            setb(dst, i, b(ramp, b(src, i)));
+            ++i;
+        }
+    } while (--count);
+}
+
 } // namespace bifi::engine
