@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -143,6 +144,26 @@ public:
     void copy_rect_mark(FarPtr src, FarPtr dst, std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2326
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
 
+    // ---- palette: 10D7 (DAC), 1104 (shadow DS:19E8), 12AF (ramps CS:00A0) ----
+    void vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count);             // 10D7:0008
+    void pal_scale(FarPtr src, FarPtr dst, std::uint16_t count, std::uint16_t factor);      // 10D7:002B
+    void pal_set(FarPtr rgb, std::uint16_t start, std::uint16_t count);                     // 1104:08D1
+    void pal_load(FarPtr p);                                                                // 1104:090E
+    void pal_ramp_build(std::uint16_t ramp, std::uint16_t start, std::uint16_t n);          // 12AF:01A0
+    void pal_ramp_apply(FarPtr src, FarPtr dst, std::uint16_t count);                       // 12AF:01EF
+
+    // ---- 1DE4: image effects ----
+    std::uint16_t rect_lerp(FarPtr r, std::uint16_t t);                                     // 1DE4:004E
+    void span_image_blit(FarPtr img, FarPtr surf);                                          // 1DE4:00A0
+    void checker_fill(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr surf); // 1DE4:00D7
+    void rect_set_bit7(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr surf); // 1DE4:0123
+    void image_to_grey(FarPtr rgb, std::uint16_t base, FarPtr src, FarPtr dst);             // 1DE4:0158
+    void image_mosaic(FarPtr src, FarPtr dst, std::uint16_t bw, std::uint16_t bh);          // 1DE4:01B7
+    void image_add_rect(FarPtr img, std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h,
+                        std::uint8_t delta);                                                // 1DE4:0258
+    void copy_band_interlaced(FarPtr src, FarPtr dst, std::uint16_t w);                     // 1DE4:0289
+    void clear_band_interlaced(FarPtr dst, std::uint16_t w);                                // 1DE4:02EA
+
     // ---- 2B72: drawing surface (state CS:02EE far pixels, CS:02F2 w/pitch, CS:02F4 h) ----
     void surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr dst); // 2B72:0008
     void surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img);                     // 2B72:0048
@@ -161,6 +182,7 @@ public:
 
     // ---- hardware waits: the platform (core::Machine) lets virtual time pass; the
     // differential tests install the same stubs on both sides ----
+    std::array<std::uint8_t, 768> dac{}; // VGA DAC (6-bit RGB), written through ports 3C8h/3C9h
     std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
     std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
     void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965

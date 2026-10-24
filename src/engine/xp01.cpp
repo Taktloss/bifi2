@@ -146,6 +146,24 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     };
     p["2B72:0224"] = [this](const auto& a) { surf_set(fp(a, 0)); return 0u; };
     p["2B72:026A"] = [this, b8](const auto& a) { surf_frame_rect(a.at(0), a.at(1), a.at(2), a.at(3), b8(a, 4)); return 0u; };
+    p["10D7:0008"] = [this](const auto& a) { vga_set_palette(fp(a, 0), a.at(2), a.at(3)); return 0u; };
+    p["10D7:002B"] = [this](const auto& a) { pal_scale(fp(a, 0), fp(a, 2), a.at(4), a.at(5)); return 0u; };
+    p["1104:08D1"] = [this](const auto& a) { pal_set(fp(a, 0), a.at(2), a.at(3)); return 0u; };
+    p["1104:090E"] = [this](const auto& a) { pal_load(fp(a, 0)); return 0u; };
+    p["12AF:01A0"] = [this](const auto& a) { pal_ramp_build(a.at(0), a.at(1), a.at(2)); return 0u; };
+    p["12AF:01EF"] = [this](const auto& a) { pal_ramp_apply(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["1DE4:004E"] = [this](const auto& a) { return static_cast<std::uint32_t>(rect_lerp(fp(a, 0), a.at(2))); };
+    p["1DE4:00A0"] = [this](const auto& a) { span_image_blit(fp(a, 0), fp(a, 2)); return 0u; };
+    p["1DE4:00D7"] = [this](const auto& a) { checker_fill(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
+    p["1DE4:0123"] = [this](const auto& a) { rect_set_bit7(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
+    p["1DE4:0158"] = [this](const auto& a) { image_to_grey(fp(a, 0), a.at(2), fp(a, 3), fp(a, 5)); return 0u; };
+    p["1DE4:01B7"] = [this](const auto& a) { image_mosaic(fp(a, 0), fp(a, 2), a.at(4), a.at(5)); return 0u; };
+    p["1DE4:0258"] = [this](const auto& a) {
+        image_add_rect(fp(a, 0), a.at(2), a.at(3), a.at(4), a.at(5), static_cast<std::uint8_t>(a.at(6)));
+        return 0u;
+    };
+    p["1DE4:0289"] = [this](const auto& a) { copy_band_interlaced(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["1DE4:02EA"] = [this](const auto& a) { clear_band_interlaced(fp(a, 0), a.at(2)); return 0u; };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };

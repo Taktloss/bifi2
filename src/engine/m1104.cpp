@@ -492,4 +492,27 @@ FarPtr Xp01::cmdline_option(FarPtr name, std::uint16_t mode)
     return {};
 }
 
+// orig: XP01 1104:08D1 pal_set(rgb, start, count) – DAC and shadow palette DS:19E8.
+void Xp01::pal_set(FarPtr rgb, std::uint16_t start, std::uint16_t count)
+{
+    vga_set_palette(rgb, start, count);
+    mem_copy(rgb, {static_cast<std::uint16_t>(0x19E8 + start * 3), ds.seg()}, static_cast<std::uint16_t>(count * 3));
+}
+
+// orig: XP01 1104:090E pal_load(p) – {start, count (0 = 256), rgb[count]}; a block that lies
+// completely in 0..0x7F is also written through ramp 0 to start + 0x80 (local bp-180h).
+void Xp01::pal_load(FarPtr p)
+{
+    const FarPtr dim{0x0700, core::kScratchSeg};
+    std::uint16_t start = b(p), count = b(p, 1);
+    p.off += 2;
+    if (count == 0)
+        count = 0x100;
+    pal_set(p, start, count);
+    if (static_cast<std::int16_t>(start + count) <= 0x80) {
+        pal_ramp_apply(p, dim, count);
+        pal_set(dim, static_cast<std::uint16_t>(start + 0x80), count);
+    }
+}
+
 } // namespace bifi::engine

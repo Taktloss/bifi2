@@ -23,7 +23,8 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 from emu import Emu  # noqa: E402
-from unicorn import UC_HOOK_CODE  # noqa: E402
+from unicorn import UC_HOOK_CODE, UC_HOOK_INSN  # noqa: E402
+from unicorn.x86_const import UC_X86_INS_IN, UC_X86_INS_OUT  # noqa: E402
 from unicorn.x86_const import (UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,  # noqa: E402
                                UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FLAGS, UC_X86_REG_SS,
                                UC_X86_REG_SP, UC_X86_REG_CS, UC_X86_REG_IP)
@@ -245,6 +246,59 @@ class Xp01Diff:
         self.fatal = None
         fe = self.emu.seg(0x1104) * 16 + 0x084E
         self.emu.uc.hook_add(UC_HOOK_CODE, self._fatal_hook, begin=fe, end=fe)
+        # VGA ports: DAC (3C7/3C8/3C9) is compared like memory; 3DAh toggles bit 3 on every
+        # read, so each retrace wait (2B72:0130) ends after two reads.
+        self.dac = bytearray(768)
+        self.dac_w = self.dac_r = 0
+        self.retrace = 0
+        self.emu.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
+        self.emu.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
+        # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
+        # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
+        self.stubs = {}
+        self.stub("29C8:1965", self._watchdog)
+
+    def stub(self, addr, fn):
+        sg, of = (int(x, 16) for x in addr.split(":"))
+        lin = self.emu.seg(sg) * 16 + of
+        self.stubs[lin] = fn
+        self.emu.uc.hook_add(UC_HOOK_CODE, self._stub_hook, begin=lin, end=lin)
+
+    def _stub_hook(self, uc, address, size, user):
+        ax = self.stubs[address]() or 0
+        ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
+        ret_ip, ret_cs = struct.unpack("<HH", bytes(uc.mem_read(ss * 16 + sp, 4)))
+        uc.reg_write(UC_X86_REG_AX, ax)
+        uc.reg_write(UC_X86_REG_SP, sp + 4)
+        uc.reg_write(UC_X86_REG_CS, ret_cs)
+        uc.reg_write(UC_X86_REG_IP, ret_ip)
+
+    def _watchdog(self):
+        ds = self.emu.dgroup
+        v = struct.unpack("<H", bytes(self.emu.uc.mem_read(ds * 16 + 0x1CF6, 2)))[0]
+        self.emu.write(ds, 0x1CF6, struct.pack("<H", (v + 1) & 0xFFFF))
+        return 0
+
+    def _in(self, uc, port, size, user):
+        if port == 0x3DA:
+            self.retrace ^= 8
+            return self.retrace
+        if port == 0x3C9:
+            v = self.dac[self.dac_r % 768]
+            self.dac_r = (self.dac_r + 1) % 768
+            return v
+        raise RuntimeError("IN %04Xh" % port)
+
+    def _out(self, uc, port, size, value, user):
+        if port == 0x3C8:
+            self.dac_w = (value & 0xFF) * 3
+        elif port == 0x3C7:
+            self.dac_r = (value & 0xFF) * 3
+        elif port == 0x3C9:
+            self.dac[self.dac_w % 768] = value & 0x3F
+            self.dac_w = (self.dac_w + 1) % 768
+        else:
+            raise RuntimeError("OUT %04Xh, %02X" % (port, value))
 
     def _fatal_hook(self, uc, address, size, user):
         ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
@@ -283,7 +337,7 @@ class Xp01Diff:
         before = self.emu.snapshot(MEM)
         src = os.path.join(self.tmp, "in.bin")
         dst = os.path.join(self.tmp, "out.bin")
-        open(src, "wb").write(before)
+        open(src, "wb").write(before + bytes(self.dac))
         self.dos.reset()
         r_orig = []
         cmd = [PROBE, "call", src, dst]
@@ -304,7 +358,7 @@ class Xp01Diff:
                 masks[i] = FATAL_MASK
                 break
             r_orig.append((dx << 16) | ax)
-        after = self.emu.snapshot(MEM)
+        after = self.emu.snapshot(MEM) + bytes(self.dac)
         env = dict(os.environ, BIFI_DATA=DATA)
         out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
         self.cases += 1
@@ -326,6 +380,11 @@ class Xp01Diff:
             if after[a:a + 4096] != mine[a:a + 4096]:
                 diff += [i for i in range(a, a + 4096)
                          if after[i] != mine[i] and not any(lo <= i < hi for lo, hi in SKIP)]
+        mine_dac = mine[MEM:MEM + 768].ljust(768, b"\0")
+        if after[MEM:] != mine_dac:
+            bad = [i for i in range(768) if after[MEM + i] != mine_dac[i]]
+            print("%s %s: DAC weicht ab ab Eintrag %d" % (calls[0][0], label, bad[0] // 3))
+            diff.append(MEM + bad[0])
         bad_ret = [i for i in range(len(r_orig))
                    if (r_orig[i] ^ r_port[i]) & masks[i] or (r_orig[i] == -1) != (r_port[i] == -1)]
         ok = not diff and not bad_ret

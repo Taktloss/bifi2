@@ -94,4 +94,36 @@ void Xp01::mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n)
         mem.b(t.linear() + lo - 1) = mem.b(s.linear() + lo - 1);
 }
 
+// orig: XP01 10D7:0008 vga_set_palette(rgb, start, count) – port 3C8h = start, then 3·count
+// bytes to 3C9h (the DAC keeps 6 bits and wraps after entry 255).
+void Xp01::vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count)
+{
+    std::uint16_t cx = static_cast<std::uint16_t>(count * 3);
+    unsigned idx = (start & 0xFF) * 3u;
+    for (std::uint16_t i = 0; i < cx; ++i) {
+        dac[idx] = b(rgb, i) & 0x3F;
+        idx = (idx + 1) % 768;
+    }
+}
+
+// orig: XP01 10D7:002B pal_scale(src, dst, count, factor) – v·f/256 rounded over bit 7,
+// at most 63; a product above 0xFFFF gives 63; f = 0 clears. A count of 0 runs the
+// "dec cx / jne" loop 65536 times as in the original.
+void Xp01::pal_scale(FarPtr src, FarPtr dst, std::uint16_t count, std::uint16_t factor)
+{
+    std::uint16_t cx = static_cast<std::uint16_t>(count * 3);
+    if (factor == 0) {
+        for (std::uint16_t i = 0; i < cx; ++i)
+            setb(dst, i, 0);
+        return;
+    }
+    std::uint16_t i = 0;
+    do {
+        std::uint32_t prod = static_cast<std::uint32_t>(b(src, i)) * factor;
+        std::uint32_t v = prod > 0xFFFF ? 0x3F : (prod >> 8) + ((prod >> 7) & 1);
+        setb(dst, i, static_cast<std::uint8_t>(v < 0x3F ? v : 0x3F));
+        ++i;
+    } while (--cx);
+}
+
 } // namespace bifi::engine

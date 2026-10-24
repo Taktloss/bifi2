@@ -198,9 +198,11 @@ int probe_surface(const char* path)
 int probe_call(int argc, char** argv)
 {
     bifi::core::DosMemory mem;
+    std::array<std::uint8_t, 768> dac{};
     {
         std::ifstream f(argv[2], std::ios::binary);
         f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+        f.read(reinterpret_cast<char*>(dac.data()), dac.size()); // VGA DAC after the memory
     }
     std::unique_ptr<bifi::core::Vfs> vfs;
     std::unique_ptr<bifi::core::Dos> dos;
@@ -211,6 +213,10 @@ int probe_call(int argc, char** argv)
         dos = std::make_unique<bifi::core::Dos>(mem, *vfs);
     }
     bifi::engine::Xp01 x(mem, dos.get());
+    x.dac = dac;
+    // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
+    // pass (DS:1CF6 += 1); the retrace wait returns at once.
+    x.hw_watchdog = [&x] { x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1)); };
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
         std::vector<std::uint16_t> args;
@@ -233,6 +239,7 @@ int probe_call(int argc, char** argv)
     }
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+    o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());
     return 0;
 }
 
