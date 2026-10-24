@@ -3,14 +3,14 @@
 Raumtabelle: Art 1, Aktionstabelle `3446:0000` (11 Einträge), Handler in `20BC`
 ([../rooms.md](../rooms.md)). Objekte: Zone/Sprite **0x81** (Figur A, Sprecher 1–2),
 Zone **0xA6** (Figur B, Sprecher 3). Gegenstände als Nummern (Inventar `1751`).
-Dialogbäume als Raum-DLG-Nummern (`dlg_say`). Variablen: [../gamevars.md](../gamevars.md).
+Alle Nummern hexadezimal (die Handlernamen `room04_act_v9_o21_o129` zählen dezimal: 21 = 0x15, 129 = 0x81, 166 = 0xA6). Dialogbäume als Raum-DLG-Nummern (`dlg_say`). Variablen: [../gamevars.md](../gamevars.md).
 Verben: [../verbs.md](../verbs.md#verbnummern). Ereignisse: [../dialog_events.md](../dialog_events.md).
 
 ## Variablen
 | Var | Bedeutung (aus dem Code) |
 |---|---|
 | `2B98` | in diesem Besuch schon mit A gesprochen (bei Betreten 0) |
-| `2B99` | Zustand A: 0 Anfang, 1 nach Ereignis 3, 2 nach Übergabe von Gegenstand 21 |
+| `2B99` | Zustand A: 0 Anfang, 1 nach Ereignis 3, 2 nach Übergabe von Gegenstand 0x15 |
 | `2B9A` | Dialogzähler Gespräch mit A (Bäume 0–6); 0 = noch nie mit A gesprochen (löst beim Betreten das Gespräch aus) |
 | `2BD1` | Fortschritt mit B, zugleich Dialogzähler (0–2 Einleitung, 3–9 Handlung) |
 
@@ -31,9 +31,9 @@ Verben: [../verbs.md](../verbs.md#verbnummern). Ereignisse: [../dialog_events.md
 |---|---|---|
 | `00AB` | ansehen 0x81 | Baum 0x0D (`2B99 < 2`) bzw. 0x0E |
 | `00C9` | sprechen 0x81 | `2B99 ≥ 2` → Baum 0x0B; sonst wenn `2B9A > 5` oder `2B98 = 1` → zufällig Baum 6–8 (`rnd_range(6, 8)`); sonst `2B98 = 1`, nächster Baum aus 0–6 (`dlg_say_next`, Zähler `2B9A`) |
-| `0120` | geben 21 → 0x81 | `2B99 < 1` → Baum 9; dann Baum 0x0A in die Warteschlange; `2B99 = 2` |
+| `0120` | geben 0x15 → 0x81 | `2B99 < 1` → Baum 9; dann Baum 0x0A in die Warteschlange; `2B99 = 2` |
 | `0144` | geben (anderes) → 0x81 | Baum 0x0F (`2B99 < 2`) bzw. 0x10 |
-| `0162` | benutzen 21 | wird zu „geben“ (Verb 9), Rückgabe 6 = zweites Objekt wählen |
+| `0162` | benutzen 0x15 | wird zu „geben“ (Verb 9), Rückgabe 6 = zweites Objekt wählen |
 | `0173` | benutzen (beliebig) | besitzt man Objekt 1: wie oben, sonst 0 (weiter mit Standard) |
 | `000E` | sprechen 0xA6 | nach `2BD1` (Sprungtabelle `20BC:0087`): 0–2 → nächster aus Bäumen 0x11–0x13; 3, 5–7 → nächster aus 0x11, 0x12, 0x13, 0x14, 0x1A, 0x15, 0x16, 0x17 (Zähler läuft mit, bleibt bei 7); 4, 9 → Baum 0x1A; 8 → Baum 0x18 (hat 0x29) bzw. 0x19 (hat 0x2A) |
 | `009B` | geben → 0xA6 | Baum 0x1B |
