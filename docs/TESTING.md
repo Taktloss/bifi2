@@ -32,6 +32,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_m1060_opts_vs_original.py` | `1060:05BA/067C/06C7`, `1104:0E6C`, `3044:010E/0272` | `engine/m1060.cpp` u. a. | versteckte Schalter, argv-Suche |
 | `test_m1ec8_vs_original.py` | `1EC8`, `1000:0290` | `engine/m1ec8.cpp` | Geräusch-Slots global/Raum |
 | `test_init_vs_original.py` | `1060:02CF` | `engine/m1060.cpp` | Ressourcen beim Start (ohne Entwicklerzweig) |
+| `test_room_load_vs_original.py` | `12D5:010A`, `12AF:0000`, `1C59`, `1F48:082B` | `engine/m12d5.cpp` | alle Räume, Wechsel in Raumarten 2/4/7 |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
@@ -44,7 +45,8 @@ Rückgabewerte. DOS-Dateidienste: im Emulator ein INT-21h-Nachbau mit gleicher S
 Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt ab 6800h.
 `fatal_exit` (`1104:084E`) beendet im Emulator den Lauf (Haltepunkt), im Port wirft es
 `FatalExit`; near-Funktionen (Liste `NEAR`) bekommen eine near-Rücksprungadresse
-`seg:FFFEh`, an der die Emulation anhält. Verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
+`seg:FFFEh`, an der die Emulation anhält. Der Pseudoaufruf `POKE:0000 (seg, off, wert)`
+schreibt zwischen zwei Aufrufen ein Wort in beide Speicher (z. B. Raumnummer). Verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne

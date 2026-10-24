@@ -106,6 +106,16 @@ public:
     std::uint16_t debug_flags_from_cmdline();                             // 1060:06C7 (near)
     void game_init_resources();                                           // 1060:02CF (near)
 
+    // ---- 12D5: rooms (+ helpers 12AF, 1C59, 1F48, 3076) ----
+    void room_load();                                                     // 12D5:010A
+    void room_load_devfiles(FarPtr ptrs, FarPtr sizes, FarPtr fi, std::int16_t room, FarPtr digits); // 12D5:0002 (near)
+    std::uint16_t nod_reloc(FarPtr nod);                                  // 12AF:0000
+    FarPtr song_get(std::int16_t n);                                      // 1C59:0006
+    FarPtr room_music_get(std::int16_t room);                             // 1C59:002E
+    std::uint16_t room_kind();                                            // 1F48:082B
+    FarPtr path_set_ext(FarPtr path, FarPtr ext);                         // 3076:0002
+    FarPtr path_find_ext(FarPtr s);                                       // 3076:002A
+
     // ---- 1E40: action tables ----
     void actions_set_global(FarPtr table);                                // 1E40:000C
     void actions_set_room(FarPtr table);                                  // 1E40:0031
@@ -166,6 +176,9 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    FarPtr room_entry(std::int16_t room) const;
+    void room_reloc_mbx(FarPtr m);
+    void room_set_nod(FarPtr n);
     FarPtr actions_state() const;
     FarPtr sprite_state_ptr(std::uint16_t off) const;
     gfx::SpriteTarget sprite_target();

@@ -92,6 +92,13 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1EC8:0187"] = [this](const auto&) { room_samples_free(); return 0u; };
     p["1EC8:01CC"] = [this](const auto&) { global_samples_load(); return 0u; };
     p["1060:02CF"] = [this](const auto&) { game_init_resources(); return 0u; };
+    // test helper (no original function): word write between calls of a sequence
+    p["POKE:0000"] = [this](const auto& a) { mem.set16(a.at(0), a.at(1), a.at(2)); return 0u; };
+    p["12D5:010A"] = [this](const auto&) { room_load(); return 0u; };
+    p["12AF:0000"] = [this](const auto& a) { return static_cast<std::uint32_t>(nod_reloc(fp(a, 0))); };
+    p["1C59:002E"] = [this, sw](const auto& a) { return ret(room_music_get(sw(a, 0))); };
+    p["1F48:082B"] = [this](const auto&) { return static_cast<std::uint32_t>(room_kind()); };
+    p["3076:0002"] = [this](const auto& a) { return ret(path_set_ext(fp(a, 0), fp(a, 2))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

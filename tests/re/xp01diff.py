@@ -290,9 +290,13 @@ class Xp01Diff:
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]
         for i, c in enumerate(calls):
             addr, args = c[0], c[1]
-            seg, off = (int(x, 16) for x in addr.split(":"))
+            seg, off = (int(x, 16) for x in addr.split(":")) if addr != "POKE:0000" else (0, 0)
             self.fatal = None
-            ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
+            if addr == "POKE:0000":  # test helper: word write (args: runtime seg, off, value)
+                self.emu.write(args[0], args[1], struct.pack("<H", args[2] & 0xFFFF))
+                ax, dx = 0, 0
+            else:
+                ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
             cmd += ([] if i == 0 else ["--"]) + [addr] + [str(a & 0xFFFF) for a in args]
             if self.fatal is not None:
                 print("%s %s: Original endet mit fatal_exit DS:%04X" % (addr, label, self.fatal))

@@ -168,28 +168,43 @@ Animationsschritt der laufenden Figur (`sprite_anim_step` `13F7:0160` → `actor
 Animationstakt, nicht in jedem Bild.
 
 ## OMP – Überschreibungen je Raum (Korrektur 2026-10-24)
-**Früher hier falsch als „ungenutzt“ beschrieben.** `room_load` (`12D5:010A`) lädt neben der
-Speichergruppe mit den Grafikdaten (für Art 2 Eintrag 25h, Art 4 Eintrag 26h, sonst der Raum
-selbst) **immer auch die eigene Gruppe des Raums** (`DS:2D14`; bei normalen Räumen dieselbe)
-und wertet deren Teil 2 (OMP, Zeiger `DS:2D20`) aus (`12D5:05AA…0D5E`):
+**Früher hier falsch als „ungenutzt“ beschrieben.** `room_load` (`12D5:010A`, portiert in
+`src/engine/m12d5.cpp`, per `tests/re/test_room_load_vs_original.py` für alle 90 Räume
+und Wechsel innerhalb der Arten 2/4/7 ohne Abweichung) lädt zuerst die **Grundgruppe**
+(Art 2 → Eintrag 25h, Art 4 → 26h, sonst der Raum selbst; Zeiger `DS:2CF8`) und dann,
+falls verschieden, **die eigene Gruppe des Raums** (`DS:2D14`). Liefert `room_kind`
+(`1F48:082B`) einen Wert > 0 (vorheriger Raum `DS:200E` hat dieselbe Art 2/4/7), bleibt die
+Grundgruppe des vorigen Raums geladen. Art 7: dann −1 = Grundgruppe neu laden, aber ohne
+Musik/Samples vorab.
+
+Teil 2 (OMP) der eigenen Gruppe (Zeiger `DS:2D20`) wird so ausgewertet:
 ```
 +00 "OMP\0"
 +04 uint16 n        Anzahl Einträge
-+06 uint16 flags    Bit 0: Einträge auf Klickzonen (MBX) anwenden; Bit 5: auf den Wegegraphen (NOD)
-                    (weitere Bits UNVERIFIED)
-+08…+1F             im Original zur Laufzeit belegt: Zeiger auf MBX/NOD/DLG, Musik, ANI (`05CF…0628`)
++06 uint16 flags    Bit 0 (01): Einträge auf die Klickzonen der Grundgruppe anwenden,
+                            sonst MBX der eigenen Gruppe übernehmen
+                    Bit 2 (04): Raum-Samples NICHT laden   Bit 3 (08): Raummusik NICHT laden
+                    Bit 4 (10): auf Animationen anwenden, sonst eigene ANI übernehmen
+                    Bit 5 (20): auf Wegegraphen anwenden, sonst eigenen NOD übernehmen
++08…+1F             zur Laufzeit: MBX, NOD, DLG, Musik, DS:2D0C, ANI (Zeiger der Grundgruppe)
 +20 n × 0x1C Byte   Einträge
 ```
-Eintrag (Felder nach den Zugriffen; Bedeutung teils UNVERIFIED):
+Eintrag (0x1C Byte):
 | Offset | Inhalt |
 |---|---|
-| 00 | Kennung (Vergleich mit Sprite-Kennung `+13` bzw. Zonen-Kennung Low-Byte) |
-| 02 | neues Bild / neue Kennung; 0xFF = Werte aus dem Sprite übernehmen |
-| 04 | Animationsfolge (≥ 0: Folge, 0xFF: Typ 3, < 0: keine) |
-| 06 | Byte → Sprite `+1` |
-| 08/0A | Versatz x/y (auf Sprite `+4/+6` bzw. Zone `+8/+0A` addiert) |
-| 0C | far: verknüpftes Sprite (Laufzeit) |
-| 10 | far: verknüpfte Zone (Laufzeit) |
-Labyrinthzellen (Art 4): die ersten vier Einträge werden aus den Ausgängen der Raumtabelle
-(`+09…`) erzeugt (`12D5:0661…074E`), Einträge 4–7/8–11 abgeleitet (+0x8C, +0x7D0).
-Die genaue Wirkung wird beim Portieren von `room_load` 1:1 übernommen.
+| 00 | Kennung: Sprite-Eintrag der Ebenen `+13` (Byte), Zone `+10` (Low-Byte), Wegknoten `+08` (> 0), Animation `+02` (nur Animationen mit `+00 = 0`, ab Index 1) |
+| 02 | neue Kennung → Sprite `+13`, Zone `+10` Low-Byte, Knoten `+08`, Animation `+02`; 0xFF beim Sprite: Werte `+02…+0A` aus dem Sprite übernehmen (`+18`, `+1A`, `+19`, `+1C`, `+1E`) |
+| 04 | < 0: Sprite `+02 = 0`, Zone Bit 0 von `+04` aus; 0xFF: Sprite `+02 = 3`; sonst Sprite `+09 = Wert`, `+0A = +0C + Wert`, `+02 = 1`; Zone Bit 0 an |
+| 06 | Byte → Sprite `+01` |
+| 08/0A | Versatz x/y (auf Sprite `+04/+06` bzw. Zone `+08/+0A` addiert) |
+| 0C/10/14/18 | far: zugeordnetes Sprite / Zone / Wegknoten / Animation (Laufzeit, je Eintrag höchstens eines je Art) |
+Jedes Sprite der Ebenen bekommt danach `+18…+1F = 0`; Art `+12` 7/8/9 wird 0.
+Labyrinthzellen (Art 4): die Kennungen der Einträge 0–3 kommen aus den Ausgängen der
+Raumtabelle (`3181`, Raum·44h `+09…+0C`); Ausgang 0 → Einträge c, c+4 = 0, c+8 = 7D0h und
+`+04 = −1` für alle drei, sonst c+4 = Ausgang + 8Ch, c+8 = Ausgang + 7D0h.
+
+Weitere Ergebnisse von `room_load` (RDO der Grundgruppe): Kopf `DS:2CFC`, Ressourcentabelle
+`DS:2D24`, Dirty-Feld `DS:165C` (Spalten × Zeilen Byte, neu angefordert); Sprite-Einträge
+der Ebenen und Objekte bekommen `+01 = (+15 > 1)`. NOD: `nod_reloc` (`12AF:0000`, einmalig,
+Merker `+02`; Anzahl 0 liefe 65536-mal), `DS:1792 = NOD+4`, `DS:17C2 = NOD+32h`,
+`NOD+10h = DS:176E`, bei mehr als einem Graphen `NOD+3Eh = DS:179E`.
