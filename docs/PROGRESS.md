@@ -124,10 +124,22 @@
 - PSMCFG4-Felder und Treiberwahl in `sys_init`.
 - Werkzeug `tools/extract/plx.py`: prüft PLX und MDH aller 12 Stücke fehlerfrei.
 
+### Erledigt 2026-10-24 (Fortsetzung)
+- Phase 5: DMA-Ausgabe aller vier Kartenmodule, Kartentyp-Kodierung (PSMCFG4.EXE),
+  Zeilenrate der Musik im Original gemessen (8,02/s, Formel bestätigt).
+- `segdis`: benannte Handler als Einstiege, Sprungtabellen erst nach bekanntem Code →
+  Raummodule vollständig dekodiert (vorher fehlten Handler); RNG-Aufrufer jetzt 79.
+- Verbnummern belegt; Dialogereignis-Schnittstelle + globale Vorverarbeitung
+  (`dialog_events.md`); Spielvariablen-Zugriffstabelle (`gamevars.md`, `gamevars.py`).
+- Raum 4 und 5 inhaltlich (`docs/modules/rooms/`) als Vorlage.
+- Engine fertig benannt (außer Laufzeitbibliothek/Startcode): 1284 Rolltext, 1B7E
+  Einblendeffekte/Text/Speicherverfolgung, 180C Dialog-Eingabe/Menü, 19B6, 15DC, 1FE3,
+  1F48, 13F7, 2EA0. Wegesystem: Bewegung je Bild exakt (`walk_advance`).
+- Werkzeug `tools/re/compact.py` (kompakte Listings).
+
 ### Nächste Schritte
-1. Phase 5 Rest: Ausgabe der DMA-Module (Rate je Kartentyp, Puffer, Stereo-Zuordnung),
-   Module 1/2/4 gegen 3 abgleichen, Feld `+1` der MDH-Einträge, Kartentyp-Kodierung in
-   PSMCFG4.EXE; Messung Zeilenrate/Mischung im Original (DOSBox-X).
-2. Raummodule inhaltlich (Variablen `DS:2B98…` benennen) → GAMELOGIC.md.
-3. Restliche kleine Module (`1284`, `3122`, `2FB8`, Rest `1B7E`/`180C`/`19B6`).
-4. Vor Phase 6 Architektur mit Nutzer abstimmen.
+1. Phase 6 (Architektur) mit dem Nutzer abstimmen – Analyse ist so weit, dass portiert
+   werden kann; Raumhandler werden beim Portieren direkt aus den Listings übertragen
+   (Raum-Doku nach Vorlage 4/5 dabei ergänzen).
+2. Offen, aber nicht blockierend: Inventar/Leiste `1751` als Doku, XP00-Ablauf (Intro,
+   Menü, Übergabe an XP01), Stereo-Zuordnung DMA3, Feinheiten Dialog-Ereignistypen 1/3.
