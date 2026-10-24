@@ -1,7 +1,7 @@
 # Raum 4 (Modul `20BC`)
 
 Raumtabelle: Art 1, Aktionstabelle `3446:0000` (11 Einträge), Handler in `20BC`
-([../rooms.md](../rooms.md)). Objekte: Zone/Sprite **0x81** (Figur A, Sprecher 1–2),
+([../rooms.md](../rooms.md)). Objekte: Zone/Sprite **0x81** (Figur A),
 Zone **0xA6** (Figur B, Sprecher 3). Gegenstände als Nummern (Inventar `1751`).
 Alle Nummern hexadezimal (die Handlernamen `room04_act_v9_o21_o129` zählen dezimal: 21 = 0x15, 129 = 0x81, 166 = 0xA6). Dialogbäume als Raum-DLG-Nummern (`dlg_say`). Variablen: [../gamevars.md](../gamevars.md).
 Verben: [../verbs.md](../verbs.md#verbnummern). Ereignisse: [../dialog_events.md](../dialog_events.md).
