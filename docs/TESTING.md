@@ -27,6 +27,8 @@ cmake --build build && tests/re/run_all.sh
 | `test_m10d7_306f_vs_original.py` | `10D7`, `306F` | `engine/m10d7.cpp`, `m306f.cpp` | Relokation, Kopien, Vergleiche |
 | `test_m2ff3_vs_original.py` | `2FF3`, `3017` | `engine/m2ff3.cpp` | Dateien öffnen/lesen/positionieren, Fehler |
 | `test_m1104_vs_original.py` | `1104`, `3044`, `2E84` | `engine/m1104.cpp`, `m3044.cpp` | Pfade, FGROUP, Räume laden, entpacken |
+| `test_res_vs_original.py` | `1104:0AE4…`, `206F` | `engine/m1104.cpp` | Ressourcen laden (echte Dateien) |
+| `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
 ### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)
 Original (Unicorn) und Port (`bifi_probe call …`) laufen auf **demselben Speicherabbild**
@@ -35,6 +37,8 @@ Speicher** verglichen (ohne Emulator-Stapel/Arbeitsbereich 9000h–9FFFh), dazu 
 Rückgabewerte. DOS-Dateidienste: im Emulator ein INT-21h-Nachbau mit gleicher Semantik wie
 `core/dos.cpp`. Speicheranforderungen (`307D`) gehen in beiden an denselben deterministischen
 Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt ab 6800h.
+`fatal_exit` (`1104:084E`) beendet im Emulator den Lauf (Haltepunkt), im Port wirft es
+`FatalExit`; verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne

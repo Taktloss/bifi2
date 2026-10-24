@@ -60,6 +60,15 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:1045"] = [this](const auto& a) { return static_cast<std::uint16_t>(file_exists(fp(a, 0))); };
     p["206F:0092"] = [this](const auto& a) { return ret(res_load(fp(a, 0), fp(a, 2))); };
     p["206F:006C"] = [this](const auto& a) { return ret(res_load_tmp(fp(a, 0), fp(a, 2))); };
+    auto sdw = [](const auto& a, std::size_t i) { return static_cast<std::int32_t>(dw(a, i)); };
+    p["1E5C:0009"] = [this](const auto& a) {
+        p2l_open(static_cast<std::int16_t>(a.at(0)), static_cast<std::int16_t>(a.at(1)));
+        return 0u;
+    };
+    p["1E5C:0119"] = [this](const auto&) { p2l_close(); return 0u; };
+    p["1E5C:0191"] = [this, sdw](const auto& a) { return ret(p2l_get_b(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
+    p["1E5C:0210"] = [this, sdw](const auto& a) { return ret(p2l_get_a(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
+    p["1E5C:028F"] = [this, sdw](const auto& a) { return ret(p2l_get_song(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

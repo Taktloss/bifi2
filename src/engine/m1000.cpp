@@ -1,0 +1,43 @@
+// Bi-Fi 2 source port – XP01 segment 1000 (Turbo C runtime helpers used by ported code).
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "engine/xp01.h"
+
+namespace bifi::engine {
+
+namespace {
+
+FarPtr huge_add(FarPtr p, std::uint32_t v)
+{
+    std::uint32_t sum = static_cast<std::uint32_t>(p.off) + (v & 0xFFFF);
+    auto seg = static_cast<std::uint16_t>(p.seg + (sum >> 16 ? 0x1000 : 0));
+    seg = static_cast<std::uint16_t>(seg + ((v >> 16 & 0xF) << 12)); // only the low nibble of the high word
+    seg = static_cast<std::uint16_t>(seg + ((sum & 0xFFFF) >> 4));
+    return {static_cast<std::uint16_t>(sum & 0xF), seg};
+}
+
+FarPtr huge_sub(FarPtr p, std::uint32_t v)
+{
+    auto lo = static_cast<std::uint16_t>(v);
+    auto diff = static_cast<std::uint16_t>(p.off - lo);
+    auto seg = static_cast<std::uint16_t>(p.seg - (p.off < lo ? 0x1000 : 0));
+    seg = static_cast<std::uint16_t>(seg - ((v >> 16 & 0xF) << 12));
+    seg = static_cast<std::uint16_t>(seg + (diff >> 4));
+    return {static_cast<std::uint16_t>(diff & 0xF), seg};
+}
+
+} // namespace
+
+// orig: XP01 1000:02F2 huge_add_assign (Turbo C PADA@) – *p += v, result normalised; a
+// negative v goes to the subtraction path (and vice versa in 1000:0336).
+FarPtr Xp01::huge_add_assign(FarPtr p, std::int32_t v)
+{
+    return v < 0 ? huge_sub(p, 0u - static_cast<std::uint32_t>(v)) : huge_add(p, static_cast<std::uint32_t>(v));
+}
+
+// orig: XP01 1000:0336 huge_sub_assign (Turbo C PSBA@)
+FarPtr Xp01::huge_sub_assign(FarPtr p, std::int32_t v)
+{
+    return v < 0 ? huge_add(p, 0u - static_cast<std::uint32_t>(v)) : huge_sub(p, static_cast<std::uint32_t>(v));
+}
+
+} // namespace bifi::engine

@@ -30,7 +30,16 @@ Ist `gespeichert < entpackt`, ist der Eintrag RIB-gepackt.
 4. Offsets laufen in einer 32-Bit-Zählung mit (`1000:02F2`, Far-Zeiger-Normalisierung).
 
 Ohne Musik (`DS:1F28 = 0`) liefern die Funktionen 0; ohne Samples (`DS:1F26 = 0`)
-wird nur das Stück ohne Samples geladen (`1E5C:049A`, UNVERIFIED Einzelheiten).
+liefert `p2l_get_song` über `1E5C:049A` **nur den PLX-Teil**: Stückkopf in einen
+temporären Puffer laden, `+34` lesen, Puffer freigeben, Eintrag B laden (Größenprüfung
+gegen `max` wie bei B).
+
+Weitere Eigenheiten (per Differenztest `tests/re/test_p2l_vs_original.py` bestätigt):
+- Tabelle B hat `anzahl = 0` → `p2l_get_b` bricht bei eingeschalteter Musik **immer** mit
+  `DS:0AD8` ab; PLX-Daten kommen nur über Musikstücke.
+- Gelesen wird in Stücken zu 0x6400 Byte; der Zielzeiger läuft per Huge-Addition
+  (`1000:02F2`, Turbo C `PADA@`) normalisiert weiter.
+- `p2l_close` gibt die drei Tabellen frei (`307D:0840`), setzt die Zeiger aber nicht zurück.
 
 ## Stückkopf „MTCVTS“ (Tabelle C, geprüft an allen 12 Einträgen)
 ```

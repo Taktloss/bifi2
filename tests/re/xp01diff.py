@@ -143,6 +143,7 @@ class Dos:
 
 
 SCRATCH = 0x9F00
+FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 HEAP_START = 0x3060
 TEST_BUFFERS = 0x6800
 
@@ -235,6 +236,15 @@ class Xp01Diff:
                       (seg307d, 0x0840): "free"}
         for (sg, of) in self.hooks:
             self.emu.uc.hook_add(UC_HOOK_CODE, self._heap_hook, begin=sg * 16 + of, end=sg * 16 + of)
+        # fatal_exit (1104:084E) ends the program: stop there (the port throws FatalExit).
+        self.fatal = None
+        fe = self.emu.seg(0x1104) * 16 + 0x084E
+        self.emu.uc.hook_add(UC_HOOK_CODE, self._fatal_hook, begin=fe, end=fe)
+
+    def _fatal_hook(self, uc, address, size, user):
+        ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
+        self.fatal = struct.unpack("<H", bytes(uc.mem_read(ss * 16 + sp + 4, 2)))[0]
+        uc.emu_stop()
 
     def _heap_hook(self, uc, address, size, user):
         cs, ip = uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP)
@@ -276,12 +286,18 @@ class Xp01Diff:
         for i, c in enumerate(calls):
             addr, args = c[0], c[1]
             seg, off = (int(x, 16) for x in addr.split(":"))
+            self.fatal = None
             ax, dx = self.emu.call_far(self.emu.seg(seg), off, args)
-            r_orig.append((dx << 16) | ax)
             cmd += ([] if i == 0 else ["--"]) + [addr] + [str(a & 0xFFFF) for a in args]
+            if self.fatal is not None:
+                print("%s %s: Original endet mit fatal_exit DS:%04X" % (addr, label, self.fatal))
+                r_orig.append(-1)
+                masks[i] = FATAL_MASK
+                break
+            r_orig.append((dx << 16) | ax)
         after = self.emu.snapshot(MEM)
         env = dict(os.environ, BIFI_DATA=DATA)
-        out = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
         self.cases += 1
         if out.returncode != 0:
             self.failures += 1
@@ -291,14 +307,17 @@ class Xp01Diff:
         if "fatal" in out.stdout:
             print("%s %s: Port endet mit fatal_exit: %s" % (calls[0][0], label, out.stderr.strip()))
         r_port = [int(x, 16) if x != "fatal" else -1 for x in out.stdout.split()]
-        r_port += [-1] * (len(calls) - len(r_port))
+        r_port += [-1] * (len(r_orig) - len(r_port))
+        r_port = r_port[:len(r_orig)]
+        masks = [m if r_orig[i] != -1 else FATAL_MASK for i, m in enumerate(masks[:len(r_orig)])]
         diff = []
         for a in range(0, MEM, 4096):
             if any(lo <= a < hi for lo, hi in SKIP):
                 continue
             if after[a:a + 4096] != mine[a:a + 4096]:
                 diff += [i for i in range(a, a + 4096) if after[i] != mine[i]]
-        bad_ret = [i for i in range(len(calls)) if (r_orig[i] ^ r_port[i]) & masks[i]]
+        bad_ret = [i for i in range(len(r_orig))
+                   if (r_orig[i] ^ r_port[i]) & masks[i] or (r_orig[i] == -1) != (r_port[i] == -1)]
         ok = not diff and not bad_ret
         if diff:
             print("%s %s: %d Speicherabweichungen, erste bei %05X (Original %02X, Port %02X)" % (

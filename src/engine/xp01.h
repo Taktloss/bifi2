@@ -82,6 +82,21 @@ public:
     std::uint32_t memgroup_size(FarPtr table, std::uint16_t i);           // 1104:172F
     FarPtr memgroup_get(FarPtr table, std::uint16_t i, FarPtr buf, std::uint32_t max); // 1104:175E
     std::uint16_t memgroup_reloc(FarPtr table);                            // 1104:17A5
+    // ---- 1000: Turbo C runtime ----
+    static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
+    static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
+
+    // ---- 1E5C: PSMP2L.DAT ----
+    void p2l_open(std::int16_t music, std::int16_t samples);              // 1E5C:0009
+    void p2l_close();                                                     // 1E5C:0119
+    void p2l_free(FarPtr p);                                              // 1E5C:0176
+    FarPtr p2l_get_b(std::int32_t idx, FarPtr buf, std::int32_t max);     // 1E5C:0191
+    FarPtr p2l_get_a(std::int32_t idx, FarPtr buf, std::int32_t max);     // 1E5C:0210
+    FarPtr p2l_get_song(std::int32_t idx, FarPtr buf, std::int32_t max);  // 1E5C:028F
+    FarPtr p2l_get_c2(std::int32_t idx, FarPtr buf, std::int32_t max);    // 1E5C:049A
+    FarPtr p2l_load_entry(FarPtr entry, FarPtr buf);                      // 1E5C:056C
+    FarPtr p2l_read_at(std::uint32_t pos, std::uint32_t size, FarPtr buf, std::uint32_t alloc); // 1E5C:05E2
+
     void file_load(FarPtr fileinfo);                                      // 1104:0AE4
     void fileinfo_alloc(FarPtr p, std::uint32_t size);                    // 1104:0C81
     void fileinfo_free(FarPtr p);                                         // 1104:0CAB
@@ -108,6 +123,8 @@ public:
     FarPtr mem_alloc_fill(std::uint16_t size) { return heap.alloc_fill(size); }       // 307D:0790
     FarPtr mem_alloc_huge_fill(std::uint32_t size) { return heap.alloc_huge_fill(size); } // 307D:07D0
     int mem_free(FarPtr p) { return heap.free(p); }                                   // 307D:0720
+    // UNVERIFIED: difference between the two free entry points not analysed yet.
+    int mem_free2(FarPtr p) { return heap.free(p); }                                  // 307D:0840
     std::uint32_t mem_max_free() const { return heap.max_free(); }                    // 307D:0870
 
     // ---- differential tests: call a ported function by name with word arguments ----
@@ -115,6 +132,8 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    FarPtr p2l_get_ab(std::uint16_t flag, std::uint16_t count, std::uint16_t tab, std::int32_t idx, FarPtr buf,
+                      std::int32_t max);
     std::map<std::string, ProbeFn> probes_;
 };
 
