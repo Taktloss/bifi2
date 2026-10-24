@@ -5,6 +5,7 @@
 //                               Target 320×200, pitch 320, prefilled with (i * 7 + case) & 0xFF.
 //   bifi_probe ramps          – pal_ramp_build for all start/n, one hex line each.
 //   bifi_probe vpit P N       – N IRQs with period P: counter block + BIOS ticks per IRQ.
+//   bifi_probe rng CASES SEED – rnd_range for each uint16 pair (lo, hi): result and state.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +13,7 @@
 #include <fstream>
 #include <vector>
 
+#include "core/rng.h"
 #include "core/vtime.h"
 #include "data/crc32.h"
 #include "gfx/palette.h"
@@ -78,6 +80,22 @@ int probe_vpit(unsigned period, unsigned irqs)
     return 0;
 }
 
+// Game RNG: for each (lo, hi) pair in CASES print result and state; state starts at SEED.
+int probe_rng(const char* path, std::uint32_t seed)
+{
+    std::ifstream f(path, std::ios::binary);
+    std::vector<std::uint8_t> in((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    bifi::core::GameRng rng;
+    rng.seed(seed);
+    for (std::size_t p = 0; p + 4 <= in.size(); p += 4) {
+        auto lo = static_cast<std::uint16_t>(in[p] | in[p + 1] << 8);
+        auto hi = static_cast<std::uint16_t>(in[p + 2] | in[p + 3] << 8);
+        unsigned v = rng.range(lo, hi);
+        std::printf("%04x %08x\n", v, rng.state());
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -86,6 +104,8 @@ int main(int argc, char** argv)
         return probe_sprite(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "ramps"))
         return probe_ramps();
+    if (argc == 4 && !std::strcmp(argv[1], "rng"))
+        return probe_rng(argv[2], static_cast<std::uint32_t>(std::strtoul(argv[3], nullptr, 0)));
     if (argc == 4 && !std::strcmp(argv[1], "vpit"))
         return probe_vpit(static_cast<unsigned>(std::strtoul(argv[2], nullptr, 0)),
                           static_cast<unsigned>(std::strtoul(argv[3], nullptr, 0)));
