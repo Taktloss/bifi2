@@ -38,7 +38,7 @@ std::optional<std::filesystem::path> locate_data(const std::optional<std::filesy
     using namespace bifi::platform;
     if (arg) {
         if (auto pak = find_pak(*arg)) {
-            cfg.data_dir = *arg;
+            cfg.data_dir = std::filesystem::absolute(*arg);
             cfg.save();
             return pak;
         }
