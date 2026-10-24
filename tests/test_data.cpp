@@ -8,6 +8,7 @@
 
 #include "data/crc32.h"
 #include "data/dosexe.h"
+#include "data/manifest.h"
 #include "data/pak.h"
 #include "test.h"
 
@@ -29,21 +30,6 @@ const PakArchive& archive()
     return a;
 }
 
-// Archive contents (docs/formats/pak.md).
-struct Expected {
-    const char* name;
-    std::uint32_t size, crc;
-};
-constexpr Expected kEntries[] = {
-    {"BIFI.DOK", 3520, 0x6a348688},           {"LIESMICH.DOK", 926, 0x68d02958},
-    {"PSMCFG4.EXE", 11175, 0xc00814b6},       {"XP00.EXE", 33031, 0x34c7034c},
-    {"XP01.EXE", 84727, 0x11361bf0},          {"RESOURCE/BFROOM.DAT", 718078, 0x444827f3},
-    {"RESOURCE/CMBMOU.DAT", 2967, 0x5bebff97}, {"RESOURCE/DIALOG.DAT", 7390, 0xc3a0c772},
-    {"RESOURCE/INTROS.DAT", 122331, 0x2f091c4c}, {"RESOURCE/PANELS.DAT", 14094, 0x8ef2f16a},
-    {"RESOURCE/PLAYER.DAT", 5025, 0x595dd5d1}, {"RESOURCE/PRGVER.DAT", 188, 0x9270b264},
-    {"RESOURCE/PSMDRV.DAT", 19235, 0x1b86acf9}, {"RESOURCE/PSMP2L.DAT", 339076, 0x13a396be},
-};
-
 } // namespace
 
 TEST("crc32 check value")
@@ -55,13 +41,8 @@ TEST("crc32 check value")
 TEST("pak lists all entries")
 {
     const auto& a = archive();
-    CHECK_EQ(a.entries().size(), std::size(kEntries));
-    for (const auto& e : kEntries) {
-        const auto* x = a.find(e.name);
-        CHECK(x != nullptr);
-        CHECK_EQ(x->size, e.size);
-        CHECK_EQ(x->crc, e.crc);
-    }
+    CHECK_EQ(a.entries().size(), pak_manifest().size());
+    CHECK_EQ(check_manifest(a), std::string());
     CHECK(a.find("resource/bfroom.dat") != nullptr); // case-insensitive
 }
 

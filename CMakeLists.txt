@@ -7,12 +7,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BIFI_BUILD_TESTS "Build unit tests" ON)
+option(BIFI_BUILD_GAME "Build the game executable (needs SDL3)" ON)
+option(BIFI_FETCH_SDL "Download and build SDL3 if no installed SDL3 is found" ON)
 
-if(MSVC)
-  add_compile_options(/W4 /permissive-)
-else()
-  add_compile_options(-Wall -Wextra -Wpedantic)
-endif()
+function(bifi_warnings target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive-)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endfunction()
 
 # Data layer: reading the user's original files (no game data is part of this project).
 add_library(bifi_data STATIC
@@ -20,8 +24,10 @@ add_library(bifi_data STATIC
   src/data/implode.cpp
   src/data/pak.cpp
   src/data/dosexe.cpp
+  src/data/manifest.cpp
 )
 target_include_directories(bifi_data PUBLIC src)
+bifi_warnings(bifi_data)
 
 if(BIFI_BUILD_TESTS)
   enable_testing()
@@ -30,5 +36,32 @@ if(BIFI_BUILD_TESTS)
     tests/test_data.cpp
   )
   target_link_libraries(bifi_tests PRIVATE bifi_data)
+  bifi_warnings(bifi_tests)
   add_test(NAME bifi_tests COMMAND bifi_tests)
+endif()
+
+if(BIFI_BUILD_GAME)
+  find_package(SDL3 CONFIG QUIET)
+  if(NOT SDL3_FOUND)
+    if(NOT BIFI_FETCH_SDL)
+      message(FATAL_ERROR "SDL3 not found (set SDL3_DIR or enable BIFI_FETCH_SDL)")
+    endif()
+    include(FetchContent)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(SDL3
+      GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+      GIT_TAG release-3.4.16
+      GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(SDL3)
+  endif()
+
+  add_executable(bifi2
+    src/main.cpp
+    src/platform/config.cpp
+    src/platform/datapath.cpp
+  )
+  target_link_libraries(bifi2 PRIVATE bifi_data SDL3::SDL3)
+  bifi_warnings(bifi2)
 endif()
