@@ -97,7 +97,7 @@
   CFG-Seed beim Start, Laden/Speichern).
 - Kandidat Original-Bug: Dialog-Merker `DS:2BEA…` werden nicht gespeichert.
 
-- Verb-/Objektsteuerung `docs/modules/verbs.md`; NOD-Wegegraphen + Wegsuche, OMP ungenutzt,
+- Verb-/Objektsteuerung `docs/modules/verbs.md`; NOD-Wegegraphen + Wegsuche, OMP (damals fälschlich „ungenutzt“, korrigiert 2026-10-24),
   `DS:2D08` = Raummusik; Labyrinth-Wegweiser (`2746`); PSMP2L (Samples/Patterns/Stücke),
   PSMDRV (Modulköpfe, Stubtabellen), PRGVER (Versionstext, `/VERSION`).
 

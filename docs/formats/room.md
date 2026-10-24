@@ -9,7 +9,7 @@ Offsets relativ zum Gruppenanfang; Teile, die mit „NULLPTR“ beginnen, fehlen
 |---|---|---|---|
 | 0 | NOD | Wegegraphen für Figuren | `DS:2D10` (+ `DS:1792` = NOD+4, `DS:17C2` = NOD+32h) |
 | 1 | ANI | Animationen | `DS:2D18` |
-| 2 | OMP | Objekt-/Kartenliste (s. u.); von XP01 nicht ausgewertet | – |
+| 2 | OMP | Überschreibungen für Raumobjekte, Klickzonen und Wegegraph (s. u.) | `room_load` `12D5:05AA…` |
 | 3 | DLG | Dialoge | `DS:2D00` |
 | 4 | MBX | Klickzonen (Hotspots) mit Namen und Standardsätzen | `DS:2D04` |
 | 5 | RDO | Raumbild: Kachelebenen, Objekte, Palette | `DS:2CFC` (Kopf) |
@@ -19,7 +19,7 @@ Beleg Endungen: Tabelle `XP01 DS:04E3` (Entwicklermodus lädt `RESOURCE.TMP\RDAT
 `tools/extract/room.py`.
 
 Belegung (Auszug): Räume 1–39 normale Räume (meist NOD+ANI+DLG+MBX+RDO), 18/19/30–36 ohne RDO
-mit OMP, 37 nur RDO, 40–90 nur OMP (788 bzw. 816 Byte; Labyrinthzellen, Raumtabelle Art 4).
+mit OMP, 37 nur RDO, 40–90 nur OMP (788 bzw. 816 Byte; Labyrinthzellen, Raumtabelle Art 4) – die OMP-Teile werden von `room_load` ausgewertet (s. u.).
 
 ## RDO
 Beginnt mit `"RDV1.00\0"`. Der **Kopf liegt am Ende** (letzte 0x24 Byte):
@@ -167,13 +167,29 @@ Animationsschritt der laufenden Figur (`sprite_anim_step` `13F7:0160` → `actor
 (Sprite +9) Schrittgeräusch 0 bzw. 1. Die angezeigte Position ändert sich also nur im
 Animationstakt, nicht in jedem Bild.
 
-## OMP
-`"OMP\0"`, `uint16 n`, `uint16` (0x3F bei 788-Byte-Dateien), 24 Byte 0, dann n Einträge à
-0x1C Byte; die ersten Wörter wiederholen Kennungen (z. B. 6Eh, 6Eh, 0, 1). Größen: 228,
-788 (50 Dateien) und 816 Byte.
-Befund: `room_load` (`12D5:010A`) verteilt nur die Teile 0 (NOD → `DS:2D10`), 1 (ANI →
-`DS:2D18`), 3 (DLG → `DS:2D00`), 4 (MBX → `DS:2D04`) und 5 (RDO → `DS:2CFC`); Teil 2
-wird nirgends gelesen (Gruppenzeiger `DS:2CF8` wird nur freigegeben, `12D5:1085`).
-`DS:2D08` ist die **Raummusik** (`1C59:002E` über Tabelle `DS:1436` je Raum < 40),
-nicht OMP. Vermutlich Daten des Entwicklungswerkzeugs; für den Port nicht nötig
-(UNVERIFIED, ob XP00 sie nutzt – XP00 enthält keinen Verweis auf BFROOM.DAT).
+## OMP – Überschreibungen je Raum (Korrektur 2026-10-24)
+**Früher hier falsch als „ungenutzt“ beschrieben.** `room_load` (`12D5:010A`) lädt neben der
+Speichergruppe mit den Grafikdaten (für Art 2 Eintrag 25h, Art 4 Eintrag 26h, sonst der Raum
+selbst) **immer auch die eigene Gruppe des Raums** (`DS:2D14`; bei normalen Räumen dieselbe)
+und wertet deren Teil 2 (OMP, Zeiger `DS:2D20`) aus (`12D5:05AA…0D5E`):
+```
++00 "OMP\0"
++04 uint16 n        Anzahl Einträge
++06 uint16 flags    Bit 0: Einträge auf Klickzonen (MBX) anwenden; Bit 5: auf den Wegegraphen (NOD)
+                    (weitere Bits UNVERIFIED)
++08…+1F             im Original zur Laufzeit belegt: Zeiger auf MBX/NOD/DLG, Musik, ANI (`05CF…0628`)
++20 n × 0x1C Byte   Einträge
+```
+Eintrag (Felder nach den Zugriffen; Bedeutung teils UNVERIFIED):
+| Offset | Inhalt |
+|---|---|
+| 00 | Kennung (Vergleich mit Sprite-Kennung `+13` bzw. Zonen-Kennung Low-Byte) |
+| 02 | neues Bild / neue Kennung; 0xFF = Werte aus dem Sprite übernehmen |
+| 04 | Animationsfolge (≥ 0: Folge, 0xFF: Typ 3, < 0: keine) |
+| 06 | Byte → Sprite `+1` |
+| 08/0A | Versatz x/y (auf Sprite `+4/+6` bzw. Zone `+8/+0A` addiert) |
+| 0C | far: verknüpftes Sprite (Laufzeit) |
+| 10 | far: verknüpfte Zone (Laufzeit) |
+Labyrinthzellen (Art 4): die ersten vier Einträge werden aus den Ausgängen der Raumtabelle
+(`+09…`) erzeugt (`12D5:0661…074E`), Einträge 4–7/8–11 abgeleitet (+0x8C, +0x7D0).
+Die genaue Wirkung wird beim Portieren von `room_load` 1:1 übernommen.
