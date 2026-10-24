@@ -16,7 +16,7 @@ namespace bifi::core {
 class Heap {
 public:
     // Heap from `first_seg` up to (excluding) `end_seg` (default: start of video memory).
-    Heap(DosMemory& mem, std::uint16_t first_seg, std::uint16_t end_seg = 0xA000);
+    Heap(DosMemory& mem, std::uint16_t first_seg, std::uint16_t end_seg = kScratchSeg);
 
     FarPtr alloc(std::uint16_t size);               // orig: XP01 307D:0750 mem_alloc
     FarPtr alloc_fill(std::uint16_t size);          // orig: XP01 307D:0790 mem_alloc_fill

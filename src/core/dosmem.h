@@ -15,6 +15,9 @@ struct DosImage;
 namespace bifi::core {
 
 constexpr std::uint16_t kPspSeg = 0x0814;
+// Scratch memory of the port for what the original keeps on its stack (e.g. a temporary
+// DTA). Below video memory; the heap ends here.
+constexpr std::uint16_t kScratchSeg = 0x9F00;
 constexpr std::uint16_t kLoadSeg = kPspSeg + 0x10;
 
 // Ghidra segment (load base 1000h, as used in docs/ and // orig: comments) -> runtime segment.

@@ -7,13 +7,15 @@
 //   bifi_probe vpit P N       – N IRQs with period P: counter block + BIOS ticks per IRQ.
 //   bifi_probe rng CASES SEED – rnd_range for each uint16 pair (lo, hi): result and state.
 //   bifi_probe dirty OPS      – dirty-map operation sequence (see probe_dirty).
-//   bifi_probe call SSSS:OOOO IN OUT [word …] – ported XP01 function on a memory snapshot.
+//   bifi_probe call IN OUT SSSS:OOOO [word …] [-- SSSS:OOOO …] – ported XP01 functions on a memory snapshot.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <filesystem>
+#include <memory>
 #include <string>
 #include <fstream>
 #include <vector>
@@ -22,6 +24,9 @@
 #include "core/vtime.h"
 #include "data/crc32.h"
 #include "engine/xp01.h"
+#include "core/dos.h"
+#include "core/vfs.h"
+#include "data/pak.h"
 #include "gfx/dirty.h"
 #include "gfx/palette.h"
 #include "gfx/sprite.h"
@@ -186,29 +191,41 @@ int probe_surface(const char* path)
     return 0;
 }
 
-// Generic engine call: load a memory snapshot (DosMemory::kSize bytes), call a ported XP01
-// function by its Ghidra address with word arguments, write the memory back, print DX:AX.
+// Generic engine call: load a memory snapshot (DosMemory::kSize bytes), call one or more
+// ported XP01 functions by their Ghidra address with word arguments ("--" separates calls),
+// write the memory back, print DX:AX per call. With BIFI_DATA set, DOS file services work on
+// the user's BIFI.PAK (and a temporary user directory).
 int probe_call(int argc, char** argv)
 {
-    const std::string name = argv[2];
     bifi::core::DosMemory mem;
     {
-        std::ifstream f(argv[3], std::ios::binary);
+        std::ifstream f(argv[2], std::ios::binary);
         f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
     }
-    std::vector<std::uint16_t> args;
-    for (int i = 5; i < argc; ++i)
-        args.push_back(static_cast<std::uint16_t>(std::strtoul(argv[i], nullptr, 0)));
-    bifi::engine::Xp01 x(mem);
-    auto it = x.probe_functions().find(name);
-    if (it == x.probe_functions().end()) {
-        std::fprintf(stderr, "unknown function %s\n", name.c_str());
-        return 2;
+    std::unique_ptr<bifi::core::Vfs> vfs;
+    std::unique_ptr<bifi::core::Dos> dos;
+    if (const char* data = std::getenv("BIFI_DATA")) {
+        auto pak = std::make_shared<const bifi::data::PakArchive>(
+            bifi::data::PakArchive::open(std::filesystem::path(data) / "BIFI.PAK"));
+        vfs = std::make_unique<bifi::core::Vfs>(pak, std::filesystem::temp_directory_path() / "bifi_probe_user");
+        dos = std::make_unique<bifi::core::Dos>(mem, *vfs);
     }
-    std::uint32_t r = it->second(args);
-    std::ofstream o(argv[4], std::ios::binary);
+    bifi::engine::Xp01 x(mem, dos.get());
+    for (int i = 4; i < argc;) {
+        const std::string name = argv[i++];
+        std::vector<std::uint16_t> args;
+        while (i < argc && std::strcmp(argv[i], "--") != 0)
+            args.push_back(static_cast<std::uint16_t>(std::strtoul(argv[i++], nullptr, 0)));
+        ++i; // skip "--"
+        auto it = x.probe_functions().find(name);
+        if (it == x.probe_functions().end()) {
+            std::fprintf(stderr, "unknown function %s\n", name.c_str());
+            return 2;
+        }
+        std::printf("%08x\n", it->second(args));
+    }
+    std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
-    std::printf("%08x\n", r);
     return 0;
 }
 

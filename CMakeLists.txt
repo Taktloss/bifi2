@@ -30,6 +30,8 @@ add_library(bifi_data STATIC
 add_library(bifi_core STATIC
   src/core/dosmem.cpp
   src/core/heap.cpp
+  src/core/vfs.cpp
+  src/core/dos.cpp
   src/core/vtime.cpp
   src/core/rng.cpp
   src/core/machine.cpp
@@ -42,6 +44,7 @@ add_library(bifi_engine STATIC
   src/engine/xp01.cpp
   src/engine/m10d7.cpp
   src/engine/m306f.cpp
+  src/engine/m2ff3.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
 target_link_libraries(bifi_engine PUBLIC bifi_core)

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/dos.h"
 #include "core/dosmem.h"
 
 namespace bifi::engine {
@@ -18,9 +19,10 @@ using core::FarPtr;
 
 class Xp01 {
 public:
-    explicit Xp01(core::DosMemory& mem);
+    Xp01(core::DosMemory& mem, core::Dos* dos = nullptr);
 
     core::DosMemory& mem;
+    core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
 
     // ---- memory helpers on far pointers ----
@@ -45,6 +47,16 @@ public:
     void mem_set(FarPtr dst, std::uint8_t v, std::uint16_t n);           // 306F:0000
     void mem_copy(FarPtr src, FarPtr dst, std::uint16_t n);              // 306F:001E
     std::int16_t mem_cmp_len(FarPtr a, FarPtr b, std::int16_t n);         // 306F:0042
+
+    // ---- 2FF3 / 3017: DOS file wrappers (assembler) ----
+    std::int16_t dos_open(FarPtr name, std::uint8_t mode);                // 2FF3:0005
+    std::int16_t dos_create(FarPtr name, std::uint8_t attr);              // 2FF3:003A
+    std::int16_t dos_close(std::uint16_t handle);                         // 2FF3:0071
+    std::int16_t dos_read(std::uint16_t handle, FarPtr buf, std::uint16_t n);   // 2FF3:009F
+    std::int16_t dos_write(std::uint16_t handle, FarPtr buf, std::uint16_t n);  // 2FF3:00BE
+    void dos_close_all();                                                 // 2FF3:00E1
+    std::int32_t dos_seek(std::uint16_t handle, std::int32_t pos);        // 2FF3:01AA
+    std::int32_t dos_file_size(FarPtr name);                              // 3017:0015
 
     // ---- differential tests: call a ported function by name with word arguments ----
     using ProbeFn = std::function<std::uint32_t(const std::vector<std::uint16_t>&)>;
