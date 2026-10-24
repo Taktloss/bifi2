@@ -100,8 +100,9 @@ Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
 - Der Bildschirm ist das Segment `A000h` desselben Speichers (64 KiB, sichtbar die ersten
   64000 Byte).
 - Interne Zustände der Assembler-Module, die nur deren eigene Routinen nutzen (z. B. die
-  Dirty-Blöcke `2C3C:0000`, die Zähler des Zeitgebers), dürfen als C++-Zustand gehalten
-  werden; die Differenztests sichern die Gleichheit. Zustände, die **anderer** Code über
+  Zähler des Zeitgebers), dürfen als C++-Zustand gehalten werden (die Dirty-Blöcke liegen
+  inzwischen doch im Speicher, `2C3C:0000`/`0FA0`/`23BF`, weil `dirty_to_tilemap` über das
+  Ende der Flags hinaus liest); die Differenztests sichern die Gleichheit. Zustände, die **anderer** Code über
   Zeiger verändert, liegen dagegen an der Originaladresse: Das Sprite-Ziel
   (`2EA0:00D4…00E3`) wird z. B. von `16E3:0209` über `sprite_target_state` direkt
   beschrieben. Reine Temporärvariablen einer Routine (Clip-Werte `2EA0:00C2…00D3`) werden

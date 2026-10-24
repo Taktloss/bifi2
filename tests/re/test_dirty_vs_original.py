@@ -51,7 +51,8 @@ def main():
             emu.call_far(SEG, 0x1FC4, [])
         elif code in FUNCS:
             ax, _ = emu.call_far(SEG, FUNCS[code], [x & 0xFFFF, y & 0xFFFF, w & 0xFFFF, h & 0xFFFF])
-            r = int(ax != 0) if code >= 6 else 0
+            # dirty_test returns a row count, the spread variants 0/1 (exact AX compared)
+            r = (ax if ax < 0x8000 else ax - 0x10000) if code >= 6 else 0
         elif code == 9:
             emu.call_far(SEG, 0x217A, [0, src, 0, dst])
         elif code == 10:

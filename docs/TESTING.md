@@ -33,6 +33,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_m1ec8_vs_original.py` | `1EC8`, `1000:0290` | `engine/m1ec8.cpp` | Geräusch-Slots global/Raum |
 | `test_init_vs_original.py` | `1060:02CF` | `engine/m1060.cpp` | Ressourcen beim Start (ohne Entwicklerzweig) |
 | `test_room_load_vs_original.py` | `12D5:010A`, `12AF:0000`, `1C59`, `1F48:082B` | `engine/m12d5.cpp` | alle Räume, Wechsel in Raumarten 2/4/7 |
+| `test_m2c3c_vs_original.py` | `2C3C` | `engine/m2c3c.cpp` + `gfx/dirty.cpp` | Zustand im Codesegment, Puffer über far Zeiger |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 

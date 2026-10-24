@@ -4,7 +4,11 @@
 
 namespace bifi::engine {
 
-Xp01::Xp01(core::DosMemory& m, core::Dos* d) : mem(m), dos(d), ds(m, core::ghidra_seg(0x350A)), heap(m) {}
+Xp01::Xp01(core::DosMemory& m, core::Dos* d)
+    : mem(m), dos(d), ds(m, core::ghidra_seg(0x350A)), heap(m),
+      dirty(m.span({0, core::ghidra_seg(0x2C3C)}, 0x2000).data())
+{
+}
 
 namespace {
 FarPtr fp(const std::vector<std::uint16_t>& a, std::size_t i) { return {a.at(i), a.at(i + 1)}; }
@@ -99,6 +103,26 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1C59:002E"] = [this, sw](const auto& a) { return ret(room_music_get(sw(a, 0))); };
     p["1F48:082B"] = [this](const auto&) { return static_cast<std::uint32_t>(room_kind()); };
     p["3076:0002"] = [this](const auto& a) { return ret(path_set_ext(fp(a, 0), fp(a, 2))); };
+    p["2C3C:1FA4"] = [this](const auto&) { dirty_clear_all(); return 0u; };
+    p["2C3C:1FB5"] = [this](const auto&) { dirty_age(); return 0u; };
+    p["2C3C:1FC4"] = [this](const auto&) { dirty_mark_all(); return 0u; };
+    p["2C3C:2036"] = [this, sw](const auto& a) { dirty_mark(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3)); return 0u; };
+    p["2C3C:2063"] = [this, sw](const auto& a) { dirty_mark_or(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3)); return 0u; };
+    p["2C3C:2094"] = [this, sw](const auto& a) { dirty_mark3(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3)); return 0u; };
+    p["2C3C:20C1"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(dirty_test(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3))); };
+    p["2C3C:20F2"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(dirty_test_spread(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3))); };
+    p["2C3C:2134"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(dirty_test_spread_or(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3))); };
+    p["2C3C:217A"] = [this](const auto& a) { dirty_copy_blocks(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2C3C:21EA"] = [this](const auto&) { dirty_build_spans(); return 0u; };
+    p["2C3C:226E"] = [this](const auto& a) { dirty_copy_spans(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2C3C:22B6"] = [this](const auto& a) { dirty_copy_age(fp(a, 0), fp(a, 2)); return 0u; };
+    p["2C3C:2326"] = [this, sw](const auto& a) {
+        copy_rect_mark(fp(a, 0), fp(a, 2), sw(a, 4), sw(a, 5), sw(a, 6), sw(a, 7));
+        return 0u;
+    };
+    p["2C3C:23C0"] = [this, sw](const auto& a) {
+        return static_cast<std::uint16_t>(dirty_to_tilemap(fp(a, 0), sw(a, 2), sw(a, 3), sw(a, 4), sw(a, 5)));
+    };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

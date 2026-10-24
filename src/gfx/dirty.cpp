@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "gfx/dirty.h"
 
+#include <algorithm>
+
 #include <cstring>
 
 namespace bifi::gfx {
@@ -45,7 +47,7 @@ bool DirtyMap::rect_blocks(int x, int y, int w, int h, Blocks& b)
     return true;
 }
 
-void DirtyMap::clear_all() { flags.fill(0); }
+void DirtyMap::clear_all() { std::fill(flags.begin(), flags.end(), std::uint8_t{0}); }
 
 void DirtyMap::age()
 {
@@ -53,7 +55,7 @@ void DirtyMap::age()
         f = static_cast<std::uint8_t>(f >> 1);
 }
 
-void DirtyMap::mark_all() { flags.fill(1); }
+void DirtyMap::mark_all() { std::fill(flags.begin(), flags.end(), std::uint8_t{1}); }
 
 void DirtyMap::mark(int x, int y, int w, int h)
 {
@@ -83,16 +85,16 @@ void DirtyMap::mark3(int x, int y, int w, int h)
         std::memset(&flags[static_cast<std::size_t>((b.y0 + r) * kCols + b.x0)], 3, static_cast<std::size_t>(b.w));
 }
 
-bool DirtyMap::test(int x, int y, int w, int h) const
+int DirtyMap::test(int x, int y, int w, int h) const
 {
     Blocks b;
     if (!rect_blocks(x, y, w, h, b))
-        return false;
+        return 0;
     for (int r = 0; r < b.h; ++r)
         for (int c = 0; c < b.w; ++c)
             if (flags[static_cast<std::size_t>((b.y0 + r) * kCols + b.x0 + c)])
-                return true;
-    return false;
+                return b.h - r;
+    return 0;
 }
 
 bool DirtyMap::test_spread(int x, int y, int w, int h)
@@ -278,7 +280,9 @@ int DirtyMap::to_tilemap(std::span<std::uint8_t> map, int /*tile_w*/, int tile_h
     std::uint8_t result = 0; // CS:23BF
     std::size_t di = 0;      // byte offset into flags (word steps)
     auto word_nz = [&](std::size_t off) {
-        return off + 1 < flags.size() ? (flags[off] | flags[off + 1]) != 0 : false;
+        if (seg_.size() == 0x10000) // memory mode: 16-bit offsets inside the segment
+            return (seg_[off & 0xFFFF] | seg_[(off + 1) & 0xFFFF]) != 0;
+        return off + 1 < seg_.size() ? (seg_[off] | seg_[off + 1]) != 0 : false;
     };
     auto fill = [&](std::size_t at, unsigned count) {
         for (unsigned i = 0; i < count && at + i < map.size(); ++i)
@@ -356,7 +360,9 @@ int DirtyMap::to_tilemap(std::span<std::uint8_t> map, int /*tile_w*/, int tile_h
         next:;
         }
     }
-    return result;
+    if (result_)
+        *result_ = result;
+    return static_cast<std::int8_t>(result);
 }
 
 } // namespace bifi::gfx

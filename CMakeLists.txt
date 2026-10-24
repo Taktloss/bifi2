@@ -54,6 +54,7 @@ add_library(bifi_engine STATIC
   src/engine/m1060.cpp
   src/engine/m1ec8.cpp
   src/engine/m12d5.cpp
+  src/engine/m2c3c.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
 target_link_libraries(bifi_engine PUBLIC bifi_core bifi_gfx)

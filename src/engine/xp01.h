@@ -15,6 +15,7 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
+#include "gfx/dirty.h"
 #include "gfx/sprite.h"
 
 namespace bifi::engine {
@@ -33,6 +34,7 @@ public:
     core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
     core::Heap heap;  // 307D interface (see core/heap.h)
+    gfx::DirtyMap dirty; // 2C3C, state in its code segment (flags CS:0000, spans CS:0FA0)
 
     // ---- memory helpers on far pointers ----
     std::uint8_t b(FarPtr p, int o = 0) const { return mem.u8(p.seg, static_cast<std::uint16_t>(p.off + o)); }
@@ -121,6 +123,23 @@ public:
     void actions_set_room(FarPtr table);                                  // 1E40:0031
     std::uint16_t actions_link(FarPtr table);                             // 1E40:005A (near)
 
+    // ---- 2C3C: dirty blocks (gfx::DirtyMap on the memory) ----
+    void dirty_clear_all() { dirty.clear_all(); }                                      // 2C3C:1FA4
+    void dirty_age() { dirty.age(); }                                                  // 2C3C:1FB5
+    void dirty_mark_all() { dirty.mark_all(); }                                        // 2C3C:1FC4
+    void dirty_mark(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h);   // 2C3C:2036
+    void dirty_mark_or(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2063
+    void dirty_mark3(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h);  // 2C3C:2094
+    std::int16_t dirty_test(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:20C1
+    std::int16_t dirty_test_spread(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:20F2
+    std::int16_t dirty_test_spread_or(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2134
+    void dirty_copy_blocks(FarPtr src, FarPtr dst);                       // 2C3C:217A
+    void dirty_build_spans() { dirty.build_spans(); }                     // 2C3C:21EA
+    void dirty_copy_spans(FarPtr src, FarPtr dst);                        // 2C3C:226E
+    void dirty_copy_age(FarPtr src, FarPtr dst);                          // 2C3C:22B6
+    void copy_rect_mark(FarPtr src, FarPtr dst, std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h); // 2C3C:2326
+    std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
+
     // ---- 2EA0: sprites ----
     FarPtr sprite_target_state() const;                                   // 2EA0:0E1E
     void sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch, std::uint16_t pitch,
@@ -176,6 +195,7 @@ public:
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
+    std::uint8_t* screen_ptr(FarPtr p);
     FarPtr room_entry(std::int16_t room) const;
     void room_reloc_mbx(FarPtr m);
     void room_set_nod(FarPtr n);
