@@ -146,9 +146,25 @@
 - SDL3-Grundgerüst `bifi2`: Datenordner (`--data`, Konfiguration, Ordnerdialog), Archivprüfung,
   Fenster 4:3 mit 320×200-Puffer (noch leer).
 
+### Port, Stand 2026-10-24 (abends)
+- Entscheidung: DOS-Speicherabbild (CLAUDE.md, ARCHITECTURE.md §4); Programm wird wie in
+  DOSBox geladen (0824h), Engine-Funktionen arbeiten auf Original-Adressen.
+- Kern: virtueller PIT (gegen ISR geprüft), RNG (geprüft), Machine (Logik-Thread,
+  Bildübergabe), DOS-Speicher, deterministischer Heap (Zustand im Speicher), virtuelles
+  Dateisystem (BIFI.PAK + Benutzerordner), DOS-Dateidienste.
+- Grafik: Palette/Rampen, Sprite-Zeichner (Clip-Eigenheit), Dirty-Blöcke, Zeichenfläche –
+  alle per Emulation geprüft.
+- Engine (Xp01): 10D7, 306F, 2FF3/3017, 3044 (Teil), 1104 (Dateien, FGROUP,
+  Speichergruppen), 2E84 – per allgemeinem Prüfstand (ganzer Speicher) ohne Abweichung.
+- Plattform: SDL3-Frontend, Datenordner-Auswahl, `--shot`; vorläufiger Raumbetrachter.
+- Korrekturen dabei: OMP wird ausgewertet (vorher falsch „ungenutzt“), `path_make`-Semantik,
+  `dirty_copy_age`, Werkzeug `compact.py` (blendete Logik aus).
+- Offen/bewusst abweichend: Original-Allokator 307D nicht portiert (Adressen sind schon im
+  Original maschinenabhängig); `fatal_exit` als Ausnahme.
+
 ### Nächste Schritte
-1. Kern: virtueller PIT/Zeitgeber (`core/vtime`), RNG, Globals; Logik-Thread mit Bildübergabe.
-2. Grafik: Zeichenflächen, Sprites/Schrift, Palette, RDO/ANI/PANELS laden → erster Raum sichtbar.
-3. Danach Eingabe, Klang (OPL3/MUS/MDH/Mischer), Engine-Module, Räume.
-4. Offen, nicht blockierend: Inventar/Leiste `1751` als Doku, XP00-Ablauf, Stereo-Zuordnung
-   DMA3, Feinheiten Dialog-Ereignistypen 1/3.
+1. Startcode/`sys_init`-Teile, die der Raumaufbau braucht (argv, DOS-Version, Ressourcen
+   laden: `game_init_resources` 1060:02CF), dann `room_load` (12D5) mit OMP.
+2. Sprites/Animationen (13F7, 1F48, 16E3) → `room_redraw`, `screen_present` (1B7E:000E)
+   → erster Raum über die echte Engine statt Betrachter.
+3. Eingabe (2819), Verben (19B6), Dialoge (180C), Wege (15DC), dann Raummodule; Klang.
