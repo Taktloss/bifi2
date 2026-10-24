@@ -18,6 +18,20 @@ Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
 - Prüfung: Der Ordner muss `BIFI.PAK` enthalten; die erwarteten Archiveinträge werden
   über Name und CRC geprüft. Bei Abweichung (andere Version) erscheint eine klare
   Meldung.
+- Der Implode-Decoder ist an allen 14 Einträgen des Originalarchivs geprüft (CRC, Prototyp
+  2026-10-24). Das Archiv nutzt nur die Variante „4K-Wörterbuch, 2 Bäume“ (Flags 0); die
+  übrigen Varianten sind nach Spezifikation umgesetzt, aber ungeprüft.
+- **Daten in den Programmdateien:** Viele Tabellen und Texte liegen im Datensegment von
+  `XP01.EXE`/`XP00.EXE`, z. B.:
+  - Raumtabelle `3181:0007`, Aktionstabellen, Statuszeilen-Formate `DS:116A`,
+  - Menü- und Rolltexte, Musikzuordnung `DS:1436`.
+
+  Auch sie werden **zur Laufzeit aus den Originaldateien** gelesen: Eintrag aus
+  `BIFI.PAK` → PARSEC-Hülle entfernen → LZEXE 0.91 entpacken
+  ([../docs/BINARY.md](BINARY.md)) → Prüfsumme des entpackten Abbilds → Zugriff über die
+  dokumentierten Adressen. Der Port enthält davon nur Adressen und Strukturbeschreibungen.
+  Spiellogik in Codeform (Handler) wird portiert; Datentabellen werden gelesen, nicht
+  abgeschrieben.
 - Spielstände (`SAVEGAME.SAV/.CFG`) und Konfiguration liegen im Benutzerverzeichnis
   (`SDL_GetPrefPath`), nicht im Datenordner. Das Format ist byte-kompatibel zum
   Original ([formats/savegame.md](formats/savegame.md)).
