@@ -61,4 +61,18 @@ void Xp01::str_copy(FarPtr src, FarPtr dst)
         setb(dst, i, b(src, i));
 }
 
+// orig: XP01 3044:014C str_cat(dst, src) – returns a pointer to the new end (the 0 byte).
+FarPtr Xp01::str_cat(FarPtr dst, FarPtr src)
+{
+    FarPtr e = dst + str_len(dst);
+    std::uint16_t i = 0;
+    for (;; ++i) {
+        std::uint8_t c = b(src, i);
+        setb(e, i, c);
+        if (!c)
+            break;
+    }
+    return e + i;
+}
+
 } // namespace bifi::engine

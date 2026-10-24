@@ -364,3 +364,95 @@ void Xp01::fatal_exit(std::uint16_t fmt_off, FarPtr arg)
 }
 
 } // namespace bifi::engine
+
+namespace bifi::engine {
+
+namespace {
+const FarPtr kFileHdr8{0x0270, core::kScratchSeg}; // file_load: 8-byte header (bp-0Ch)
+const FarPtr kResName{0x0280, core::kScratchSeg};  // res_load_named: name buffer (bp-50h)
+} // namespace
+
+// orig: XP01 1104:0AE4 file_load(fileinfo) – {+00 name[81], +51 size, +55 max, +59 buffer};
+// RIB files are unpacked (size = unpacked size); buffer NULL -> allocated with the size.
+void Xp01::file_load(FarPtr fi)
+{
+    auto size = static_cast<std::uint32_t>(dos_file_size(fi));
+    if (static_cast<std::int32_t>(size) < 0)
+        fatal_exit(0x0916, fi);
+    std::int16_t h = dos_open(fi, 0);
+    if (h < 0)
+        fatal_exit(0x0833, fi);
+    bool packed = false;
+    setd(fi, 0x51, size);
+    if (static_cast<std::int32_t>(size) > 8) {
+        if (dos_read(static_cast<std::uint16_t>(h), kFileHdr8, 8) != 8)
+            fatal_exit(0x088B, fi);
+        if (mem_cmp_len({0x04BC, ds.seg()}, kFileHdr8, 4) == 4) {
+            packed = true;
+            size -= 8;
+            setd(fi, 0x51, d(kFileHdr8, 4));
+        } else {
+            file_seek_or_die(fi, static_cast<std::uint16_t>(h), 0);
+        }
+    }
+    if (ptr(fi, 0x59).null())
+        fileinfo_alloc(fi + 0x55, d(fi, 0x51));
+    else if (static_cast<std::int32_t>(d(fi, 0x51)) > static_cast<std::int32_t>(d(fi, 0x55)))
+        fatal_exit(0x080A, fi);
+    if (!file_read_huge(static_cast<std::uint16_t>(h), ptr(fi, 0x59), size))
+        fatal_exit(0x088B, fi);
+    dos_close(static_cast<std::uint16_t>(h));
+    if (packed)
+        rib_unpack(ptr(fi, 0x59), size, d(fi, 0x51));
+}
+
+// orig: XP01 1104:0C81 fileinfo_alloc(p, size) – p+0 = size, p+4 = xalloc(size).
+void Xp01::fileinfo_alloc(FarPtr p, std::uint32_t size)
+{
+    setd(p, 0, size);
+    setptr(p, 4, xalloc(size));
+}
+
+// orig: XP01 1104:0CAB fileinfo_free(p)
+void Xp01::fileinfo_free(FarPtr p)
+{
+    if (ptr(p, 4).null())
+        return;
+    mem_free(ptr(p, 4));
+    setptr(p, 4, {});
+    setd(p, 0, 0);
+}
+
+// orig: XP01 1104:1045 file_exists(name)
+std::int16_t Xp01::file_exists(FarPtr name)
+{
+    return static_cast<std::int32_t>(dos_file_size(name)) >= 0 ? 1 : 0;
+}
+
+// orig: XP01 206F:0004 res_load_named (near) – path = prefix + name (+ program directory),
+// loaded into fileinfo with a new buffer.
+void Xp01::res_load_named(FarPtr fi, FarPtr prefix, FarPtr name)
+{
+    str_copy(prefix, kResName);
+    str_cat(kResName, name);
+    setd(fi, 0x55, 0);
+    setd(fi, 0x59, 0);
+    path_make(kResName, fi, 0x50);
+    file_load(fi);
+}
+
+// orig: XP01 206F:0092 res_load(fileinfo, name) – prefix DS:182B; returns the buffer.
+FarPtr Xp01::res_load(FarPtr fi, FarPtr name)
+{
+    res_load_named(fi, {0x182B, ds.seg()}, name);
+    return ptr(fi, 0x59);
+}
+
+// orig: XP01 206F:006C res_load_tmp(fileinfo, name) – prefix DS:181E ("RESOURCE.TMP\").
+FarPtr Xp01::res_load_tmp(FarPtr fi, FarPtr name)
+{
+    res_load_named(fi, {0x181E, ds.seg()}, name);
+    return ptr(fi, 0x59);
+}
+
+} // namespace bifi::engine

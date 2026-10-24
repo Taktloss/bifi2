@@ -55,6 +55,11 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:172F"] = [this](const auto& a) { return memgroup_size(fp(a, 0), a.at(2)); };
     p["1104:175E"] = [this](const auto& a) { return ret(memgroup_get(fp(a, 0), a.at(2), fp(a, 3), dw(a, 5))); };
     p["1104:17A5"] = [this](const auto& a) { return memgroup_reloc(fp(a, 0)); };
+    p["3044:014C"] = [this](const auto& a) { return ret(str_cat(fp(a, 0), fp(a, 2))); };
+    p["1104:0AE4"] = [this](const auto& a) { file_load(fp(a, 0)); return 0u; };
+    p["1104:1045"] = [this](const auto& a) { return static_cast<std::uint16_t>(file_exists(fp(a, 0))); };
+    p["206F:0092"] = [this](const auto& a) { return ret(res_load(fp(a, 0), fp(a, 2))); };
+    p["206F:006C"] = [this](const auto& a) { return ret(res_load_tmp(fp(a, 0), fp(a, 2))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

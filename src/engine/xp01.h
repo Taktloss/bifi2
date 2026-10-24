@@ -61,6 +61,7 @@ public:
     FarPtr str_find(FarPtr s, std::uint8_t c);                             // 3044:0062
     void str_copy_n(FarPtr src, FarPtr dst, std::uint16_t n);              // 3044:00BA
     void str_copy(FarPtr src, FarPtr dst);                                 // 3044:00E8
+    FarPtr str_cat(FarPtr dst, FarPtr src);                                // 3044:014C
     std::uint16_t str_len(FarPtr s);                                       // 3044:0296
 
     // ---- 2E84: RIB unpacker (assembler) ----
@@ -81,6 +82,13 @@ public:
     std::uint32_t memgroup_size(FarPtr table, std::uint16_t i);           // 1104:172F
     FarPtr memgroup_get(FarPtr table, std::uint16_t i, FarPtr buf, std::uint32_t max); // 1104:175E
     std::uint16_t memgroup_reloc(FarPtr table);                            // 1104:17A5
+    void file_load(FarPtr fileinfo);                                      // 1104:0AE4
+    void fileinfo_alloc(FarPtr p, std::uint32_t size);                    // 1104:0C81
+    void fileinfo_free(FarPtr p);                                         // 1104:0CAB
+    std::int16_t file_exists(FarPtr name);                                // 1104:1045
+    void res_load_named(FarPtr fi, FarPtr prefix, FarPtr name);           // 206F:0004
+    FarPtr res_load(FarPtr fi, FarPtr name);                              // 206F:0092
+    FarPtr res_load_tmp(FarPtr fi, FarPtr name);                          // 206F:006C
     // orig: XP01 1104:084E fatal_exit – shuts everything down and prints the message; the port
     // throws FatalExit (message = format string from memory, see m1104.cpp).
     [[noreturn]] void fatal_exit(std::uint16_t fmt_off, FarPtr arg = {});
