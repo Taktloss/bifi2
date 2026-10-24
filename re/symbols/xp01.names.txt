@@ -573,7 +573,7 @@
 180C:19F8  speaker_set            void __cdecl16far speaker_set(int n, int flags, int x, int y)
 180C:1A24  speaker_set_kind       void __cdecl16far speaker_set_kind(int n, int kind)
 180C:1A39  dlg_active_speakers    int __cdecl16far dlg_active_speakers(void)  # ODER der Sprechermasken der Slots 1..2 mit Zustand >= 4
-180C:1A5B  dlg_set_event_callback void __cdecl16far dlg_set_event_callback(void far *fn)  # DS:1EAC
+180C:1A5B  dlg_set_event_callback void __cdecl16far dlg_set_event_callback(void *fn)  # DS:1EAC
 180C:1A6D  dlg_enable             void __cdecl16far dlg_enable(int on)  # DS:1EBE; bei on sofort dialog_update(0)
 180C:1A86  dlg_set_1ec2           void __cdecl16far dlg_set_1ec2(int v)  # DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck
 19B6:0212  room_setup             void __cdecl16far room_setup(int room, int arg)  # Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe)
@@ -907,9 +907,9 @@
 1B7E:039F  screen_curtain_in      void __cdecl16far screen_curtain_in(void)  # Einblendung 'Vorhang', 24 Schritte je >= 4/100 s (DS:1CF6); docs/modules/frameloop.md
 1B7E:04E2  screen_reset           void __cdecl16far screen_reset(void)  # in XP01 nicht aufgerufen; Bild aus, löschen, Palette schwarz, Palette DS:19DC laden, Clip voll
 1B7E:053C  clip_reset_full        void __cdecl16far clip_reset_full(void)  # Clip DS:19E4 = 0,0,320,200, Ziel A000:0000
-1B7E:059C  text_draw_centered_xy  void __cdecl16far text_draw_centered_xy(int x, int y, char far *s)  # waagrecht und senkrecht (Schrifthöhe/2) zentriert
-1B7E:05D5  text_list_max_width    int __cdecl16far text_list_max_width(char far **list)  # max text_width(s+1) über NULL-terminierte Liste
-1B7E:0624  text_list_height       int __cdecl16far text_list_height(char far **list, int lineh)  # leere Zeile zählt lineh/2
+1B7E:059C  text_draw_centered_xy  void __cdecl16far text_draw_centered_xy(int x, int y, char *s)  # waagrecht und senkrecht (Schrifthöhe/2) zentriert
+1B7E:05D5  text_list_max_width    int __cdecl16far text_list_max_width(char **list)  # max text_width(s+1) über NULL-terminierte Liste
+1B7E:0624  text_list_height       int __cdecl16far text_list_height(char **list, int lineh)  # leere Zeile zählt lineh/2
 1B7E:0666  text_draw_formatted    # (x, y, char far *s, int breite, int *ox, *oy, *ow, *oh): 1. Zeichen Format: C/c zentriert, F/f Blocksatz (Leerzeichen verteilen; Breite < 0 = von rechts), u/zu breit = linksbündig; liefert Rechteck
 1B7E:09B9  text_block_draw        # in XP01 nicht aufgerufen; (x, y, char far **zeilen, int breite, int zeilenhöhe, int dirty): Block mittig, Zeilen mit text_draw_formatted, Seite des Blocksatzes wechselt je Zeile; dirty 1/2 = dirty_mark/dirty_mark3
 1B7E:0A70  palette_fade_out       void __cdecl16far palette_fade_out(void)  # in XP01 nicht aufgerufen; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz
