@@ -25,6 +25,7 @@ add_library(bifi_data STATIC
   src/data/pak.cpp
   src/data/dosexe.cpp
   src/data/manifest.cpp
+  src/data/rib.cpp
 )
 target_include_directories(bifi_data PUBLIC src)
 bifi_warnings(bifi_data)

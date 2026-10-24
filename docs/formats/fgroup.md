@@ -31,5 +31,5 @@ Original mit Fehler ab. Für jeden Eintrag werden 8 Byte am Offset gelesen:
 | `BFROOM.DAT` | 91 | Eintrag 0 = „NULLPTR“, 1–90 RIB-gepackte Raumdaten (beginnen mit `34 00 00 00` – eigene Offsettabelle, Format folgt) |
 | `INTROS.DAT` | 9 | Paare Bild/Palette: Bild = `uint16 w, h` + w·h Pixel (320×200), Palette = 98 Byte: `uint8 start, count` + count·3 Byte RGB (6 Bit); Eintrag 8 (90 299 Byte) folgt |
 
-Beispiele INTROS: 0/1 „The Art Department“, 2/3 „freelance development“, 4/5 Titelbild,
-6/7 Abschlussbild („Wir hoffen, das Spiel hat Dir gefallen.“).
+Beispiele INTROS: 0/1 Logo des Entwicklerstudios, 2/3 Logo des Mitentwicklers, 4/5 Titelbild,
+6/7 Abschlussbild (Dankestext an den Spieler).

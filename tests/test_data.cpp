@@ -10,6 +10,7 @@
 #include "data/dosexe.h"
 #include "data/manifest.h"
 #include "data/pak.h"
+#include "data/rib.h"
 #include "test.h"
 
 using namespace bifi::data;
@@ -76,4 +77,34 @@ TEST("game executables unpack to the reference images")
         CHECK_EQ(crc32(img.image), r.crc);
         CHECK_EQ(img.relocations.size(), r.relocs);
     }
+}
+
+TEST("rib and fgroup reproduce the reference resources")
+{
+    // CRC-32 of the unpacked files (reference: tools/extract/rib.py, verified against the
+    // original unpacker by emulation, tests/re/test_rib_vs_original.py).
+    struct Ref {
+        const char* name;
+        std::size_t size;
+        std::uint32_t crc;
+    } refs[] = {
+        {"RESOURCE/CMBMOU.DAT", 15500, 0x589a1c36}, {"RESOURCE/PANELS.DAT", 40538, 0x252a280f},
+        {"RESOURCE/PLAYER.DAT", 27652, 0x4b311817}, {"RESOURCE/DIALOG.DAT", 11688, 0x9f58b0f3},
+        {"RESOURCE/PSMDRV.DAT", 29784, 0x3a0da5ef}, {"RESOURCE/PSMP2L.DAT", 339076, 0x13a396be},
+    };
+    for (const auto& r : refs) {
+        auto d = rib_unpack_file(archive().read(r.name));
+        CHECK_EQ(d.size(), r.size);
+        CHECK_EQ(crc32(d), r.crc);
+    }
+    FGroup rooms(archive().read("RESOURCE/BFROOM.DAT"));
+    CHECK_EQ(rooms.size(), std::size_t(91));
+    CHECK(rooms.is_null(0));
+    std::uint32_t chain = 0;
+    for (std::size_t i = 0; i < rooms.size(); ++i)
+        chain = crc32(rooms.get(i), chain);
+    CHECK_EQ(chain, 0x65a8010au);
+    auto room1 = rooms.get(1);
+    CHECK_EQ(crc32(room1), 0x01e025fbu);
+    CHECK_EQ(memgroup_entries(room1).size(), std::size_t(6)); // NOD ANI OMP DLG MBX RDO
 }

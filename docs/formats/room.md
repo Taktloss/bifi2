@@ -97,8 +97,8 @@ Texte: 0 = Name (Statuszeile, `19B6:0A6B`), 1 = ausführlicher Name (UNVERIFIED 
 | 6 | +2A | 2 | `1FE3:0518` |
 
 Fehlt der Text, spricht die Figur einen globalen Dialogbaum (teils zufällig über
-`rnd_range`). Verbnamen UNVERIFIED; die Texte von Raum 4 passen zu 1 = Ansehen,
-2 = Reden, 4 = Benutzen, 6 = Öffnen, 7 = Schließen.
+`rnd_range`). Verbnummern: [../modules/verbs.md](../modules/verbs.md#verbnummern)
+(1 ansehen, 2 nehmen, 4 benutzen, 6 öffnen, 7 schließen).
 Prüfung über alle 32 MBX-Dateien: Kopf immer (8, 0), alle 221 Zonen mit Kopf (0, 0, 1, 0),
 alle Textoffsets innerhalb der Datei.
 
