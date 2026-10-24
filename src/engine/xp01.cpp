@@ -4,7 +4,7 @@
 
 namespace bifi::engine {
 
-Xp01::Xp01(core::DosMemory& m, core::Dos* d) : mem(m), dos(d), ds(m, core::ghidra_seg(0x350A)) {}
+Xp01::Xp01(core::DosMemory& m, core::Dos* d) : mem(m), dos(d), ds(m, core::ghidra_seg(0x350A)), heap(m) {}
 
 namespace {
 FarPtr fp(const std::vector<std::uint16_t>& a, std::size_t i) { return {a.at(i), a.at(i + 1)}; }
@@ -33,6 +33,10 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["306F:0042"] = [this](const auto& a) {
         return static_cast<std::uint32_t>(static_cast<std::uint16_t>(mem_cmp_len(fp(a, 0), fp(a, 2), static_cast<std::int16_t>(a.at(4)))));
     };
+    p["307D:0750"] = [this](const auto& a) { return ret(mem_alloc(a.at(0))); };
+    p["307D:0790"] = [this](const auto& a) { return ret(mem_alloc_fill(a.at(0))); };
+    p["307D:07D0"] = [this](const auto& a) { return ret(mem_alloc_huge_fill(dw(a, 0))); };
+    p["307D:0720"] = [this](const auto& a) { return static_cast<std::uint32_t>(mem_free(fp(a, 0))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

@@ -114,17 +114,22 @@ TEST("machine publishes frames at exact boundaries and quits cleanly")
 
 #include "core/heap.h"
 
-TEST("heap allocates paragraph aligned blocks and reuses freed space")
+TEST("heap allocates paragraph aligned blocks, splits and merges")
 {
     DosMemory mem;
-    Heap h(mem, 0x3000, 0x3100);
-    FarPtr a = h.alloc_fill(100), b = h.alloc(16);
-    CHECK(!a.null() && !b.null());
+    Heap h(mem);
+    h.init(0x3000, 0x3100);
+    FarPtr a = h.alloc_fill(100), b = h.alloc(16), c = h.alloc(16);
+    CHECK(!a.null() && !b.null() && !c.null());
     CHECK_EQ(a.off, 0);
-    CHECK(b.seg > a.seg + 6);
+    CHECK_EQ(a.seg, 0x3001);           // header at 3000h
+    CHECK_EQ(b.seg, 0x3001 + 7 + 1);   // 7 data paragraphs + header
     CHECK_EQ(h.free(a), 0);
     CHECK_EQ(h.free(a), 5);
-    FarPtr c = h.alloc(64);
-    CHECK_EQ(c.seg, a.seg); // first fit reuses the hole
+    FarPtr d = h.alloc(32);            // first fit into the freed block, split
+    CHECK_EQ(d.seg, a.seg);
+    CHECK_EQ(h.free(b), 0);
+    CHECK_EQ(h.free(d), 0);            // merges with free neighbours
+    CHECK_EQ(h.alloc(16 * 8).seg, a.seg); // the merged hole (7 + 2 paragraphs) fits 8 + header
     CHECK(h.alloc_huge_fill(0x10000).null()); // 64 KiB does not fit into 256 paragraphs
 }

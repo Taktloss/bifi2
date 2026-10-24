@@ -23,8 +23,10 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 from emu import Emu  # noqa: E402
+from unicorn import UC_HOOK_CODE  # noqa: E402
 from unicorn.x86_const import (UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,  # noqa: E402
-                               UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FLAGS)
+                               UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FLAGS, UC_X86_REG_SS,
+                               UC_X86_REG_SP, UC_X86_REG_CS, UC_X86_REG_IP)
 
 PROBE = os.path.join(ROOT, "build/bifi_probe")
 GAME = os.path.join(ROOT, "re/private/run/c")
@@ -140,6 +142,79 @@ class Dos:
         return True
 
 
+SCRATCH = 0x9F00
+HEAP_START = 0x3060
+
+
+class Heap:
+    """Dieselbe Speicherverwaltung wie core/heap.cpp (Zustand im Speicher, Kopf in 9F00:0000)."""
+
+    def __init__(self, emu):
+        self.e = emu
+
+    def w(self, seg, off):
+        return struct.unpack("<H", self.e.read(seg, off, 2))[0]
+
+    def sw(self, seg, off, v):
+        self.e.write(seg, off, struct.pack("<H", v & 0xFFFF))
+
+    def set(self, h, paras, nxt, used):
+        self.e.write(h, 0, struct.pack("<4H", 0x5048, paras, nxt, 1 if used else 0))
+
+    def init(self, first=HEAP_START, end=SCRATCH):
+        self.sw(SCRATCH, 0, 0); self.sw(SCRATCH, 2, first); self.sw(SCRATCH, 4, end)
+
+    def alloc_paras(self, paras):
+        need = paras + 1
+        if need > 0xFFFF:
+            return 0, 0
+        prev, h = 0, self.w(SCRATCH, 0)
+        while h:
+            p, nxt, used = self.w(h, 2), self.w(h, 4), self.w(h, 6)
+            if not used and p >= need:
+                if p > need:
+                    rest = h + need
+                    self.set(rest, p - need, nxt, False)
+                    self.set(h, need, rest, True)
+                else:
+                    self.set(h, p, nxt, True)
+                return 0, h + 1
+            prev, h = h, nxt
+        pos = prev + self.w(prev, 2) if prev else self.w(SCRATCH, 2)
+        if pos + need > self.w(SCRATCH, 4):
+            return 0, 0
+        self.set(pos, need, 0, True)
+        if prev:
+            self.sw(prev, 4, pos)
+        else:
+            self.sw(SCRATCH, 0, pos)
+        return 0, pos + 1
+
+    def alloc(self, size, fill=False):
+        off, seg = self.alloc_paras((size + 15) // 16)
+        if seg and fill:
+            self.e.write(seg, 0, bytes(size))
+        return off, seg
+
+    def free(self, off, seg):
+        if off:
+            return 5
+        target, prev, h = seg - 1, 0, self.w(SCRATCH, 0)
+        while h:
+            if h == target:
+                if not self.w(h, 6):
+                    return 5
+                p, nxt = self.w(h, 2), self.w(h, 4)
+                self.set(h, p, nxt, False)
+                if nxt and not self.w(nxt, 6):
+                    self.set(h, p + self.w(nxt, 2), self.w(nxt, 4), False)
+                if prev and not self.w(prev, 6):
+                    self.set(prev, self.w(prev, 2) + self.w(h, 2), self.w(h, 4), False)
+                return 0
+            prev, h = h, self.w(h, 4)
+        return 5
+
+
 class Xp01Diff:
     def __init__(self):
         self.dos = Dos()
@@ -148,6 +223,39 @@ class Xp01Diff:
         self.tmp = tempfile.mkdtemp()
         self.failures = 0
         self.cases = 0
+        self.heap = Heap(self.emu)
+        self.heap.init()
+        # The original's allocator (307D) is replaced by the port's (see core/heap.h).
+        seg307d = self.emu.seg(0x307D)
+        self.hooks = {(seg307d, 0x0750): "alloc", (seg307d, 0x0790): "alloc_fill",
+                      (seg307d, 0x07D0): "alloc_huge_fill", (seg307d, 0x0720): "free",
+                      (seg307d, 0x0840): "free"}
+        for (sg, of) in self.hooks:
+            self.emu.uc.hook_add(UC_HOOK_CODE, self._heap_hook, begin=sg * 16 + of, end=sg * 16 + of)
+
+    def _heap_hook(self, uc, address, size, user):
+        cs, ip = uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP)
+        what = self.hooks.get((cs, ip))
+        if not what:
+            return
+        ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
+        a = struct.unpack("<4H", bytes(uc.mem_read(ss * 16 + sp + 4, 8)))
+        if what == "alloc":
+            off, seg = self.heap.alloc(a[0])
+        elif what == "alloc_fill":
+            off, seg = self.heap.alloc(a[0], fill=True)
+        elif what == "alloc_huge_fill":
+            off, seg = self.heap.alloc_paras((a[0] | a[1] << 16) // 16 + (1 if (a[0] & 15) else 0))
+            if seg:
+                self.emu.write(seg, 0, bytes(a[0] | a[1] << 16))
+        else:
+            off, seg = self.heap.free(a[0], a[1]), 0
+        uc.reg_write(UC_X86_REG_AX, off)
+        uc.reg_write(UC_X86_REG_DX, seg)
+        ret_ip, ret_cs = struct.unpack("<HH", bytes(uc.mem_read(ss * 16 + sp, 4)))
+        uc.reg_write(UC_X86_REG_SP, sp + 4)
+        uc.reg_write(UC_X86_REG_CS, ret_cs)
+        uc.reg_write(UC_X86_REG_IP, ret_ip)
 
     def check(self, addr, args, label="", mask=0xFFFF):
         r = self.check_seq([(addr, args, mask)], label)

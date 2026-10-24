@@ -166,7 +166,7 @@ std::int32_t Xp01::dos_file_size(FarPtr name)
     r.ax = 0x2F00;
     r = call21(dos, r);
     FarPtr old{r.bx, r.es};
-    FarPtr tmp{0, core::kScratchSeg};
+    FarPtr tmp{0x0100, core::kScratchSeg}; // :0000.. is the heap head
     r = {};
     r.ax = 0x1A00;
     r.ds = tmp.seg;

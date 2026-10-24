@@ -12,6 +12,7 @@
 
 #include "core/dos.h"
 #include "core/dosmem.h"
+#include "core/heap.h"
 
 namespace bifi::engine {
 
@@ -24,6 +25,7 @@ public:
     core::DosMemory& mem;
     core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
+    core::Heap heap;  // 307D interface (see core/heap.h)
 
     // ---- memory helpers on far pointers ----
     std::uint8_t b(FarPtr p, int o = 0) const { return mem.u8(p.seg, static_cast<std::uint16_t>(p.off + o)); }
@@ -57,6 +59,13 @@ public:
     void dos_close_all();                                                 // 2FF3:00E1
     std::int32_t dos_seek(std::uint16_t handle, std::int32_t pos);        // 2FF3:01AA
     std::int32_t dos_file_size(FarPtr name);                              // 3017:0015
+
+    // ---- 307D: memory manager (interface only, core::Heap) ----
+    FarPtr mem_alloc(std::uint16_t size) { return heap.alloc(size); }                 // 307D:0750
+    FarPtr mem_alloc_fill(std::uint16_t size) { return heap.alloc_fill(size); }       // 307D:0790
+    FarPtr mem_alloc_huge_fill(std::uint32_t size) { return heap.alloc_huge_fill(size); } // 307D:07D0
+    int mem_free(FarPtr p) { return heap.free(p); }                                   // 307D:0720
+    std::uint32_t mem_max_free() const { return heap.max_free(); }                    // 307D:0870
 
     // ---- differential tests: call a ported function by name with word arguments ----
     using ProbeFn = std::function<std::uint32_t(const std::vector<std::uint16_t>&)>;
