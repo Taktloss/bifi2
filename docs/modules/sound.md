@@ -200,6 +200,17 @@ links/rechts UNVERIFIED), Stimmen über Handler `1B26[v]` (`1E0B` = leer, `1E11`
 Geräusch (`snd_play_sfx` → DMA-Einsprung 17, `2479`): freie Stimme reihum ab `CS:1620`
 bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → UNVERIFIED (Zweig `2516`).
 
+## Geräusch-Slots (`1EC8`, per `tests/re/test_m1ec8_vs_original.py` bestätigt)
+- 48 far Zeiger ab `DS:1F4A`. Slots 0–14 global (`1EC8:01CC global_samples_load`, beim
+  Start), 15–46 je Raum (`1EC8:00FA room_samples_load(raum)`, Raum 1–39): Bit `slot − 15`
+  der Raummaske `3336:0000 + 4·raum` (uint32). Slot 47 bräuchte Bit 32 – die 32-Bit-
+  Verschiebung (`1000:0290`) liefert dafür 0, er wird **nie** geladen. Bereits belegte
+  Slots bleiben; `1EC8:0187` gibt 15–47 frei.
+- Sample-Nummer je Slot: Byte `3336:00A0 + slot`; geladen aus PSMP2L-Tabelle A mit Index
+  `nummer + 2` (`p2l_get_a`), im Entwicklermodus (`DS:1F38` Bit 8000) aus
+  `SMP\BFnn.SMP` (`DS:17D6`, fehlt die Datei: NULL).
+- Ohne digitale Ausgabe (`DS:02B0 = 0`) bleiben alle Slots NULL.
+
 ## Ausgabe der DMA-Module
 | | Modul 1 | Modul 2 | Modul 3 | Modul 4 |
 |---|---|---|---|---|

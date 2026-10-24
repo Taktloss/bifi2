@@ -414,7 +414,7 @@
 1000:0000  c0_entry               # Startup: PSP/Umgebung, Heap, main() über DS:19BE?, exit
 1000:0118  c0_exit_dos            # INT 21h/4Ch
 1000:01C8  tc_lxmul               # 32-Bit-Multiplikation (LXMUL@)
-1000:0290  tc_lxlsh               # LXLSH@
+1000:0290  tc_lxlsh               # Turbo C LXLSH@: dx:ax <<= cl (cl>=16: shl dx, cl-16 mit 5-Bit-Maske)
 1000:02B1  tc_lxrsh               # LXRSH@
 1000:02D1  tc_lxursh              # LXURSH@
 1000:0336  huge_sub_assign        # Turbo C PSBA@: *p -= long (normalisiert)
@@ -484,6 +484,7 @@
 # ---- Modul 1C59: Raummusik
 1C59:002E  room_music_get         void * __cdecl16far room_music_get(int room)  # über p2l
 1EC8:0005  sample_file_load       # SMP\BFnn.SMP (Entwickler) bzw. P2L
+1EC8:00AD  sample_get             void * __cdecl16far sample_get(int slot)  # Nummer 3336:00A0+slot, P2L A (+2) bzw. SMP-Datei
 1EC8:00FA  room_samples_load      void __cdecl16far room_samples_load(int room)
 1EC8:0187  room_samples_free      void __cdecl16far room_samples_free(void)
 1EC8:01CC  global_samples_load    void __cdecl16far global_samples_load(void)

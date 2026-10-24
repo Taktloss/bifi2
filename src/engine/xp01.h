@@ -89,6 +89,14 @@ public:
     // ---- 1000: Turbo C runtime ----
     static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
+    static std::uint32_t tc_lxlsh(std::uint32_t v, std::uint8_t cl);      // 1000:0290
+
+    // ---- 1EC8: samples ----
+    FarPtr sample_file_load(std::int16_t n);                              // 1EC8:0005
+    FarPtr sample_get(std::int16_t slot);                                 // 1EC8:00AD
+    void room_samples_load(std::int16_t room);                            // 1EC8:00FA
+    void room_samples_free();                                             // 1EC8:0187
+    void global_samples_load();                                           // 1EC8:01CC
 
     FarPtr cmdline_option(FarPtr name, std::uint16_t mode);               // 1104:0E6C
 

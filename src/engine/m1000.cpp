@@ -41,3 +41,31 @@ FarPtr Xp01::huge_sub_assign(FarPtr p, std::int32_t v)
 }
 
 } // namespace bifi::engine
+
+namespace bifi::engine {
+
+// orig: XP01 1000:0290 tc_lxlsh (Turbo C LXLSH@) – 32-bit shift left by cl; counts >= 16 use
+// "shl dx, cl-16" with the CPU's 5-bit count mask (so 32 gives 0, 48 gives v << 16 again).
+std::uint32_t Xp01::tc_lxlsh(std::uint32_t v, std::uint8_t cl)
+{
+    auto ax = static_cast<std::uint16_t>(v), dx = static_cast<std::uint16_t>(v >> 16);
+    auto shl16 = [](std::uint16_t x, unsigned n) {
+        n &= 31;
+        return n >= 16 ? std::uint16_t{0} : static_cast<std::uint16_t>(x << n);
+    };
+    auto shr16 = [](std::uint16_t x, unsigned n) {
+        n &= 31;
+        return n >= 16 ? std::uint16_t{0} : static_cast<std::uint16_t>(x >> n);
+    };
+    if (cl < 16) {
+        std::uint16_t bx = ax;
+        ax = shl16(ax, cl);
+        dx = static_cast<std::uint16_t>(shl16(dx, cl) | shr16(bx, static_cast<std::uint8_t>(16 - cl)));
+    } else {
+        dx = shl16(ax, static_cast<std::uint8_t>(cl - 16));
+        ax = 0;
+    }
+    return static_cast<std::uint32_t>(dx) << 16 | ax;
+}
+
+} // namespace bifi::engine

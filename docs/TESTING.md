@@ -30,6 +30,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_res_vs_original.py` | `1104:0AE4…`, `206F` | `engine/m1104.cpp` | Ressourcen laden (echte Dateien) |
 | `test_m1e40_vs_original.py` | `1E40:000C/0031/005A` | `engine/m1e40.cpp` | Aktionstabellen verketten |
 | `test_m1060_opts_vs_original.py` | `1060:05BA/067C/06C7`, `1104:0E6C`, `3044:010E/0272` | `engine/m1060.cpp` u. a. | versteckte Schalter, argv-Suche |
+| `test_m1ec8_vs_original.py` | `1EC8`, `1000:0290` | `engine/m1ec8.cpp` | Geräusch-Slots global/Raum |
 | `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
