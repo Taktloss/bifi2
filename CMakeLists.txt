@@ -27,6 +27,12 @@ add_library(bifi_data STATIC
   src/data/manifest.cpp
   src/data/rib.cpp
 )
+add_library(bifi_gfx STATIC
+  src/gfx/palette.cpp
+  src/gfx/sprite.cpp
+)
+target_include_directories(bifi_gfx PUBLIC src)
+bifi_warnings(bifi_gfx)
 target_include_directories(bifi_data PUBLIC src)
 bifi_warnings(bifi_data)
 
@@ -62,7 +68,8 @@ if(BIFI_BUILD_GAME)
     src/main.cpp
     src/platform/config.cpp
     src/platform/datapath.cpp
+    src/viewer/room_view.cpp
   )
-  target_link_libraries(bifi2 PRIVATE bifi_data SDL3::SDL3)
+  target_link_libraries(bifi2 PRIVATE bifi_data bifi_gfx SDL3::SDL3)
   bifi_warnings(bifi2)
 endif()
