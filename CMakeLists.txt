@@ -76,6 +76,7 @@ add_library(bifi_engine STATIC
   src/engine/m20bc.cpp
   src/engine/m2117.cpp
   src/engine/m24de.cpp
+  src/engine/m245b.cpp
   src/engine/m2485.cpp
   src/engine/m2523.cpp
   src/engine/m254f.cpp
