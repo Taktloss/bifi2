@@ -206,3 +206,36 @@
    `re/symbols/xp01.names.txt` korrigieren (2 Slots, `text_wrap_len`, `dlg_active_speakers`);
    `docs/TESTING.md` ergänzen; übrige Tests nach der Stapeländerung erneut laufen lassen.
 3. `room_show` (19B6:00BB), `room_leave`, `game_frame`, dann Betrachter in `bifi2` ersetzen.
+
+### Stand 2026-11-23: Raumablauf und Verbsteuerung
+- Committet:
+  - 15DC Wegsuche und Laufen.
+  - printf-Familie (3110/3122/3177).
+  - 19B6 room_setup, room_leave, game_frame, Statuszeile und world_update.
+  - 16E3/1F48 Ebenenhilfen, 1E40 actions_dispatch, 2EA0 Roh-Blitter.
+  - 19B6 Verbsteuerung komplett mit input_process.
+  - 12D5 room_unload und 1F48 ani_save_state.
+- Alle Differenztests ohne Abweichung. Die Regression `run_all` war bis `test_walk` grün.
+  - test_verbs: 721 Fälle.
+  - test_room_unload: 170 Fälle.
+  - test_room_setup: 1068 Fälle.
+  - test_actions_dispatch: 400 Fälle.
+- Testtechnik neu:
+  - Handler-Testrümpfe `mov ax, imm; retf`. Die Probe wertet sie über `Xp01::test_stubs` aus, im Spiel ist das aus.
+  - `BIFI_PROBE` zeigt auf eine eingefrorene Kopie der Probe. Die Probe nie neu bauen, während Tests laufen.
+  - Der Prüfstand leert die DOS-Handles je `check_seq`. Abläufe über Dateien deshalb in eine Folge legen.
+- Befunde:
+  - `room_unload` liest bei Art 7 → 7 einen uninitialisierten Zeiger. Das ist folgenlos, siehe docs/formats/room.md.
+  - `action_escape` gibt im überspringbaren Fall 0 zurück, nicht 1.
+- Noch nicht portiert, im Port Abbruch bei Aufruf:
+  - Optionsmenü `1C5E:0436`.
+  - `debug_room_select` `19B6:04CA`.
+  - `timer_set_base_rate` `29C8:166D` (nur in VirtualPit).
+
+### Nächste Schritte
+1. Engine im Programm statt Raumbetrachter:
+   - Abbild aus BIFI.PAK laden (`DosMemory::load_program`).
+   - `sys_init` (1104:000A) analysieren. Zeitgeber-Zähler im DGROUP an VirtualPit koppeln, Eingabe-IRQs, Ton.
+   - Dann `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079).
+2. Raumhandler: gemeinsamer Ablauf wie `room04_main` (enter, setup, show, Schleife input_get_event/input_process/game_frame, ani_save_state, leave, unload). Dazu je Raum Aktionen und Dialogereignisse (Doku room04/room05 vorhanden), Flur `24F9`, Labyrinth `2746`.
+3. Optionsmenü 1C5E.
