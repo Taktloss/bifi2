@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
 
+#include <stdexcept>
+
 
 namespace bifi::engine {
 
@@ -584,6 +586,203 @@ void Xp01::snd_stop_sfx()
 {
     if (ds.u16(0x2B2) != 0 && ds.u16(0x2B0) != 0)
         snd_stub(0x0436, {1});
+}
+
+// ---- 1104:000A sys_init (docs/modules/sysinit.md) ----
+
+namespace {
+const FarPtr kSysFi{0x0E00, core::kScratchSeg}; // sys_init: fileinfo bp-72h (path 50h, +51…+5C)
+} // namespace
+
+// orig: XP01 1104:097A ptrlist_append(list, value) – stores `value` in the first null entry
+// of the far-pointer list (4-byte entries); returns its index.
+std::uint16_t Xp01::ptrlist_append(FarPtr list, std::uint32_t value)
+{
+    std::uint16_t cx = 0;
+    FarPtr p = list;
+    while (d(p) != 0) {
+        p.off = static_cast<std::uint16_t>(p.off + 4);
+        ++cx;
+    }
+    setd(p, 0, value);
+    return cx;
+}
+
+// orig: XP01 1104:109C res_load_from_group(group, i) (near) – entry i of a group whose head
+// is a table of 32-bit offsets (entry i+1 ends it), unpacked into a new block.
+FarPtr Xp01::res_load_from_group(FarPtr group, std::uint16_t i)
+{
+    const std::uint32_t lo = d(group, i * 4);
+    const std::uint32_t hi = d(group, (i + 1) * 4);
+    return unpack_in_memory(ptr_add(group, lo), hi - lo, {}, 0);
+}
+
+// orig: XP01 1104:10F1 version_check (near) – command-line option DS:0644: shows the
+// (XOR-chained) file DS:0B26 on handle 2 and ends with message DS:04C0.
+void Xp01::version_check()
+{
+    if (cmdline_option({0x0644, ds.seg()}, 1).null())
+        return;
+    const FarPtr fi = kSysFi;
+    setd(fi, 0x55, 0);
+    setptr(fi, 0x59, {});
+    path_make({0x0B26, ds.seg()}, fi, 0x50);
+    file_load(fi);
+    std::uint8_t prev = 0, cl = 0;
+    FarPtr p = ptr(fi, 0x59);
+    for (std::uint32_t n = d(fi, 0x55); n--; p.off = static_cast<std::uint16_t>(p.off + 1)) {
+        const std::uint8_t v = b(p);
+        setb(p, 0, static_cast<std::uint8_t>(v ^ static_cast<std::uint8_t>(prev + cl)));
+        ++cl;
+        prev = v;
+    }
+    dos_write(2, ptr(fi, 0x59), w(fi, 0x55));
+    fatal_exit(0x04C0);
+}
+
+// orig: XP01 1104:000A sys_init – DOS ≥ 3.30, program directory from argv[0], heap, VGA
+// mode 13h, palette ramps, back buffer DS:1D24, PSMCFG4.DAT → DS:1D00, PSMDRV.DAT (sound
+// drivers), timer (500 Hz, counters DS:1CE8, input slot 0), CMBMOU.DAT (palette, cursors,
+// font), cursor table, input, keyboard map.
+// Platform parts (docs/modules/sysinit.md): video BIOS calls and the DOS handler module
+// 2FB8:0270 have no counterpart; the PSM drivers are not executed – until the audio module
+// exists the port behaves like the original without a detected sound card (DS:02AE = 0, so
+// no music/digital modules: DS:02AC = DS:02B0 = 0). Their memory blocks are still loaded and
+// freed like in the original, so the heap layout stays the same.
+void Xp01::sys_init()
+{
+    const std::uint8_t major = ds.u8(0x71), minor = ds.u8(0x72);
+    if (major < 3 || (major == 3 && minor < 3))
+        fatal_exit(0x0691);
+    {
+        FarPtr p = str_rfind(ptr(ds.ptr(0x61)), 0x5C); // argv[0]
+        const FarPtr q = p;
+        p.off = static_cast<std::uint16_t>(p.off + 1);
+        if (b(q) != 0)
+            setb(p, 0, 0);
+    }
+    heap.init(); // orig: 307D:0081 heap_init
+    // 2FB8:0270(400h): INT 1Bh/23h/24h handlers, Ctrl-Break off, DOS block – no counterpart.
+    version_check();
+    if (hw_vga_present && !hw_vga_present())
+        fatal_exit(0x06C1);
+    ds.set16(0x2BE, hw_set_mode13 ? hw_set_mode13() : 3);
+    // 10D7:02BB video_disable: screen off during the start (port: no effect, UNVERIFIED visible)
+    pal_ramp_build(0, 0, ds.u16(0x2BA));
+    pal_ramp_build(1, 0, 8);
+    pal_ramp_build(2, 1, 0x19);
+    pal_ramp_build(3, 3, 0x1E);
+    const FarPtr back = xalloc(0xFFDC);
+    ds.set_ptr(0x1D24, back);
+    setw(back, 0, 0x140);
+    setw(back, 2, 0xC8);
+    setptr(back, 4, back + 8);
+
+    const FarPtr fi = kSysFi;
+    path_make({0x0AF1, ds.seg()}, fi, 0x50);
+    if (file_load_into(fi, {0x1D00, ds.seg()}, 0x24) != 0x24 ||
+        mem_cmp_len({0x1D00, ds.seg()}, {0x04A2, ds.seg()}, 0x16) != 0x16)
+        fatal_exit(0x070A);
+    path_make({0x0AFE, ds.seg()}, fi, 0x50);
+    setd(fi, 0x55, 0xFFDC);
+    setptr(fi, 0x59, back);
+    file_load(fi);
+    ptrlist_append(back, d(fi, 0x51));
+    if (pit)
+        pit->set_counters_bytes(nullptr); // orig: 29C8:1883 timer_init (INT 8 hooked)
+    FarPtr mod = res_load_from_group(back, 0);
+    // 2975:0358 links the detection module (DTC), 2975:0343 detects the card: > FFh = none.
+    // Port: no driver runs – "no card" (see above).
+    ds.set16(0x2AE, 0);
+    // 2975:03A9 psm_dtc_shutdown
+    mem_free(mod);
+    const FarPtr stack = xalloc(0x7D0);
+    if (pit) {
+        pit->set_base_rate(0x0952);
+        // 29C8:11DA timer_set_cb_stack(stack + 7D0h): callbacks run on the logic thread
+        pit->set_counters_bytes(&mem.b(FarPtr{0x1CE8, ds.seg()}.linear()));
+    }
+    (void)stack;
+    if (static_cast<std::int16_t>(ds.u16(0x2AE)) > 0) {
+        // Not reached in the port yet (see above): music module 5 (DS:1D16 = 1 → DS:02AC = 1),
+        // DMA module by card type DS:1D22 (DS:1D1A = 1 → DS:02B0 = 1).
+        throw std::logic_error("sys_init: sound drivers not ported");
+    }
+    // CMBMOU.DAT: palette, cursor images, font
+    setd(fi, 0x55, 0);
+    setptr(fi, 0x59, {});
+    path_make({0x0B12, ds.seg()}, fi, 0x50);
+    file_load(fi);
+    const FarPtr cmb = ptr(fi, 0x59);
+    reloc_offset_list(cmb);
+    const FarPtr font = ptr(cmb, 0x3C);
+    ds.set_ptr(0x19DC, ptr(cmb, 0));
+    ds.set_ptr(0x19D2, cmb + 4);
+    ds.set_ptr(0x19D8, ds.ptr(0x19DC) + 2);
+    ds.set_ptr(0x19E4, sprite_target_state());
+    ds.set_ptr(0x19E0, font_state());
+    const FarPtr st = ds.ptr(0x19E4);
+    for (const auto& [o, v] : {std::pair{0, 0}, {2, 0}, {4, 0x140}, {6, 0xC8}, {8, 0x140}, {0x0A, 0xC8}, {0x0E, 0xA000}, {0x0C, 0}})
+        setw(st, o, static_cast<std::uint16_t>(v));
+    const FarPtr fs = ds.ptr(0x19E0);
+    setw(fs, 0, w(font, 6));
+    setw(fs, 2, w(font, 8));
+    setb(fs, 5, 0xFF);
+    setb(fs, 4, 0x7E);
+    setptr(fs, 6, font);
+    pal_load(ds.ptr(0x19DC));
+    // largest cursor image (w·h, low word sign-extended like "imul; cwd")
+    std::int32_t best = 0;
+    const FarPtr tab = ds.ptr(0x19D2);
+    for (std::uint16_t cx = 0; cx < 0x0E; ++cx) {
+        const FarPtr img = ptr(tab, cx * 4);
+        const auto prod = static_cast<std::int16_t>(static_cast<std::int16_t>(w(img, 0)) * static_cast<std::int16_t>(w(img, 2)));
+        if (static_cast<std::int32_t>(prod) > best) // UNVERIFIED: the original compares dx signed, ax unsigned (same here)
+            best = prod;
+    }
+    ds.set16(0x19D0, static_cast<std::uint16_t>(best + 8));
+    const auto twice = static_cast<std::int16_t>(ds.u16(0x19D0) << 1);
+    const FarPtr cbuf = xalloc(static_cast<std::uint32_t>(static_cast<std::int32_t>(twice)));
+    mem_set(cbuf, 0, static_cast<std::uint16_t>(ds.u16(0x19D0) << 1));
+    ds.set_ptr(0x045A, cbuf);
+    ds.set_ptr(0x045E, {static_cast<std::uint16_t>(cbuf.off + ds.u16(0x19D0)), cbuf.seg});
+    ds.set16(0x19D0, static_cast<std::uint16_t>(ds.u16(0x19D0) - 8));
+    // cursor shape table (entries 20h bytes from DS:02D4: image list, hotspot)
+    const FarPtr list = ds.ptr(0x19D2);
+    auto hot = [&](std::uint16_t dst, std::uint16_t img) {
+        const FarPtr p = ptr(list, img * 4);
+        ds.set16(dst, static_cast<std::uint16_t>(-(static_cast<std::int16_t>(w(p, 0)) >> 1)));
+        ds.set16(static_cast<std::uint16_t>(dst + 2), static_cast<std::uint16_t>(-(static_cast<std::int16_t>(w(p, 2)) >> 1)));
+    };
+    ds.set_ptr(0x02D4, list);
+    ds.set16(0x02D8, 0);
+    ds.set16(0x02DA, 0);
+    ds.set_ptr(0x02F4, list);
+    hot(0x02F8, 1);
+    ds.set_ptr(0x0314, list);
+    ds.set16(0x0318, 0xFFFB);
+    ds.set16(0x031A, 0xFFFF);
+    ds.set_ptr(0x0334, list);
+    ds.set16(0x0338, 0xFFFA);
+    ds.set16(0x033A, 0xFFFA);
+    ds.set_ptr(0x0354, list);
+    hot(0x0358, 5);
+    ds.set_ptr(0x0374, list);
+    hot(0x0378, 6);
+    ds.set_ptr(0x0414, list);
+    hot(0x0418, 2);
+    mem_copy({0x02D4, ds.seg()}, {0x03D4, ds.seg()}, 0x20);
+    ds.set_ptr(0x0454, {0x02F4, ds.seg()});
+    ds.set_ptr(0x03CC, ptr(list, 0));
+    if (pit) // orig: 29C8:1402 timer_slot_set(DS:03B2, 2819:0D10 input_timer_slot, DS:03B4)
+        pit->slot_set(ds.u16(0x03B2), [this](int pending, int) { input_timer_slot(static_cast<std::uint16_t>(pending)); },
+                      ds.u16(0x03B4));
+    input_init();
+    cursor_hide();
+    input_get_event();
+    // 10D7:02AB video_enable
+    ds.set16(0x19D6, 1);
+    kbd_set_keymap({0x02C8, ds.seg()});
 }
 
 } // namespace bifi::engine

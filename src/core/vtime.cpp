@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/vtime.h"
 
+#include <bit>
+
 namespace bifi::core {
 
 namespace {
@@ -45,9 +47,24 @@ void VirtualPit::set_base_rate(std::uint16_t divisor)
 // orig: XP01 29C8:170F timer_set_counters
 void VirtualPit::set_counters(TimerCounters* block)
 {
+    static_assert(std::endian::native == std::endian::little, "TimerCounters words must be little-endian");
+    set_counters_bytes(block ? reinterpret_cast<std::uint8_t*>(block->data()) : nullptr);
+}
+
+void VirtualPit::set_counters_bytes(std::uint8_t* block)
+{
     counters_ = block;
     if (block)
         tenth_div_ = 10;
+}
+
+void VirtualPit::count(unsigned i, unsigned n)
+{
+    std::uint8_t* p = counters_ + 2 * i;
+    const auto v = static_cast<std::uint16_t>(p[0] | p[1] << 8);
+    const auto r = static_cast<std::uint16_t>(v + n);
+    p[0] = static_cast<std::uint8_t>(r);
+    p[1] = static_cast<std::uint8_t>(r >> 8);
 }
 
 // orig: XP01 29C8:1402 timer_slot_set, 29C8:12D0 timer_slot_set_internal
@@ -83,11 +100,10 @@ void VirtualPit::irq()
     const auto ax = static_cast<std::uint16_t>(period_); // CS:0096
     // orig: XP01 29C8:0A3F timer_isr_counters (and the stack variant 0AF9)
     if (counters_) {
-        auto& c = *counters_;
-        c[0] = static_cast<std::uint16_t>(c[0] + count_steps(rest_ms_, ax, kStepMs));
+        count(0, count_steps(rest_ms_, ax, kStepMs));
         for (unsigned n = count_steps(rest_120_, ax, kStep120); n; --n)
-            for (int i = 1; i <= 3; ++i)
-                ++c[static_cast<std::size_t>(i)];
+            for (unsigned i = 1; i <= 3; ++i)
+                count(i);
         // 1/100 s with the 1/10-s divider inside the loop (0A8F…0AD7).
         std::uint32_t r = rest_100_;
         if (r >= ax) {
@@ -95,11 +111,11 @@ void VirtualPit::irq()
         } else {
             r = (r - ax) & 0xFFFF;
             do {
-                for (int i = 4; i <= 7; ++i)
-                    ++c[static_cast<std::size_t>(i)];
+                for (unsigned i = 4; i <= 7; ++i)
+                    count(i);
                 if (--tenth_div_ <= 0) {
-                    for (int i = 8; i <= 11; ++i)
-                        ++c[static_cast<std::size_t>(i)];
+                    for (unsigned i = 8; i <= 11; ++i)
+                        count(i);
                     tenth_div_ = static_cast<std::int8_t>(tenth_div_ + 10);
                 }
                 r += kStep100;

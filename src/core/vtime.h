@@ -26,6 +26,8 @@ public:
     void set_base_rate(std::uint16_t divisor);
     // orig: XP01 29C8:170F timer_set_counters – also resets the 1/10-s divider to 10.
     void set_counters(TimerCounters* block);
+    // The same with the block in the emulated DOS memory (24 bytes, little-endian words).
+    void set_counters_bytes(std::uint8_t* block);
     // orig: XP01 29C8:1402 timer_slot_set(slot, callback, rate) – rate in 1/100 s, 0/none clears.
     void slot_set(unsigned slot, SlotFn fn, std::uint16_t rate);
 
@@ -53,7 +55,8 @@ private:
     std::uint32_t period_ = 0x10000; // CS:0096 (PIT reload 0 = 65536 until set_base_rate)
     std::uint32_t to_irq_ = 0x10000;
     std::uint64_t elapsed_ = 0;
-    TimerCounters* counters_ = nullptr; // CS:00DE
+    std::uint8_t* counters_ = nullptr;  // CS:00DE (12 little-endian words)
+    void count(unsigned i, unsigned n = 1);
     std::uint16_t rest_ms_ = 0;         // CS:00E6
     std::uint16_t rest_120_ = 0;        // CS:00E8
     std::uint16_t rest_100_ = 0;        // CS:00EA

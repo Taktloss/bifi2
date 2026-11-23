@@ -17,6 +17,7 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
+#include "core/vtime.h"
 #include "gfx/dirty.h"
 #include "gfx/sprite.h"
 
@@ -83,6 +84,10 @@ public:
     std::uint32_t file_load_into(FarPtr name, FarPtr buf, std::uint32_t max); // 1104:0D58
     void file_save(FarPtr name, FarPtr buf, std::uint32_t n);             // 1104:0E0D
     FarPtr xalloc(std::uint32_t size);                                    // 1104:0F42
+    void sys_init();                                                      // 1104:000A
+    std::uint16_t ptrlist_append(FarPtr list, std::uint32_t value);       // 1104:097A
+    FarPtr res_load_from_group(FarPtr group, std::uint16_t i);            // 1104:109C (near)
+    void version_check();                                                 // 1104:10F1 (near)
     void file_seek_or_die(FarPtr name, std::uint16_t handle, std::uint32_t pos); // 1104:106B
     FarPtr fgroup_open(FarPtr name, FarPtr fg);                           // 1104:11A9
     FarPtr fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t max); // 1104:1556
@@ -108,6 +113,10 @@ public:
     // Differential tests only: far_call to an unported address holding "mov ax, imm16; retf"
     // (B8 lo hi CB) returns imm16 (test stubs written by the harness). Off in the game.
     bool test_stubs = false;
+    // Development mode only (not original behaviour): far calls to unported functions are
+    // reported through `on_unported` and return 0 instead of throwing.
+    bool lenient_unported = false;
+    std::function<void(const std::string&)> on_unported;
 
     // ---- 1EC8: samples ----
     FarPtr sample_file_load(std::int16_t n);                              // 1EC8:0005
@@ -264,6 +273,9 @@ public:
     // ---- hardware waits: the platform (core::Machine) lets virtual time pass; the
     // differential tests install the same stubs on both sides ----
     std::array<std::uint8_t, 768> dac{}; // VGA DAC (6-bit RGB), written through ports 3C8h/3C9h
+    core::VirtualPit* pit = nullptr;   // timer core 29C8 (set by the runner; tests: none)
+    std::function<bool()> hw_vga_present;          // 2B72:02AC vga_detect
+    std::function<std::uint16_t()> hw_set_mode13;  // 2B72:020E (returns the old mode)
     std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
     std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
     void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965
@@ -337,6 +349,25 @@ public:
     FarPtr zone_next_nonexit(FarPtr p);                                   // 19B6:0E40 (near)
     void cursor_next_zone();                                              // 19B6:0E8E (near)
     std::int16_t input_process();                                         // 19B6:0FB3
+
+    std::uint16_t room_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t b); // 19B6:186C
+    // ---- 1FE3: global default action handlers (docs/modules/actions.md) ----
+    std::int16_t glob_obj() const;
+    bool glob_zone_text(int off);
+    std::uint16_t exit_pass_cb(std::uint16_t arg);                        // 1FE3:000E
+    std::uint16_t glob_act_0112();                                        // 1FE3:0112
+    std::uint16_t glob_act_simple(std::uint16_t addr);                    // 1FE3:013E…083A (fixed)
+    std::uint16_t glob_act_0257();                                        // 1FE3:0257
+    std::uint16_t glob_act_02B1();                                        // 1FE3:02B1
+    std::uint16_t glob_act_text(std::uint16_t addr);                      // 1FE3:0334/037D/03BB/05F6/063F
+    std::uint16_t glob_act_0404();                                        // 1FE3:0404
+    std::uint16_t glob_act_04AE();                                        // 1FE3:04AE
+    std::uint16_t glob_act_0518();                                        // 1FE3:0518
+    std::uint16_t glob_act_068F();                                        // 1FE3:068F
+    std::uint16_t glob_act_0733();                                        // 1FE3:0733
+    std::uint16_t glob_act_07D2();                                        // 1FE3:07D2
+    std::uint16_t exit_walk_cancel(std::uint16_t arg);                    // 1FE3:0848
+    void exit_walk_start(std::uint16_t obj);                              // 1FE3:088A
     void seq_pending_reset();                                             // 19B6:13D6
     void panel_lock();                                                    // 19B6:17D4
     void panel_unlock();                                                  // 19B6:17E2

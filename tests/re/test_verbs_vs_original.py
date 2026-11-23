@@ -116,6 +116,23 @@ def main():
                     pk(0x2D66, cb[0])
                     pk(0x2D68, cb[1])
                     pk(0x1F38, rng.choice([0, 0, 1, 5]))
+                    pk(0x1F3A, rng.choice([0, 0, 0] + objs[:3]))
+                    if rng.random() < 0.2:
+                        pk(0x2D3A, rng.choice([9, 0xFFFF]))
+                elif op < 0.3:
+                    # Cursor über Leiste/Inventar/Raum (panel_hit, inv_hit), Inventar füllen
+                    pk(0x0486, rng.randrange(320))
+                    pk(0x0488, rng.choice([rng.randrange(200), rng.randrange(150, 200)]))
+                    if rng.random() < 0.3:
+                        calls.append(("1751:090E", [rng.randrange(1, 0x30)], 0xFFFF))
+                    pk(0x19A6, rng.choice([0xFFFF, 0xFFFF, 6]))
+                    pk(0x19AA, rng.choice([0x303, 0x41, 0x100]))
+                    pk(0x2D46, rng.choice([0, 0, 2]))
+                    calls.append(("19B6:0FB3", [], 0xFFFF))
+                elif op < 0.33 and zs:
+                    # Zonenwort der Art 4000h (Knoten) bzw. ohne Bit 15
+                    o, s, _ = rng.choice(zs)
+                    calls.append(("POKE:0000", [s, (o + 0x10) & 0xFFFF, rng.choice([0x4000 | rng.choice(ids or [1]), 0x4000, 0x0012])]))
                 elif op < 0.4:
                     calls.append((rng.choice(["19B6:0A2F", "19B6:0C7A", "19B6:0C7A"]), [z[2], z[0], z[1]], 0))
                 elif op < 0.5:
