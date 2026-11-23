@@ -139,4 +139,36 @@ void Xp01::room_redraw()
     }
 }
 
+// orig: XP01 16E3:047E room_find_layer_sprite(id) – first static layer sprite (layers RDO
+// DS:2CFC+18h, count +0Ch; entries far +0Ch, count +02, 20h bytes) with +13 == id; else null.
+FarPtr Xp01::room_find_layer_sprite(std::uint16_t id)
+{
+    const FarPtr hdr = ds.ptr(0x2CFC);
+    FarPtr layer = ptr(hdr, 0x18);
+    for (std::uint16_t n = w(hdr, 0x0C); n--; layer.off = static_cast<std::uint16_t>(layer.off + 0x14)) {
+        FarPtr e = ptr(layer, 0x0C);
+        for (std::uint16_t k = w(layer, 2); k--; e.off = static_cast<std::uint16_t>(e.off + 0x20))
+            if (b(e, 0x13) == id)
+                return e;
+    }
+    return {};
+}
+
+// orig: XP01 16E3:04EF room_find_object(id) – objects (RDO far +14h, count +0Eh, 30h bytes),
+// then the dynamic list of every layer (far +10h, next +20h), +13 == id; else null.
+FarPtr Xp01::room_find_object(std::uint16_t id)
+{
+    const FarPtr hdr = ds.ptr(0x2CFC);
+    FarPtr o = ptr(hdr, 0x14);
+    for (std::uint16_t k = w(hdr, 0x0E); k--; o.off = static_cast<std::uint16_t>(o.off + 0x30))
+        if (b(o, 0x13) == id)
+            return o;
+    FarPtr layer = ptr(hdr, 0x18);
+    for (std::uint16_t n = w(hdr, 0x0C); n--; layer.off = static_cast<std::uint16_t>(layer.off + 0x14))
+        for (FarPtr e = ptr(layer, 0x10); e.off | e.seg; e = ptr(e, 0x20))
+            if (b(e, 0x13) == id)
+                return e;
+    return {};
+}
+
 } // namespace bifi::engine

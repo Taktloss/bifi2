@@ -84,6 +84,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2EA0:0F16"] = [this, sw](const auto& a) { sprite_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
     p["1E40:000C"] = [this](const auto& a) { actions_set_global(fp(a, 0)); return 0u; };
     p["1E40:0031"] = [this](const auto& a) { actions_set_room(fp(a, 0)); return 0u; };
+    p["1E40:009C"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(actions_dispatch(a.at(0)))); };
     p["3044:010E"] = [this](const auto& a) { return static_cast<std::uint16_t>(str_cmp(fp(a, 0), fp(a, 2))); };
     p["3044:0272"] = [this](const auto& a) { return ret(str_upper(fp(a, 0))); };
     p["1104:0E6C"] = [this](const auto& a) { return ret(cmdline_option(fp(a, 0), a.at(2))); };
@@ -251,6 +252,42 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["13F7:1DAE"] = [this](const auto& a) { return static_cast<std::uint32_t>(sprite_play_seq_any(fp(a, 0), a.at(2))); };
     p["1F48:009F"] = [this](const auto& a) { return static_cast<std::uint32_t>(ani_find_for_sprite(fp(a, 0))); };
     p["15DC:0AE9"] = [this](const auto& a) { actor_sync_step(fp(a, 0)); return 0u; };
+    {
+        auto r16 = [](auto v) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(v)); };
+        p["15DC:000E"] = [this, r16](const auto& a) { return r16(nod_find_node(a.at(0))); };
+        p["15DC:0039"] = [this](const auto& a) { sprite_layer_unlink(fp(a, 0)); return 0u; };
+        p["15DC:0164"] = [this](const auto& a) { sprite_layer_link(fp(a, 0)); return 0u; };
+        p["15DC:01C3"] = [this, sw](const auto& a) { actor_set_dir_frames(fp(a, 0), sw(a, 2)); return 0u; };
+        p["15DC:025E"] = [this, sw](const auto& a) { actor_set_mirror(fp(a, 0), sw(a, 2)); return 0u; };
+        p["15DC:02C6"] = [this, sw](const auto& a) { actor_face(fp(a, 0), sw(a, 2)); return 0u; };
+        p["15DC:0300"] = [this](const auto& a) { nod_relax(a.at(0), a.at(1)); return 0u; };
+        p["15DC:03D1"] = [this, r16](const auto& a) { return r16(walk_next_edge(fp(a, 0))); };
+        p["15DC:05C8"] = [this, sw, r16](const auto& a) { return r16(walk_start(fp(a, 0), a.at(2), sw(a, 3))); };
+        p["15DC:0838"] = [this, sw](const auto& a) { walk_update(sw(a, 0)); return 0u; };
+        p["15DC:0B56"] = [this, sw](const auto& a) { walk_stop(fp(a, 0), sw(a, 2)); return 0u; };
+        p["15DC:0B92"] = [this, sw, r16](const auto& a) { return r16(walk_to(fp(a, 0), a.at(2), sw(a, 3))); };
+        p["15DC:0D6A"] = [this](const auto& a) { actor_relink(fp(a, 0)); return 0u; };
+        p["15DC:0D95"] = [this](const auto& a) { actor_detach(fp(a, 0)); return 0u; };
+        p["15DC:0DB4"] = [this, sw](const auto& a) {
+            return static_cast<std::uint32_t>(actor_place_on_graph(fp(a, 0), sw(a, 2), a.at(3), sw(a, 4)));
+        };
+        p["15DC:0E45"] = [this](const auto& a) { actor_remove_from_graph(fp(a, 0)); return 0u; };
+        p["15DC:0EAF"] = [this](const auto& a) { nod_set_edge_flags(a.at(0), a.at(1)); return 0u; };
+        p["15DC:0EFD"] = [this](const auto& a) { nod_block(fp(a, 0), a.at(2)); return 0u; };
+        p["15DC:0F57"] = [this](const auto& a) { nod_unblock(fp(a, 0), a.at(2)); return 0u; };
+        p["15DC:0FB0"] = [this](const auto& a) { actor_halt(fp(a, 0)); return 0u; };
+        p["15DC:0FF2"] = [this, sw](const auto& a) { return static_cast<std::uint32_t>(walk_to_node(sw(a, 0))); };
+        p["15DC:105F"] = [this](const auto&) { player_ani_reset(); return 0u; };
+        p["12AF:0035"] = [this, sw, r16](const auto& a) { return r16(walk_advance(fp(a, 0), sw(a, 2))); };
+        p["3177:0040"] = [this, r16](const auto& a) {
+            std::vector<std::uint16_t> rest(a.begin() + 4, a.end());
+            return r16(tc_sprintf(fp(a, 0), fp(a, 2), rest));
+        };
+        p["3177:0068"] = [this, r16](const auto& a) { return r16(tc_vsprintf(fp(a, 0), fp(a, 2), fp(a, 4))); };
+        p["1000:01E2"] = [](const auto& a) {
+            return tc_ldiv(static_cast<std::uint32_t>(a.at(0) | a.at(1) << 16), static_cast<std::uint32_t>(a.at(2) | a.at(3) << 16));
+        };
+    }
     p["19B6:184D"] = [this](const auto& a) { sfx_play_id(a.at(0)); return 0u; };
     p["303D:0024"] = [this](const auto& a) { return static_cast<std::uint32_t>(rnd_range(a.at(0), a.at(1))); };
     p["303D:0006"] = [this](const auto& a) { return rnd_seed(dw(a, 0)); };
@@ -332,8 +369,20 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["19B6:0042"] = [this](const auto&) { verb_state_reset(); return 0u; };
     p["19B6:00BB"] = [this](const auto&) { room_show(); return 0u; };
     p["19B6:0202"] = [this](const auto&) { frame_present(); return 0u; };
+    p["19B6:13FA"] = [this](const auto&) { status_line_build(); return 0u; };
+    p["19B6:018E"] = [this](const auto&) { room_leave(); return 0u; };
+    p["19B6:01E9"] = [this](const auto&) { game_frame(); return 0u; };
+    p["19B6:0212"] = [this, sw](const auto& a) { room_setup(a.at(0), sw(a, 1)); return 0u; };
+    p["19B6:1588"] = [this, sw](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(world_update(sw(a, 0)))); };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
+    auto rp = [](FarPtr q) { return static_cast<std::uint32_t>(q.seg) << 16 | q.off; };
+    p["16E3:047E"] = [this, rp](const auto& a) { return rp(room_find_layer_sprite(a.at(0))); };
+    p["16E3:04EF"] = [this, rp](const auto& a) { return rp(room_find_object(a.at(0))); };
+    p["1F48:074B"] = [this](const auto& a) { return static_cast<std::uint32_t>(layer_is_open(a.at(0))); };
+    p["1F48:0784"] = [this, rp](const auto& a) { return rp(layer_group_show(a.at(0))); };
+    p["1F48:08AA"] = [this, rp](const auto& a) { return rp(layer_group_hide(a.at(0))); };
+    p["1F48:096E"] = [this, rp, sw](const auto& a) { return rp(layer_set_frame(a.at(0), sw(a, 1))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };

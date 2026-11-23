@@ -114,6 +114,14 @@ Anzeigedauer (`dlg_next_bubble`, `069D`):
 - **`dlg_active_speakers`** prüft nur Slot 1.
 - **`dlg_bubble_follow`** gilt für Zustand ≥ 3 und Ankerart 1/2. Er baut die Blase neu ab dem
   Pufferanfang auf, nicht ab der aktuellen Blase (Eigenheit des Originals).
+- **Blase 0×0:** Zeichnet `dialog_draw` einen Slot im Zustand ≥ 3, dessen Rechteck noch leer
+  ist, ruft `bubble_draw` `rect_set_bit7` mit w = h = 0 auf. Die Zählschleifen (`dec; jne`)
+  laufen dann je 65536-mal. Bit 7 wird im ganzen 64-KB-Segment des Ziels gesetzt, nach etwa
+  4·10⁹ Runden. Der Port bildet das nach.
+  - Ein solcher Zustand entstand im Test durch zufällige Aufrufreihenfolge (Zustand 4 mit
+    leerem Text in Slot 1).
+  - Im Bildablauf legt `dialog_update` die Blase vorher an.
+  - `UNVERIFIED:` ob der Fall im Spiel erreichbar ist.
 - **`1D22:0558`** ist `text_wrap_len` und wird von `menu_add_option` benutzt (früher als
   „ungenutzt“ notiert). Der Wortpuffer liegt im Original auf dem Stapel. Der Port nutzt
   dafür Scratch `9F00:0A00`.
@@ -141,7 +149,11 @@ Räume 1, 4, 5, 7, 8, 9, 14, 15, 16, 17, 20, 23, 24, 27. In drei Läufen von Rau
 Kennung, 1FF0h, 9FF0h), Ereignisse und nur vorwärts gerichtete Folgelisten. Die
 Optionstexte bleiben unter der 500-Byte-Grenze.
 
-Prüfstand-Korrektur dabei: Der Emulatorstapel begann bei `9000:FFF0` und lag damit im
-Scratch-Segment des Ports. Tiefe Aufrufe wie der Wortpuffer von `text_wrap_len`
-überschrieben das Mausmodell. Jetzt beginnt der Stapel bei `STACK_TOP = 0xEFF0`
-(`tools/re/emu.py`).
+Prüfstand-Korrekturen dabei:
+- **Stapel:** Der Emulatorstapel begann bei `9000:FFF0` und lag damit im Scratch-Segment des
+  Ports. Tiefe Aufrufe wie der Wortpuffer von `text_wrap_len` überschrieben das Mausmodell.
+  Jetzt beginnt der Stapel bei `STACK_TOP = 0xEFF0` (`tools/re/emu.py`).
+- **Befehlsgrenze:** Ein Originalaufruf, der die Befehlsgrenze des Emulators erreicht (etwa die
+  Blase 0×0), kehrte bisher stillschweigend mit halbem Zustand zurück. Jetzt meldet der
+  Prüfstand „Original kehrt nicht zurück“, setzt den Speicher zurück und zählt den Schritt
+  getrennt.

@@ -60,3 +60,33 @@ nächste Zeile). Ganz außerhalb (Rest ≤ 0) → nichts gezeichnet, Rückgabe 1
 Belegt per Emulation: `tests/re/test_sprite_vs_original.py` (6000 Zufallsfälle mit allen
 Raumbildern, Port = Original). Rückgabewert von `sprite_draw_clip`: 1 bei Typ 0/1 oder
 außerhalb, 0 bei Typ ≥ 2.
+
+## Rohbilder: Bytezähler und 16-Bit-Adressen (`2EA0:039B…0505`)
+Typ 0 (deckend) und die durchsichtigen Rohbilder laufen über eigene Zeilenroutinen. Der Port
+bildet sie registergenau nach (`src/engine/m2ea0.cpp`). Gepackte Bilder (Typ 1) nutzen weiter
+das Modell in `gfx/sprite.cpp`.
+
+Die Routine wird über eine Sprungtabelle nach den Clipflags `CS:00CE` gewählt:
+- Tabelle `CS:0082` für deckende Bilder (`02AB…0364`).
+- Tabelle `CS:00A2` für durchsichtige Bilder (`03F1…04AA`).
+- Flags: 8 links, 10h rechts, 2 oben, 4 unten.
+
+**Original-Eigenheiten:**
+- **Breite als Byte:** `mov cl, bl`. Es werden nur `Breite & FFh` Pixel je Zeile gezeichnet,
+  das Zeilenende (`BP = Zeilenlänge − Breite`) rechnet aber mit der vollen Breite.
+  - Durchsichtig: Bei `Breite & FFh = 0` läuft die Zeile 65536 Pixel lang.
+  - Deckend: Bei `Breite & FFh = 0` wird nichts kopiert.
+  - Deckend mit Breite 1: Die Zeilenzahl kommt aus `CX = BH`, 0 ergibt 65536 Zeilen.
+- **Zeilen als Byte:** `dec bh`. 0 ergibt 256 Zeilen.
+- **Adressen:** Ziel- und Quelladressen laufen mit 16 Bit im Segment um. Beim oberen
+  Beschnitt wird nur das untere Wort des Produkts `Zeilen · Breite` addiert.
+- **Wortzugriff bei FFFFh:** `movsw` schreibt im Emulator (wie in DOSBox) das hohe Byte linear
+  dahinter (`Segment·16 + 10000h`). Der Port macht es genauso. `UNVERIFIED:` Verhalten auf echter
+  Hardware; ein 286+ löst #GP aus.
+
+Der Fall tritt auf, wenn eine Figur einen ungültigen Bildindex hat, etwa Bild −7 im Wegetest
+(Raum 48). Das Original liest dann einen Müllzeiger und zeichnet ein Rohbild der Größe
+1542×1798, links und oben beschnitten, mit 5 Pixeln je Zeile.
+
+Belegt mit `tests/re/test_m2ea0_vs_original.py` (synthetische Rohbilder bis 2000×2000, Quelle am
+Segmentende): 412 Fälle, 0 Abweichungen.

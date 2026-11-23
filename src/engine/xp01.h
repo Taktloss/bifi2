@@ -95,7 +95,15 @@ public:
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
     static std::uint32_t tc_lxlsh(std::uint32_t v, std::uint8_t cl);      // 1000:0290
     static std::uint32_t tc_lxmul(std::uint32_t a, std::uint32_t b);      // 1000:01C8
+    static std::uint32_t tc_ldiv(std::uint32_t a, std::uint32_t b);       // 1000:01E2
     static std::uint32_t tc_lxrsh(std::uint32_t v, std::uint8_t cl);      // 1000:02B1
+    // ---- 3110/3122/3177: Turbo C printf family ----
+    static std::size_t tc_longtoa_into(std::uint8_t* out, std::uint32_t v, std::uint16_t radix, bool sgn,
+                                       std::uint8_t base);                // 3110:0007
+    void tc_strputn(FarPtr outp, const std::uint8_t* src, std::uint16_t n); // 3177:000B
+    std::int16_t tc_vprinter(FarPtr args, FarPtr fmt, FarPtr outp);       // 3122:0034
+    std::int16_t tc_vsprintf(FarPtr buf, FarPtr fmt, FarPtr args);        // 3177:0068
+    std::int16_t tc_sprintf(FarPtr buf, FarPtr fmt, std::span<const std::uint16_t> args); // 3177:0040
     std::uint32_t far_call(FarPtr fn, const std::vector<std::uint16_t>& args); // lcall [ptr]
 
     // ---- 1EC8: samples ----
@@ -126,6 +134,9 @@ public:
     // ---- 1E40: action tables ----
     void actions_set_global(FarPtr table);                                // 1E40:000C
     void actions_set_room(FarPtr table);                                  // 1E40:0031
+    std::int16_t actions_dispatch(std::uint16_t events);                  // 1E40:009C
+    bool actions_match(std::uint16_t seg, std::uint16_t si, std::uint16_t bx, std::uint16_t cx, std::uint16_t dx,
+                       std::uint16_t& ax);                                // 1E40:0141 (near)
     std::uint16_t actions_link(FarPtr table);                             // 1E40:005A (near)
 
     // ---- 2C3C: dirty blocks (gfx::DirtyMap on the memory) ----
@@ -259,6 +270,8 @@ public:
     // ---- 16E3: drawing the room ----
     void sprite_draw_entry(FarPtr e);                                     // 16E3:0005 (near)
     void room_redraw();                                                   // 16E3:01E1
+    FarPtr room_find_layer_sprite(std::uint16_t id);                      // 16E3:047E
+    FarPtr room_find_object(std::uint16_t id);                            // 16E3:04EF
 
     // ---- 27C7: scaling ----
     std::uint16_t sprite_scale(FarPtr src, FarPtr dst, std::uint16_t max, std::int16_t sx, std::int16_t sy); // 27C7:0470
@@ -289,12 +302,21 @@ public:
     void ani_sprite_reset(FarPtr spr);                                    // 1F48:01A1
     void ani_room_bind(FarPtr save);                                      // 1F48:0260
     void sprite_sync_zone(FarPtr spr);                                    // 1F48:06B9
+    std::uint16_t layer_is_open(std::uint16_t id);                        // 1F48:074B
+    FarPtr layer_group_show(std::uint16_t id);                            // 1F48:0784
+    FarPtr layer_group_hide(std::uint16_t id);                            // 1F48:08AA
+    FarPtr layer_set_frame(std::uint16_t id, std::int16_t frame);         // 1F48:096E
     void player_load(std::uint16_t slot, std::int16_t force);             // 1B73:0003
     void player_free(std::uint16_t slot);                                 // 1B73:007F
     void room_enter();                                                    // 19B6:0004
     void verb_state_reset();                                              // 19B6:0042 (near)
     void room_show();                                                     // 19B6:00BB
     void frame_present();                                                 // 19B6:0202
+    void room_leave();                                                    // 19B6:018E
+    void game_frame();                                                    // 19B6:01E9
+    void room_setup(std::uint16_t room, std::int16_t arg);                // 19B6:0212
+    void status_line_build();                                             // 19B6:13FA (near)
+    std::int16_t world_update(std::int16_t dt);                           // 19B6:1588
     // 1E17 text helpers (dx:ax results as uint32: high = dx)
     std::uint32_t text_expand(FarPtr table, FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:002D
     std::uint32_t text_copy_to_cr(FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:00B5
@@ -353,6 +375,20 @@ public:
     void dlg_set_1ec2(std::uint16_t v);                                   // 180C:1A86
     std::uint16_t cursor_set_select(std::uint16_t n);                     // 1104:0640
     void actor_sync_step(FarPtr spr);                                     // 15DC:0AE9
+    std::int16_t walk_start(FarPtr actor, std::uint16_t id, std::int16_t dir); // 15DC:05C8
+    void walk_update(std::int16_t dt);                                    // 15DC:0838
+    void walk_stop(FarPtr actor, std::int16_t dir);                       // 15DC:0B56
+    std::int16_t walk_to(FarPtr actor, std::uint16_t id, std::int16_t dir); // 15DC:0B92
+    void actor_relink(FarPtr actor);                                      // 15DC:0D6A
+    void actor_detach(FarPtr actor);                                      // 15DC:0D95
+    std::uint16_t actor_place_on_graph(FarPtr actor, std::int16_t graph, std::uint16_t id, std::int16_t dir); // 15DC:0DB4
+    void actor_remove_from_graph(FarPtr actor);                           // 15DC:0E45
+    void nod_block(FarPtr actor, std::uint16_t id);                       // 15DC:0EFD
+    void nod_unblock(FarPtr actor, std::uint16_t id);                     // 15DC:0F57
+    void actor_halt(FarPtr actor);                                        // 15DC:0FB0
+    std::uint16_t walk_to_node(std::int16_t mode);                        // 15DC:0FF2
+    void player_ani_reset();                                              // 15DC:105F
+    std::int16_t walk_advance(FarPtr actor, std::int16_t dt);             // 12AF:0035
     void sfx_play_id(std::uint16_t id);                                   // 19B6:184D
     std::uint16_t rnd_range(std::uint16_t lo, std::uint16_t hi);          // 303D:0024
     std::uint32_t rnd_seed(std::uint32_t s);                              // 303D:0006
@@ -449,6 +485,20 @@ private:
     std::uint16_t dlg_slot1_begin(std::uint16_t flags);
     std::int16_t dlg_pos_x = 0, dlg_pos_y = 0, dlg_pos_h = 0;             // stale locals of 180C:02A4 (kind > 3)
     void ani_bind_layer_sprite(FarPtr dst, FarPtr anis, std::uint16_t id, std::uint8_t mode);
+    // 15DC near functions and helpers
+    FarPtr nod_node(std::uint16_t n) const;
+    FarPtr nod_edge(std::uint16_t e) const;
+    void nod_select(FarPtr actor);
+    void nod_search(std::uint16_t node);
+    std::int16_t nod_find_node(std::uint16_t id);                         // 15DC:000E
+    void sprite_layer_unlink(FarPtr actor);                               // 15DC:0039
+    void sprite_layer_link(FarPtr actor);                                 // 15DC:0164
+    void actor_set_dir_frames(FarPtr actor, std::int16_t dir);            // 15DC:01C3
+    void actor_set_mirror(FarPtr actor, std::int16_t dir);                // 15DC:025E
+    void actor_face(FarPtr actor, std::int16_t dir);                      // 15DC:02C6
+    void nod_relax(std::uint16_t dist, std::uint16_t node);               // 15DC:0300
+    std::int16_t walk_next_edge(FarPtr actor);                            // 15DC:03D1
+    void nod_set_edge_flags(std::uint16_t node, std::uint16_t v);         // 15DC:0EAF
     int anis_end_depth = 0;
     std::uint16_t anis_caller_di = 0; // DI of sprites_update when anis_run starts (see m13f7.cpp)
     std::int16_t parts_x = 0, parts_px = 0, parts_si = 0; // stale locals of anis_update_parts

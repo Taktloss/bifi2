@@ -278,4 +278,87 @@ void Xp01::player_free(std::uint16_t slot)
     ds.set_ptr(o, {});
 }
 
+// orig: XP01 1F48:074B layer_is_open(id) – no sprite: 1; sprite type 4 (door): +02 & 2;
+// any other type: 3.
+std::uint16_t Xp01::layer_is_open(std::uint16_t id)
+{
+    const FarPtr s = room_find_layer_sprite(id);
+    if (!(s.off | s.seg))
+        return 1;
+    if (b(s) != 4)
+        return 3;
+    return b(s, 2) & 2;
+}
+
+namespace {
+// Parts of a group sprite (mode 8): far ANIS object +18h, links are offsets into DS:2D18
+// (word +0 next, far +6 sprite).
+template <class F>
+void for_group_parts(Xp01& x, FarPtr s, F f)
+{
+    FarPtr link = x.ptr(s, 0x18);
+    for (std::uint16_t off; (off = x.w(link)) != 0;) {
+        const FarPtr base = x.ds.ptr(0x2D18);
+        link = {static_cast<std::uint16_t>(base.off + off), base.seg};
+        f(x.ptr(link, 6));
+    }
+}
+} // namespace
+
+// orig: XP01 1F48:0784 layer_group_show(id) – layer sprite visible (a group: all parts that are
+// not yet visible), marked dirty, click zone synchronised. Returns the sprite (null if none).
+FarPtr Xp01::layer_group_show(std::uint16_t id)
+{
+    const FarPtr s = room_find_layer_sprite(id);
+    if (!(s.off | s.seg))
+        return s;
+    if (b(s, 0x12) == 8) {
+        for_group_parts(*this, s, [&](FarPtr p) {
+            if (!(b(p, 2) & 1)) {
+                setb(p, 2, b(p, 2) | 1);
+                sprite_mark_dirty(p);
+            }
+        });
+    } else {
+        setb(s, 2, b(s, 2) | 1);
+        sprite_mark_dirty(s);
+    }
+    sprite_sync_zone(s);
+    return s;
+}
+
+// orig: XP01 1F48:08AA layer_group_hide(id) – counterpart: sprites that are visible and not
+// hidden ((+02 & 3) == 1) are marked dirty, then bit 0 is cleared (also for the parts).
+FarPtr Xp01::layer_group_hide(std::uint16_t id)
+{
+    const FarPtr s = room_find_layer_sprite(id);
+    if (!(s.off | s.seg))
+        return s;
+    auto hide = [&](FarPtr p) {
+        if ((b(p, 2) & 3) == 1)
+            sprite_mark_dirty(p);
+        setb(p, 2, b(p, 2) & 0xFE);
+    };
+    if (b(s, 0x12) == 8)
+        for_group_parts(*this, s, hide);
+    else
+        hide(s);
+    sprite_sync_zone(s);
+    return s;
+}
+
+// orig: XP01 1F48:096E layer_set_frame(id, frame) – layer sprite visible, sprite_set_frame
+// (−1 hides), dirty, click zone synchronised. Returns the sprite (null if none).
+FarPtr Xp01::layer_set_frame(std::uint16_t id, std::int16_t frame)
+{
+    const FarPtr s = room_find_layer_sprite(id);
+    if (s.off | s.seg) {
+        setb(s, 2, b(s, 2) | 1);
+        sprite_set_frame(s, frame);
+        sprite_mark_dirty(s);
+        sprite_sync_zone(s);
+    }
+    return s;
+}
+
 } // namespace bifi::engine

@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (816 Einträge)
+## XP01 (820 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -505,6 +505,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1000:0000` | `c0_entry` |  | Startup: PSP/Umgebung, Heap, main() über DS:19BE?, exit |
 | `1000:0118` | `c0_exit_dos` |  | INT 21h/4Ch |
 | `1000:01C8` | `tc_lxmul` |  | 32-Bit-Multiplikation (LXMUL@) |
+| `1000:01E2` | `tc_ldiv` |  | 32-Bit-Division mit Vorzeichen (LDIV@, räumt ab: retf 8); Divisor 0 -> INT 0 |
 | `1000:0290` | `tc_lxlsh` |  | Turbo C LXLSH@: dx:ax <<= cl (cl>=16: shl dx, cl-16 mit 5-Bit-Maske) |
 | `1000:02B1` | `tc_lxrsh` |  | LXRSH@ |
 | `1000:02D1` | `tc_lxursh` |  | LXURSH@ |
@@ -562,21 +563,21 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `15DC:05C8` | `walk_start` | `void __cdecl16far walk_start(void)` |  |
+| `15DC:05C8` | `walk_start` | `int __cdecl16far walk_start(void *actor, int id, int dir)` | zum Knoten mit Kennung laufen, dann dir+3; 0 nichts, -1 erste Kante gesperrt, 1 schon unterwegs dorthin, 2 gestartet/umgedreht |
 | `15DC:0838` | `walk_update` | `void __cdecl16far walk_update(int dt)` | aus world_update |
 | `15DC:0AE9` | `actor_sync_step` |  | (void *spr): aus sprite_anim_step; Position aus dem Graphen (+28..+2C) übernehmen, bei Laufbild 1/4 Schrittgeräusch 0/1 |
-| `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void)` |  |
-| `15DC:0B92` | `walk_to` | `void __cdecl16far walk_to(void)` | UNVERIFIED Parameter |
+| `15DC:0B56` | `walk_stop` | `void __cdecl16far walk_stop(void *actor, int dir)` | Schrittgeräusch 2, Animation von Figur und Spieler zurück, dir+3 |
+| `15DC:0B92` | `walk_to` | `int __cdecl16far walk_to(void *actor, int id, int dir)` | Figur auf Knoten setzen (Standbild, Ebene des Knotens); dir < 0: Richtung aus MBX-Zone mit Kennung id; 0 = kein Knoten (Figur bleibt ausgehängt) |
 | `15DC:0D6A` | `actor_relink` | `void __cdecl16far actor_relink(void *actor)` | Animation zurück, aus Ebenenliste lösen und neu einhängen |
 | `15DC:0D95` | `actor_detach` | `void __cdecl16far actor_detach(void *actor)` | Animation zurück, aus Ebenenliste lösen (Figur verschwindet) |
-| `15DC:0DB4` | `actor_place_on_graph` |  | (void *actor, int a, int knoten, int b): Figur an Knoten des Wegegraphen setzen; UNVERIFIED Parameter a/b |
+| `15DC:0DB4` | `actor_place_on_graph` | `int __cdecl16far actor_place_on_graph(void *actor, int graph, int id, int dir)` | Graph Nr. graph der NOD binden (Graph +0C = Figur), walk_to(id, dir) |
 | `15DC:0EFD` | `nod_block` | `void __cdecl16far nod_block(void *actor, int knoten)` | Knoten-Kennung im Graphen der Figur sperren (15DC:0EAF mit 0x3FF) |
 | `15DC:0F57` | `nod_unblock` | `void __cdecl16far nod_unblock(void *actor, int knoten)` | Gegenstück (15DC:0EAF mit 0) |
 | `15DC:0E45` | `actor_remove_from_graph` | `void __cdecl16far actor_remove_from_graph(void *actor)` | wie detach, vorher Graph der Figur (Feld +24) als aktuell setzen und neu zeichnen |
 | `15DC:0EAF` | `nod_set_edge_flags` |  | near (int knoten, int wert): Kantenfeld +8 aller Kanten des Knotens setzen (0x3FF = gesperrt, 0 = frei) |
 | `15DC:0FB0` | `actor_halt` | `void __cdecl16far actor_halt(void *actor)` | walk_to(aktueller Knoten +28, Richtung +2C/(+15+1)): an Ort und Stelle anhalten |
 | `15DC:105F` | `player_ani_reset` | `void __cdecl16far player_ani_reset(void)` | ani_sprite_reset(Spielfigur DS:176E) |
-| `15DC:0FF2` | `walk_to_node` | `void __cdecl16far walk_to_node(void)` |  |
+| `15DC:0FF2` | `walk_to_node` | `int __cdecl16far walk_to_node(int mode)` | Name irreführend: spielt Sequenz 0/1 der Spielfigur je nach mode und Blickrichtung (+2C), Geräusch 2 |
 
 ### Modul 173C: Bedienleiste laden (C)
 
@@ -1003,7 +1004,10 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `2EA0:00F0` | `clip_compute` |  | near (AX=x, BX=w, CX=y, DX=h): gegen Clip CS:00D4..00DA schneiden, CF=1 wenn außerhalb; CS:00CE Bits 8 links/0x10 rechts/2 oben/4 unten beschnitten |
-| `2EA0:039B` | `blit_rows` |  | near; BL Bytes x BH Zeilen von DS:SI nach ES:DI kopieren (wortweise), BP = Zeilenrest |
+| `2EA0:039B` | `blit_rows` |  | near; BL Bytes x BH Zeilen von DS:SI nach ES:DI kopieren (wortweise), BP = Zeilenrest; Breite/Zeilen nur Bytes |
+| `2EA0:03C3` | `blit_rows_skip` |  | near; wie blit_rows, dazu SI += DX je Zeile |
+| `2EA0:04E1` | `blit_rows_tr` |  | near; Rohzeilen, Farbe 0 durchsichtig, CX = BL je Zeile (0 = 65536) |
+| `2EA0:0505` | `blit_rows_tr_skip` |  | near; wie blit_rows_tr, dazu SI += DX je Zeile |
 | `2EA0:0E1E` | `sprite_target_state` | `void * __cdecl16far sprite_target_state(void)` | Zeiger auf Zielbeschreibung CS:00D4 |
 | `2EA0:0E24` | `sprite_set_target` | `void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)` |  |
 | `2EA0:0E5F` | `sprite_draw_clip` | `void __cdecl16far sprite_draw_clip(int x, int y, void *spr)` |  |

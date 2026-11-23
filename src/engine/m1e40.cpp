@@ -67,4 +67,109 @@ void Xp01::actions_set_room(FarPtr table)
     setw(st, 0x0A, table.null() ? 0 : actions_link(table));
 }
 
+
+// orig: XP01 1E40:0141 actions_match (near; ES:SI table position, BX object, CX verb, DX
+// events). Linear search for the first entry with object 1 == BX, then along the links (+0)
+// of entries with the same object. An entry fits if mask (+4) & DX, and – without event bit 1
+// – its verb (+2) is CX or 0, and – with bits 30h and without 2000h – its object 2 (+8) is
+// DS:2D40, ~DS:2D42, 0 or −1. Fitting with bits 3000h (query) or without handler: handled with
+// AX = 0. Otherwise the handler (+0Ah) is called with DX; a result of 0 continues the search.
+// Returns true (CF) when handled; ax = result.
+bool Xp01::actions_match(std::uint16_t seg, std::uint16_t si, std::uint16_t bx, std::uint16_t cx, std::uint16_t dx,
+                         std::uint16_t& ax)
+{
+    auto e = [&](std::uint16_t off) { return FarPtr{off, seg}; };
+    for (;;) { // 0141
+        ax = w(e(si), 4);
+        if (ax == 0)
+            return false;
+        if (bx == w(e(si), 6))
+            break;
+        si = static_cast<std::uint16_t>(si + kEntry);
+    }
+    for (;;) { // 0154
+        bool fits = false;
+        if (ax & dx) {
+            if (dx & 1) {
+                fits = true;
+            } else if (cx == w(e(si), 2) || w(e(si), 2) == 0) {
+                if (!(dx & 0x30) || (dx & 0x2000)) {
+                    fits = true;
+                } else {
+                    const std::uint16_t o2 = w(e(si), 8);
+                    fits = o2 == ds.u16(0x2D40) || static_cast<std::uint16_t>(~o2) == ds.u16(0x2D42) || o2 == 0 ||
+                           o2 == 0xFFFF;
+                }
+            }
+        }
+        if (fits) { // 019E
+            if (dx & 0x3000) {
+                ax = 0;
+                return true;
+            }
+            const FarPtr h = ptr(e(si), 0x0A);
+            if (!(h.off | h.seg)) {
+                ax = 0;
+                return true;
+            }
+            ax = static_cast<std::uint16_t>(far_call(h, {dx}));
+            if (ax != 0)
+                return true;
+        }
+        si = w(e(si), 0); // 0192
+        ax = w(e(si), 4);
+        if (si == 0)
+            return false;
+    }
+}
+
+// orig: XP01 1E40:009C actions_dispatch(events) – room table (object DS:2D3C, group ~DS:2D3E,
+// 0), global table (object, group), then the default entries of the room and the global table.
+// A handler result of FFFFh starts the search again (verb reloaded). Not found: −1.
+std::int16_t Xp01::actions_dispatch(std::uint16_t events)
+{
+    const FarPtr st = actions_state();
+    const std::uint16_t dx = events;
+    for (;;) {
+        const std::uint16_t cx = ds.u16(0x2D38);
+        std::uint16_t ax = 0;
+        bool found = false;
+        const FarPtr room = ptr(st, 4);
+        if (room.off | room.seg) {
+            found = actions_match(room.seg, room.off, ds.u16(0x2D3C), cx, dx, ax);
+            if (!found) {
+                const std::uint16_t g = ds.u16(0x2D3E);
+                if (g != 0)
+                    found = actions_match(room.seg, w(st, 4), static_cast<std::uint16_t>(~g), cx, dx, ax);
+            }
+            if (!found)
+                found = actions_match(room.seg, w(st, 4), 0, cx, dx, ax);
+        }
+        const FarPtr glob = ptr(st, 0);
+        if (!found && (glob.off | glob.seg)) {
+            found = actions_match(glob.seg, glob.off, ds.u16(0x2D3C), cx, dx, ax);
+            if (!found) {
+                const std::uint16_t g = ds.u16(0x2D3E);
+                if (g != 0)
+                    found = actions_match(glob.seg, w(st, 0), static_cast<std::uint16_t>(~g), cx, dx, ax);
+            }
+        }
+        if (!found) { // 0104: room default (segment CS:0006, also when the room table is null)
+            const std::uint16_t d = w(st, 0x0A);
+            if (d != 0)
+                found = actions_match(w(st, 6), static_cast<std::uint16_t>(d - 1), 0xFFFF, cx, dx, ax);
+        }
+        if (!found) { // 011B: global default
+            const std::uint16_t d = w(st, 8);
+            if (d == 0)
+                return -1;
+            found = actions_match(w(st, 2), static_cast<std::uint16_t>(d - 1), 0xFFFF, cx, dx, ax);
+            if (!found)
+                return -1;
+        }
+        if (ax != 0xFFFF) // 0132
+            return static_cast<std::int16_t>(ax);
+    }
+}
+
 } // namespace bifi::engine

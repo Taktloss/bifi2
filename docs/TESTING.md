@@ -45,7 +45,12 @@ cmake --build build && tests/re/run_all.sh
 | `test_anim_vs_original.py` | `13F7`, `1F48`, `1B73`, `19B6:0004` | `engine/m13f7.cpp`, `engine/m1f48.cpp`, `engine/m19b6.cpp` | Sprite-Animation/ANIS in allen Räumen nach `room_enter` |
 | `test_anis_synth_vs_original.py` | `13F7` (alle Opcodes) | `engine/m13f7.cpp`, `engine/m1f48.cpp` | Zufalls-Bytecode, Teil-Sprites, Bindung per Suche |
 | `test_dialog_vs_original.py` | `180C`, `1D22`, `1E17`, `1104:0640` | `engine/m180c.cpp`, `engine/m1d22.cpp`, `engine/m1e17.cpp` | Dialogbäume (echt und synthetisch), Sprechblasen, Auswahlmenü, Eingabe, Textfunktionen |
-| `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten |
+| `test_walk_vs_original.py` | `15DC`, `12AF:0035`, `1000:01E2` | `engine/m15dc.cpp`, `engine/m1000.cpp` | Wegsuche, Laufen, Ebenenwechsel, Ausrichtung, Sperren, Platzieren in allen Räumen mit NOD |
+| `test_m2ea0_vs_original.py` | `2EA0:0E1E…0F16`, `00F0`, `039B…0505` | `engine/m2ea0.cpp` | Sprite-Ziel im Speicher, drei Zeichenvarianten; synthetische Rohbilder mit Maßen über 255 (Bytezähler), Quelle am Segmentende, weit beschnitten |
+| `test_printf_vs_original.py` | `3177:0040/0068`, `3122:0034`, `3110:0007` | `engine/m3110.cpp` | Zufallsformate: Flags, Breite/Genauigkeit, `*`, Größen, alle Umwandlungen außer Gleitkomma, `%n`, ungültige Angaben |
+| `test_world_update_vs_original.py` | `19B6:13FA`, `19B6:1588` | `engine/m19b6.cpp` | Statuszeile (Verb, Modus, Namen, Debug-Raumname), Bildschritt der Welt mit Laufen und Dialogen |
+| `test_room_setup_vs_original.py` | `19B6:0212/01E9/018E`, `16E3:047E/04EF`, `1F48:074B/0784/08AA/096E` | `engine/m19b6.cpp`, `engine/m16e3.cpp`, `engine/m1f48.cpp` | Raum betreten mit allen Einstiegsarten (Knoten, Türen, −1, 0), Bildfolgen, Ebenen zeigen/verstecken, Raum verlassen; alle Räume |
+| `test_actions_dispatch_vs_original.py` | `1E40:009C`, `1E40:0141` | `engine/m1e40.cpp` | Synthetische Raum-/Globaltabellen, Objekte/Gruppen/Platzhalter, Handler ohne Seiteneffekt |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
 ### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)
