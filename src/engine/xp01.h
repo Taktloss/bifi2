@@ -365,6 +365,11 @@ public:
     void room05_ani_event(std::uint16_t value);                           // 2117:048F
     void room05_dialog_event(std::uint16_t type, std::uint16_t a);        // 2117:050A
 
+    // ---- 25A5: room 23 (docs/modules/rooms/room23.md) ----
+    std::uint16_t room23_act(std::uint16_t addr);                         // 25A5:0006/0055
+    void room23_main();                                                   // 25A5:0093
+    void room23_dialog_event(std::uint16_t type, std::uint16_t a);        // 25A5:0254
+
     // ---- 25EB: room 24 (docs/modules/rooms/room24.md) ----
     std::uint16_t room24_act(std::uint16_t addr);                         // 25EB:000F/0064/008A
     void room24_main();                                                   // 25EB:00B8

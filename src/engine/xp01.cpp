@@ -412,6 +412,10 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         std::snprintf(k, sizeof k, "2117:%04X", h);
         p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room05_act(h)); };
     }
+    p["25A5:0006"] = [this](const auto&) { return static_cast<std::uint32_t>(room23_act(0x0006)); };
+    p["25A5:0055"] = [this](const auto&) { return static_cast<std::uint32_t>(room23_act(0x0055)); };
+    p["25A5:0093"] = [this](const auto&) { room23_main(); return 0u; };
+    p["25A5:0254"] = [this](const auto& a) { room23_dialog_event(a.at(0), a.at(1)); return 0u; };
     for (std::uint16_t h : {0x000F, 0x0064, 0x008A}) {
         char k[16];
         std::snprintf(k, sizeof k, "25EB:%04X", h);
