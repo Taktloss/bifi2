@@ -251,7 +251,8 @@
   - Raum 23 (`25A5`) komplett (test_room23: 306 Fälle, 0 Abw.).
   - Räume 20 (`2523`) und 21 (`254F`) komplett (903 bzw. 303 Fälle, 0 Abw.; Rahmen `tests/re/roomtest.py`).
   - Raum 16 (`2485`) komplett (604 Fälle, 0 Abw.), Raum 17 (`24DE`) komplett (303 Fälle, 0 Abw.),
-    Raum 15 (`245B`) komplett (403 Fälle, 0 Abw.).
+    Raum 15 (`245B`) komplett (403 Fälle, 0 Abw.), Raum 14 (`2407`, 1507 Fälle) und Raum 29 (`26EB`, 505 Fälle)
+    komplett, je 0 Abw.
 - Ergebnis:
   - In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
   - Die Aufzugsfahrt Raum 36 → Flur 3. Stock läuft mit Türanimation.
@@ -263,7 +264,7 @@
 
 ### Nächste Schritte
 1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
-   - Die übrigen Räume an den Fluren (7, 9, 14, 22, 25–29).
+   - Die übrigen Räume an den Fluren (7, 9, 22, 25–28).
    - Flur `24F9`, Labyrinth `2746`.
 2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).
