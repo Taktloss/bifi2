@@ -82,6 +82,17 @@ std::uint32_t Xp01::tc_lxmul(std::uint32_t a, std::uint32_t b)
     return a * b;
 }
 
+// orig: XP01 1000:01E2 tc_ldiv (Turbo C LDIV@) – signed 32-bit division, quotient truncated
+// towards zero (low 32 bits; −80000000h / −1 stays 80000000h as in the shift loop). A divisor
+// of 0 raises the CPU divide error (INT 0) in the original.
+std::uint32_t Xp01::tc_ldiv(std::uint32_t a, std::uint32_t b)
+{
+    if (b == 0)
+        throw std::logic_error("tc_ldiv: division by zero (INT 0 in the original)");
+    return static_cast<std::uint32_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(a)) /
+                                      static_cast<std::int32_t>(b));
+}
+
 // orig: XP01 1000:02B1 tc_lxrsh (Turbo C LXRSH@) – arithmetic shift right; counts >= 16 shift
 // the high word by cl-16 (5-bit CPU mask), the high word becomes the sign.
 std::uint32_t Xp01::tc_lxrsh(std::uint32_t v, std::uint8_t cl)

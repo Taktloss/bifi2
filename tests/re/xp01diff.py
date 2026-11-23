@@ -29,14 +29,14 @@ from unicorn.x86_const import (UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X
                                UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FLAGS, UC_X86_REG_SS,
                                UC_X86_REG_SP, UC_X86_REG_CS, UC_X86_REG_IP)
 
-PROBE = os.path.join(ROOT, "build/bifi_probe")
+PROBE = os.environ.get("BIFI_PROBE") or os.path.join(ROOT, "build/bifi_probe")  # BIFI_PROBE: anderer Build
 GAME = os.path.join(ROOT, "re/private/run/c")
 DATA = os.path.join(ROOT, "Bi-Fi 2 - Action in Hollywood")
 MEM = 0x110000
 _SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
 # Emulator stack/scratch; 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
 # (not reproduced by the port, see src/engine/m2ea0.cpp).
-SKIP = [(0x90000, 0xA0000), (0xF000, 0xF010), (_SPR + 0xC2, _SPR + 0xD4)]
+SKIP = [(0x90000, 0xA0000), (_SPR + 0xC2, _SPR + 0xD4)]
 
 
 def _s16(v):
@@ -305,6 +305,7 @@ class Xp01Diff:
         self.tmp = tempfile.mkdtemp()
         self.failures = 0
         self.cases = 0
+        self.unfinished = 0
         # Test buffers (emu.alloc) live above the heap: heap 3060h..6800h, buffers from 6800h.
         self.heap = Heap(self.emu)
         self.heap.init(HEAP_START, TEST_BUFFERS)
@@ -435,10 +436,11 @@ class Xp01Diff:
 
     def check(self, addr, args, label="", mask=0xFFFF):
         r = self.check_seq([(addr, args, mask)], label)
-        return (r[0], r[1][0], r[2][0]) if r else False
+        return (r[0], r[1][0], r[2][0]) if r and r[1] else False
 
     def check_seq(self, calls, label=""):
         before = self.emu.snapshot(MEM)
+        dac_before = bytes(self.dac)
         src = os.path.join(self.tmp, "in.bin")
         dst = os.path.join(self.tmp, "out.bin")
         open(src, "wb").write(before + bytes(self.dac))
@@ -466,6 +468,16 @@ class Xp01Diff:
                 ax, dx = 0, 0
             else:
                 ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
+                if not self._returned(self.emu.seg(seg), addr in NEAR):
+                    # instruction limit reached (endless or extremely long loop in the original):
+                    # the step is skipped, memory back to the state before it
+                    cs, ip = self.emu.uc.reg_read(UC_X86_REG_CS), self.emu.uc.reg_read(UC_X86_REG_IP)
+                    print("%s %s: Original kehrt nicht zurück (Befehlsgrenze, steht bei %04X:%04X = Ghidra %04X:%04X)"
+                          % (addr, label, cs, ip, cs - 0x0824 + 0x1000, ip))
+                    self.emu.uc.mem_write(0, before)
+                    self.dac[:] = dac_before
+                    self.unfinished += 1
+                    return False, [], []
             cmd += ([] if i == 0 else ["--"]) + [addr] + [str(a & 0xFFFF) for a in args]
             if self.fatal is not None:
                 print("%s %s: Original endet mit fatal_exit DS:%04X" % (addr, label, self.fatal))
@@ -526,6 +538,13 @@ class Xp01Diff:
             self.failures += 1
         return ok, r_orig, r_port
 
+    def _returned(self, seg, near):
+        from emu import SENTINEL
+        cs, ip = self.emu.uc.reg_read(UC_X86_REG_CS), self.emu.uc.reg_read(UC_X86_REG_IP)
+        return (cs, ip) == ((seg, 0xFFFE) if near else SENTINEL)
+
     def report(self):
+        if self.unfinished:
+            print("%d Schritte übersprungen (Original kehrt nicht zurück)" % self.unfinished)
         print("%d Fälle, %d Abweichungen" % (self.cases, self.failures))
         return 1 if self.failures else 0
