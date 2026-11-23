@@ -26,14 +26,32 @@ Vor dem Raumhandler (der danach **immer** mit denselben Argumenten aufgerufen wi
 | Typ | Bedingung | Wirkung |
 |---|---|---|
 | 4 | a = 10 / 11 / 12 | Gegenstand 9 entfernen / 10 hinzufügen / 10 entfernen |
-| 5, 6 | b = 0, `DS:1ECC ≠ 0`, Figur im Zustand 10 (`DS:1780`) | Laufen stoppen (`walk_stop`, Richtung `DS:1ECA`) |
+| 5, 6 | b = 0, `DS:1ECC ≠ 0`, Figur im Zustand 10 (`DS:1780`) | Laufen stoppen (`walk_stop`, Richtung `DS:1ECA`), `DS:1ECC = 0` |
 | 7 | n = 50…59 | Geräusch abspielen (`19B6:184D` → `snd_play_sfx`, Tabelle `DS:1F4A`): Geräusch 5, 6, 7, 8, 9, 10, 12, 11, 13, 14 (56/57 vertauscht) |
 | 7 | n = 90…93 | Blickrichtung n−90 → `DS:1ECA`; läuft die Figur (`DS:1796 ≠ −1`), sofort anhalten, sonst `DS:179C` setzen; `DS:1ECC = 0` |
-| 7 | n = 94…97 | wenn Figur steht (Zustand 0 oder 10): zu Knoten n−94 laufen, `DS:1ECC = 1` |
-| 7 | n = 98, 99 | wie oben zu Knoten n−98, `DS:1ECC = 2`, `DS:1ECA = DS:179A / (DS:1783 + 1)` |
-| 8 | b = 0, `DS:1ECC = 2`, Zustand 10, Figur läuft | Laufen stoppen |
+| 7 | n = 94…97 | wenn `DS:1796 ≠ −1` und Zustand 0 oder 10: zu Knoten n−94 laufen; gelingt das: `DS:1ECC = 1`, `DS:1ECA = DS:179A / (DS:1783 + 1)` (`19B9 → 19E6`) |
+| 7 | n = 98, 99 | wie oben zu Knoten n−98, `DS:1ECC = 2` |
+| 8 | b = 0, `DS:1ECC = 2`, Zustand 10 | Laufen stoppen, falls `DS:1796 ≠ −1`; `DS:1ECC = 0` |
+
+Port: `Xp01::room_dialog_event` (`m19b6.cpp`), geprüft über `test_glob_actions_vs_original.py`.
 (Genaue Bedeutung von `DS:1780`/`1796`/`179A`/`1783` siehe Wegesystem, UNVERIFIED im Einzelnen.)
 
 Typische Nutzung in den Raummodulen: 0/8/9 schalten Sprechanimationen der Figuren (Sprite-
 Phasen), 4 löst Spielfolgen aus (Gegenstände geben/nehmen, Zustandsvariablen setzen),
 7 setzt Gesten mitten im Text. Beispiel: [rooms/room04.md](rooms/room04.md).
+
+## ANI-Ereignisse (`room_ani_event`, `19B6:1A75`)
+ANI-Opcode 17 ruft `room_ani_event(sprite, wert)`. Zuerst wirkt die globale Vorverarbeitung,
+`t = Sprite-Kennung (+13h) − 72h` (Türen 72h…7Bh):
+| Wert | Wirkung |
+|---|---|
+| 1 | `dlg_set_1ec2(1)` |
+| 2 | Türgeräusch: Kennung 72h/73h → Geräusch 11h, 7Bh → 12h |
+| 3 | t 0/1: 11h, 14h; t 7: 18h, 0Eh; t 9: 12h |
+| 5 / 6 | Dialog-Slot 0 anhalten / fortsetzen |
+| 8 | t 7: 1Fh. Sonst t 0/1: 10h, t 9: 12h, dann jeweils 3. Danach weiter wie Wert 2 (Durchfall im Original). |
+| 9 | t ≠ 7: t 0: 11h; t 0/1: 10h; t 9: 12h; dann 4 |
+
+Danach gilt: `DS:2D6C = 0`, falls gleich dem Wert. Zum Schluss wird **immer**
+`DS:1ED2(sprite, wert)` aufgerufen (Raumtabelle +3C, Standard `19B6:1BD2`).
+Port: `Xp01::room_ani_event`.

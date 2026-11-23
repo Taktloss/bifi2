@@ -956,3 +956,130 @@ std::int16_t Xp01::input_process()
 }
 
 } // namespace bifi::engine
+
+namespace bifi::engine {
+
+// orig: XP01 19B6:186C room_dialog_event(type, a, b) – global pre-processing of dialog events
+// 4…8 (docs/modules/dialog_events.md), then always the room handler DS:1ECE(type, a, b).
+std::uint16_t Xp01::room_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t b)
+{
+    const FarPtr player{0x176E, ds.seg()};
+    auto walk_stop_cur = [&] { walk_stop(player, static_cast<std::int16_t>(ds.u16(0x1ECA))); };
+    switch (type) {
+    case 4:
+        if (a == 0x0A)
+            inv_remove(9);
+        else if (a == 0x0B)
+            inv_add(0x0A);
+        else if (a == 0x0C)
+            inv_remove(0x0A);
+        break;
+    case 5:
+    case 6:
+        if (b == 0 && ds.u16(0x1ECC) != 0 && ds.u8(0x1780) == 0x0A) {
+            walk_stop_cur();
+            ds.set16(0x1ECC, 0);
+        }
+        break;
+    case 8:
+        if (b == 0 && ds.u16(0x1ECC) == 2 && ds.u8(0x1780) == 0x0A) {
+            if (ds.u16(0x1796) != 0xFFFF)
+                walk_stop_cur();
+            ds.set16(0x1ECC, 0);
+        }
+        break;
+    case 7:
+        if (a >= 0x32 && a <= 0x3B) {
+            static constexpr std::uint16_t sfx[10] = {5, 6, 7, 8, 9, 10, 12, 11, 13, 14};
+            sfx_play_id(sfx[a - 0x32]);
+        } else if (a >= 0x5A && a <= 0x5D) {
+            const auto dir = static_cast<std::uint16_t>(a - 0x5A);
+            if (ds.u16(0x1796) != 0xFFFF) {
+                ds.set16(0x1ECA, dir);
+                walk_stop(player, static_cast<std::int16_t>(dir));
+            } else {
+                ds.set16(0x179C, dir);
+                ds.set16(0x1ECA, dir);
+            }
+            ds.set16(0x1ECC, 0);
+        } else if (a >= 0x5E && a <= 0x63) {
+            const bool far_nodes = a >= 0x62;
+            if (ds.u16(0x1796) != 0xFFFF && (ds.u8(0x1780) == 0 || ds.u8(0x1780) == 0x0A) &&
+                walk_to_node(static_cast<std::int16_t>(a - (far_nodes ? 0x62 : 0x5E))) != 0) {
+                ds.set16(0x1ECC, far_nodes ? 2 : 1);
+                const auto div = static_cast<std::int16_t>(ds.u8(0x1783) + 1);
+                ds.set16(0x1ECA, static_cast<std::uint16_t>(static_cast<std::int16_t>(ds.u16(0x179A)) / div));
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    return static_cast<std::uint16_t>(far_call(ds.ptr(0x1ECE), {type, a, b})); // AX of the room handler
+}
+
+} // namespace bifi::engine
+
+namespace bifi::engine {
+
+// orig: XP01 19B6:1A75 room_ani_event(spr, value) – ANI opcode 17: global sounds/dialog
+// control for values 1…9 (sprite id spr+13h: doors 72h…7Bh), clears DS:2D6C when equal, then
+// always the room handler DS:1ED2(spr, value). See docs/modules/anim.md.
+std::uint16_t Xp01::room_ani_event(FarPtr spr, std::uint16_t value)
+{
+    auto door_sound = [&] { // 1ADC
+        const std::uint8_t id = b(spr, 0x13);
+        if (id == 0x72 || id == 0x73)
+            sfx_play_id(0x11);
+        else if (id == 0x7B)
+            sfx_play_id(0x12);
+    };
+    const auto t = static_cast<std::uint16_t>(b(spr, 0x13) - 0x72); // 0…9 = ids 72h…7Bh
+    switch (value) {
+    case 1: dlg_set_1ec2(value); break;
+    case 2: door_sound(); break;
+    case 3: // 1AFE, table 1B98
+        if (t == 0 || t == 1) {
+            sfx_play_id(0x11);
+            sfx_play_id(0x14);
+        } else if (t == 7) {
+            sfx_play_id(0x18);
+            sfx_play_id(0x0E);
+        } else if (t == 9) {
+            sfx_play_id(0x12);
+        }
+        break;
+    case 5: dlg_slot_pause(0); break;
+    case 6: dlg_slot_resume(0); break;
+    case 8: // 1AAA, table 1BAC; falls through into case 2 (1ADC)
+        if (t == 7) {
+            sfx_play_id(0x1F);
+        } else {
+            if (t == 0 || t == 1)
+                sfx_play_id(0x10);
+            else if (t == 9)
+                sfx_play_id(0x12);
+            sfx_play_id(3);
+        }
+        door_sound();
+        break;
+    case 9: // 1B30, table 1B84
+        if (t != 7) {
+            if (t == 0)
+                sfx_play_id(0x11);
+            if (t == 0 || t == 1)
+                sfx_play_id(0x10);
+            else if (t == 9)
+                sfx_play_id(0x12);
+            sfx_play_id(4);
+        }
+        break;
+    default:
+        break;
+    }
+    if (value == ds.u16(0x2D6C))
+        ds.set16(0x2D6C, 0);
+    return static_cast<std::uint16_t>(far_call(ds.ptr(0x1ED2), {spr.off, spr.seg, value}));
+}
+
+} // namespace bifi::engine

@@ -115,6 +115,13 @@ std::uint32_t Xp01::tc_lxrsh(std::uint32_t v, std::uint8_t cl)
 // Far call through a function pointer stored in memory (room hooks etc.): dispatched to the
 // ported function registered under the original address (same table as the differential
 // tests). Calling an address that is not ported yet is a port error, not original behaviour.
+bool Xp01::is_ported(FarPtr fn)
+{
+    char key[16];
+    std::snprintf(key, sizeof key, "%04X:%04X", static_cast<unsigned>(fn.seg - core::kLoadSeg + 0x1000), fn.off);
+    return probe_functions().count(key) != 0;
+}
+
 std::uint32_t Xp01::far_call(FarPtr fn, const std::vector<std::uint16_t>& args)
 {
     char key[16];
@@ -124,6 +131,11 @@ std::uint32_t Xp01::far_call(FarPtr fn, const std::vector<std::uint16_t>& args)
     if (it == fns.end() && test_stubs && mem.u8(fn.seg, fn.off) == 0xB8 &&
         mem.u8(fn.seg, static_cast<std::uint16_t>(fn.off + 3)) == 0xCB)
         return mem.u16(fn.seg, static_cast<std::uint16_t>(fn.off + 1));
+    if (it == fns.end() && lenient_unported) {
+        if (on_unported)
+            on_unported(key);
+        return 0;
+    }
     if (it == fns.end())
         throw std::logic_error(std::string("far call to function not ported yet: XP01 ") + key);
     return it->second(args);

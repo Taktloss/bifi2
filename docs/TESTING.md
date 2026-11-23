@@ -53,6 +53,10 @@ cmake --build build && tests/re/run_all.sh
 | `test_actions_dispatch_vs_original.py` | `1E40:009C`, `1E40:0141` | `engine/m1e40.cpp` | Synthetische Raum-/Globaltabellen, Objekte/Gruppen/Platzhalter, Handler ohne Seiteneffekt |
 | `test_verbs_vs_original.py` | `19B6:064B…0FB3`, `13D6`, `17D4/17E2`, `0465` | `engine/m19b6.cpp` | Verbsteuerung mit synthetischen Aktionstabellen (Handler-Testrümpfe `mov ax, imm; retf`), Zonen, Tasten, Klicks, Hover |
 | `test_room_unload_vs_original.py` | `12D5:0D62`, `1F48:0611` | `engine/m12d5.cpp`, `engine/m1f48.cpp` | Raum verlassen und Folgeraum laden, gleiche/andere Art, Entwicklermodus |
+| `test_glob_actions_vs_original.py` | `1FE3:000E…08C3`, `19B6:186C` | `engine/m1fe3.cpp`, `engine/m19b6.cpp` | Globale Standard-Aktionen in 11 Räumen mit zufälligem Objekt/Gruppe/Zone/Inventar/Merkern; 1122 Fälle, Abdeckung 139/149 (fehlt: erfolgreiches Laufen zum Ausgang, Zielraum mit Art 0, Nehmen eines Raumgegenstands) |
+| `test_room04_vs_original.py` | `20BC:000E…0173`, `02F7`, `030C`, `19B6:15DB`, `186C`, `1A75` | `engine/m20bc.cpp`, `engine/m19b6.cpp` | Raum 4: Aktionen, Dialog- und ANI-Ereignisse über die globalen Rückrufe, `dlg_say_next`; 314 Fälle, 0 Abweichungen. Abdeckung: Aktionen und ANI-Ereignisse vollständig, Dialogereignisse 48/49, `186C` 34/39 (fehlt: Laufen zu Knoten, braucht Figur auf Graph), `15DB` ohne den Fehlerausgang. `room04_main` nur über den Engine-Lauf geprüft (Schleife endet im Prüfstand nicht) |
+| `test_corridor_vs_original.py` | `24F9:0003…00D0`, `01B4`, `01E8` | `engine/m24f9.cpp` | Flure 18/19/30/33/35: Aktionen Raum 18, Aufzugsablauf (2F0E/2F8C/2F8E) über ANI-Ereignisse, Tür-Rückruf; 430 Fälle, 0 Abweichungen, Abdeckung 24/25 |
+| `test_lift_vs_original.py` | `2715:0007/0079/0087`, `19B6:1820` | `engine/m2715.cpp` | Aufzugsknöpfe mit gültigen/ungültigen Zielen; 201 Fälle, 0 Abweichungen. `room36_main` über den Engine-Lauf geprüft (Fahrt E → 3) |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
 ### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)
@@ -78,5 +82,5 @@ Regeln des Zeitgebers, Bildübergabe zwischen den Threads.
 ## 3. Beobachtungen am laufenden Original (DOSBox-X, `tools/dbx`)
 Bisher: Zeitgeber-Raster und Zähler, RNG-Startzustand, Musik-Zeilenrate (siehe die
 jeweiligen Modul-Dokumente). Geplant: aufgezeichnete Eingabefolgen im Original und im Port
-abspielen und Bildschirminhalte vergleichen (Port: Aufnahme/Wiedergabe der Eingaben mit
-virtuellem Zeitstempel, `--shot` für Bilder).
+abspielen und Bildschirminhalte vergleichen. Im Port vorhanden: Eingabeskripte mit
+virtuellem Zeitstempel (`--input`, [modules/runner.md](modules/runner.md)) und `--shot`/`--frame`.

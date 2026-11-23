@@ -1,5 +1,6 @@
 // Bi-Fi 2 source port – XP01 engine object and the probe table for differential tests.
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <cstdio>
 #include "engine/xp01.h"
 
 namespace bifi::engine {
@@ -393,6 +394,62 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["19B6:13D6"] = [this](const auto&) { seq_pending_reset(); return 0u; };
     p["19B6:17D4"] = [this](const auto&) { panel_lock(); return 0u; };
     p["19B6:17E2"] = [this](const auto&) { panel_unlock(); return 0u; };
+    p["19B6:186C"] = [this](const auto& a) { return static_cast<std::uint32_t>(room_dialog_event(a.at(0), a.at(1), a.at(2))); };
+    p["19B6:1BD2"] = [](const auto&) { return 0u; }; // room_handler_null: retf (AX unchanged, UNVERIFIED)
+    p["19B6:1A75"] = [this](const auto& a) { return static_cast<std::uint32_t>(room_ani_event(fp(a, 0), a.at(2))); };
+    p["19B6:15DB"] = [this](const auto& a) {
+        std::vector<std::uint16_t> trees(a.begin() + 2, a.end());
+        return static_cast<std::uint32_t>(dlg_say_next(fp(a, 0), trees));
+    };
+    p["20BC:000E"] = [this](const auto&) { return static_cast<std::uint32_t>(room04_act_000E()); };
+    for (std::uint16_t h : {0x009B, 0x00AB, 0x0144, 0x0162}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "20BC:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room04_act_simple(h)); };
+    }
+    p["20BC:00C9"] = [this](const auto&) { return static_cast<std::uint32_t>(room04_act_00C9()); };
+    p["20BC:0120"] = [this](const auto&) { return static_cast<std::uint32_t>(room04_act_0120()); };
+    p["20BC:0173"] = [this](const auto&) { return static_cast<std::uint32_t>(room04_act_0173()); };
+    p["20BC:0196"] = [this](const auto&) { room04_main(); return 0u; };
+    p["20BC:02F7"] = [this](const auto& a) { room04_ani_event(a.at(2)); return 0u; };
+    p["20BC:030C"] = [this](const auto& a) { room04_dialog_event(a.at(0), a.at(1)); return 0u; };
+    for (std::uint16_t h : {0x0003, 0x0035, 0x007A, 0x0095, 0x00A5, 0x00B5, 0x00D0}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "24F9:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room18_act(h)); };
+    }
+    p["24F9:00EB"] = [this](const auto&) { rooms18_main(); return 0u; };
+    p["24F9:01B4"] = [this](const auto& a) { return static_cast<std::uint32_t>(rooms18_door_cb(a.at(0))); };
+    p["24F9:01E8"] = [this](const auto& a) { rooms18_ani_event(fp(a, 0), a.at(2)); return 0u; };
+    p["2715:0007"] = [this](const auto&) { return static_cast<std::uint32_t>(room36_act_0007()); };
+    p["2715:0079"] = [this](const auto&) { ds.set16(0x2D38, 0x0D); return 5u; };
+    p["2715:0087"] = [this](const auto&) { ds.set16(0x2D38, 0x0D); return 1u; };
+    p["2715:0095"] = [this](const auto&) { room36_main(); return 0u; };
+    p["2715:0164"] = [](const auto&) { return 0u; }; // room36_ani_event: push bp; mov bp, sp; pop bp; retf
+    p["19B6:1820"] = [this](const auto&) { action_mark_skippable(); return 0u; };
+    p["1FE3:000E"] = [this](const auto& a) { return static_cast<std::uint32_t>(exit_pass_cb(a.at(0))); };
+    p["1FE3:0112"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_0112()); };
+    for (std::uint16_t h : {0x013E, 0x014E, 0x0172, 0x0180, 0x0190, 0x01AC, 0x01BC, 0x01D7, 0x01F3, 0x020F, 0x0233,
+                            0x02E6, 0x030A, 0x0318, 0x0326, 0x06FD, 0x0718, 0x083A}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "1FE3:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(glob_act_simple(h)); };
+    }
+    for (std::uint16_t h : {0x0334, 0x037D, 0x03BB, 0x05F6, 0x063F}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "1FE3:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(glob_act_text(h)); };
+    }
+    p["1FE3:0257"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_0257()); };
+    p["1FE3:02B1"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_02B1()); };
+    p["1FE3:0404"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_0404()); };
+    p["1FE3:04AE"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_04AE()); };
+    p["1FE3:0518"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_0518()); };
+    p["1FE3:068F"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_068F()); };
+    p["1FE3:0733"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_0733()); };
+    p["1FE3:07D2"] = [this](const auto&) { return static_cast<std::uint32_t>(glob_act_07D2()); };
+    p["1FE3:0848"] = [this](const auto& a) { return static_cast<std::uint32_t>(exit_walk_cancel(a.at(0))); };
+    p["1FE3:088A"] = [this](const auto& a) { exit_walk_start(a.at(0)); return 0u; };
     p["19B6:0465"] = [this](const auto& a) { return static_cast<std::uint32_t>(action_escape(a.at(0))); };
     p["19B6:1588"] = [this, sw](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(world_update(sw(a, 0)))); };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };

@@ -116,6 +116,7 @@ public:
     // Development mode only (not original behaviour): far calls to unported functions are
     // reported through `on_unported` and return 0 instead of throwing.
     bool lenient_unported = false;
+    bool is_ported(FarPtr fn); // a far call to `fn` reaches a ported function
     std::function<void(const std::string&)> on_unported;
 
     // ---- 1EC8: samples ----
@@ -351,6 +352,31 @@ public:
     std::int16_t input_process();                                         // 19B6:0FB3
 
     std::uint16_t room_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t b); // 19B6:186C
+    std::uint16_t room_ani_event(FarPtr spr, std::uint16_t value);        // 19B6:1A75
+    std::uint16_t dlg_say_next(FarPtr counter, const std::vector<std::uint16_t>& trees); // 19B6:15DB
+    void room_main_loop(); // common end of the room handlers (e.g. 20BC:02C3…02F6)
+
+    // ---- 20BC: room 4 (docs/modules/rooms/room04.md) ----
+    std::uint16_t room04_act_000E();                                      // 20BC:000E
+    std::uint16_t room04_act_simple(std::uint16_t addr);                  // 20BC:009B/00AB/0144/0162
+    std::uint16_t room04_act_00C9();                                      // 20BC:00C9
+    std::uint16_t room04_act_0120();                                      // 20BC:0120
+    std::uint16_t room04_act_0173();                                      // 20BC:0173
+    void room04_main();                                                   // 20BC:0196
+    void room04_ani_event(std::uint16_t value);                           // 20BC:02F7
+    void room04_dialog_event(std::uint16_t type, std::uint16_t a);        // 20BC:030C
+
+    // ---- 24F9: corridors, rooms 18, 19, 30…35 (docs/modules/rooms/corridor.md) ----
+    std::uint16_t room18_act(std::uint16_t addr);                         // 24F9:0003…00D0
+    void rooms18_main();                                                  // 24F9:00EB
+    std::uint16_t rooms18_door_cb(std::uint16_t arg);                     // 24F9:01B4
+    void rooms18_ani_event(FarPtr spr, std::uint16_t value);              // 24F9:01E8
+
+    // ---- 2715: lift, room 36 (docs/modules/rooms/lift.md) ----
+    std::uint16_t room36_act_0007();                                      // 2715:0007
+    void action_mark_skippable();                                         // 19B6:1820
+    void room36_main();                                                   // 2715:0095
+
     // ---- 1FE3: global default action handlers (docs/modules/actions.md) ----
     std::int16_t glob_obj() const;
     bool glob_zone_text(int off);

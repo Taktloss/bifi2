@@ -69,3 +69,14 @@ Wert 100 → Geräusch 14 (`sfx_play_id`).
 
 ## Zufall
 Eine RNG-Stelle: `20BC:00EF` (`rnd_range(6, 8)`, Wiederholungsgespräch mit A).
+
+## Port
+`src/engine/m20bc.cpp` (alle Funktionen des Moduls), Test `tests/re/test_room04_vs_original.py`.
+- `room04_main` endet wie alle Raumhandler mit der gemeinsamen Schleife (`20BC:02C3…02F6`).
+  Im Port ist das `Xp01::room_main_loop`.
+- Dialogereignis-Tabellen aus dem Listing:
+  - Typ 4: Werteliste `20BC:054D`, Sprungziele ab `0561`.
+  - Typ 5/6: B-Sequenz nach `2BD1` über `0589`.
+  - Typ 8: über `0575`.
+  - Bei `2BD1 > 9` wird keine Sequenz gesetzt. Typ 8 addiert trotzdem 3, wenn Sprecher > 1.
+- `0173` prüft `inv_has(DS:2D3C)`, also Objekt 1 der Aktion.

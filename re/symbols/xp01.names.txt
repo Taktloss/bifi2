@@ -628,6 +628,7 @@
 
 # ---- Raum- und Aktionshandler, erzeugt mit tools/re/roomnames.py
 1FE3:02E6  glob_use_exit          int __cdecl16far glob_use_exit(void)  # benutzen auf Ausgang: offen (layer_is_open) -> Verb 12, sonst Verb 6 (öffnen); Rückgabe 5
+1FE3:000E  exit_pass_cb           int __cdecl16far exit_pass_cb(int arg)  # Rückruf von glob_act_v12_std: zum Ausgang laufen, dann Raumwechsel über die Ausgangstabelle 3181
 1FE3:0112  glob_act_v1_o28              # globale Aktionstabelle 3336:0130: Verb 1, Maske 0004, Objekt 28/0
 1FE3:013E  glob_act_v5_o25              # globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/0
 1FE3:014E  glob_act_v5_o25_o23          # globale Aktionstabelle 3336:0130: Verb 5, Maske 0020, Objekt 25/23
