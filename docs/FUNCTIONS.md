@@ -717,7 +717,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `19B6:17E2` | `panel_unlock` | `void __cdecl16far panel_unlock(void)` | DS:2D46 &= ~2, panel_show(4) |
 | `19B6:17F0` | `status_text_set` | `void __cdecl16far status_text_set(char far *s, int mode)` | s: panel_text, 2D46 \|= 4; NULL: Bit 2 löschen, Statuszeile neu (2D6E = 1) |
 | `19B6:1820` | `action_mark_skippable` | `void __cdecl16far action_mark_skippable(void)` | DS:2D46 \|= 8 (Esc spricht dann statt Optionsmenü) |
-| `19B6:1826` | `cursor_disable` | `void __cdecl16far cursor_disable(void)` | DS:1ED6 = 0, Cursor aus |
+| `19B6:1826` | `cursor_disable` | `void __cdecl16far cursor_disable(void)` | DS:1ED6 = 0, Cursor aus; portiert (m19b6.cpp) |
 | `19B6:1837` | `cursor_enable` | `void __cdecl16far cursor_enable(void)` | DS:1ED6 = 1, Tastaturpuffer leeren, Cursor zeigen |
 | `19B6:186C` | `room_dialog_event` | `int __cdecl16far room_dialog_event(int code, int a, int b)` | Rückruf DS:1EAC, ruft DS:1ECE |
 | `19B6:1A75` | `room_ani_event` | `int __cdecl16far room_ani_event(int value)` | ANI-Opcode 17, ruft DS:1ED2 |

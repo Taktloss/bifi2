@@ -732,6 +732,14 @@ void Xp01::panel_lock()
     panel_mode_set(4);
 }
 
+// orig: XP01 19B6:1826 cursor_disable – DS:1ED6 = 0, cursor_hide, cursor_unfreeze.
+void Xp01::cursor_disable()
+{
+    ds.set16(0x1ED6, 0);
+    cursor_hide();
+    cursor_unfreeze();
+}
+
 // orig: XP01 19B6:17E2 panel_unlock – DS:2D46 &= ~2, panel_show(4).
 void Xp01::panel_unlock()
 {

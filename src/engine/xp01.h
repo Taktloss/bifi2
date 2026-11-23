@@ -377,6 +377,11 @@ public:
     void room07_ani_event(std::uint16_t value);                           // 21B0:0662
     void room07_dialog_event(std::uint16_t type, std::uint16_t a);        // 21B0:06B4
 
+    // ---- 2258: room 8 (docs/modules/rooms/room08.md) ----
+    void room08_main();                                                   // 2258:0005
+    void room08_ani_event(std::uint16_t value);                           // 2258:0252
+    void room08_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t slot); // 2258:035E
+
     // ---- 22C1: room 9 (docs/modules/rooms/room09.md) ----
     std::uint16_t room09_act(std::uint16_t addr);                         // 22C1:0007…0152
     void room09_main();                                                   // 22C1:0162
@@ -502,6 +507,7 @@ public:
     void seq_pending_reset();                                             // 19B6:13D6
     void panel_lock();                                                    // 19B6:17D4
     void panel_unlock();                                                  // 19B6:17E2
+    void cursor_disable();                                                // 19B6:1826
     std::uint16_t action_escape(std::uint16_t arg);                       // 19B6:0465
     // 1E17 text helpers (dx:ax results as uint32: high = dx)
     std::uint32_t text_expand(FarPtr table, FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:002D
