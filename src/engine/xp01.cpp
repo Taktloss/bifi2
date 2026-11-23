@@ -401,6 +401,25 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         std::vector<std::uint16_t> trees(a.begin() + 2, a.end());
         return static_cast<std::uint32_t>(dlg_say_next(fp(a, 0), trees));
     };
+    p["19B6:164D"] = [this](const auto& a) {
+        std::vector<std::uint16_t> trees(a.begin() + 4, a.end());
+        return static_cast<std::uint32_t>(dlg_say_next_obj(static_cast<std::int16_t>(a.at(0)),
+                                                           static_cast<std::int16_t>(a.at(1)), fp(a, 2), trees));
+    };
+    for (std::uint16_t h : {0x0001, 0x0029, 0x007B, 0x009D, 0x00B3, 0x00CD, 0x00FD, 0x0131, 0x017B,
+                            0x01A5, 0x01C7, 0x01E9, 0x0212, 0x024B, 0x025B, 0x026B, 0x027B, 0x028B}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "2117:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room05_act(h)); };
+    }
+    p["2117:02A6"] = [this](const auto&) { room05_main(); return 0u; };
+    p["2117:048F"] = [this](const auto& a) { room05_ani_event(a.at(2)); return 0u; };
+    p["2117:050A"] = [this](const auto& a) { room05_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["19B6:16C4"] = [this](const auto& a) {
+        return static_cast<std::uint32_t>(verb_set_target(static_cast<std::int16_t>(a.at(0)),
+                                                          static_cast<std::int16_t>(a.at(1)),
+                                                          static_cast<std::int16_t>(a.at(2))));
+    };
     p["20BC:000E"] = [this](const auto&) { return static_cast<std::uint32_t>(room04_act_000E()); };
     for (std::uint16_t h : {0x009B, 0x00AB, 0x0144, 0x0162}) {
         char k[16];

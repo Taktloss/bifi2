@@ -55,9 +55,9 @@ Raumlokal, **nicht** im Spielstand: `DS:2DA8` (Gegenstand 0x10 gegessen, steuert
 Rückgabe 10, außer `00B3` (5/1), `017B` (0 beim zweiten Mal), `01A5`/`01C7` (1).
 
 ## Dialogereignisse (`room05_dialog_event`, `2117:050A`, Tabelle `06F5`)
-- Typ 0: `DS:2D96` = Sprecher 2 (C) beteiligt.
-- Typ 1, 3: C (falls beteiligt und nicht in einer Geste `2D94`) Sequenz 5 (`2DA8`) bzw. 2.
-- Typ 2: C Sequenz 4 (`2DA8`) bzw. 1.
+- Typ 0: `DS:2D96` = Sprecher 2 (C) beteiligt (`a & 2`), `2D94 = 0`.
+- Typ 1, 3: C (falls beteiligt und nicht in einer Geste `2D94`) Sequenz 5 (`2DA8`) bzw. 2; danach immer `2D94 = 0`.
+- Typ 2: wie Typ 1 mit Sequenz 4 bzw. 1; `2D94` wird nur zurückgesetzt, wenn keine Sequenz gesetzt wurde.
 - Typ 5, 6: Geste beenden; ist C noch da (`2BA1 = 0`), Sequenz 0.
 - Typ 4 (Knotenereignis): 7 → Gegenstand 6 erhalten, Bit 1 von `2B9F`; 8 → Gegenstand
   0x10 abgeben, `2BA1 = 1`, C Sequenz 8 (Geste), Knoten 1000–1002 wieder frei;
@@ -80,3 +80,13 @@ Aufrufe), `0632` (Start der Folge). Die Geräuschfolge koppelt den RNG an den
 - Die Geräuschfolge setzt den globalen 1/100-s-Zähler `DS:1CF6` zurück, den auch andere
   Module lesen (siehe [../timer.md](../timer.md)); für den Port so nachbilden.
 - `DS:2DA8` (gegessen) wird nicht gespeichert: nach Laden wieder 0 (Original-Verhalten).
+
+## Port
+`src/engine/m2117.cpp` (alle Funktionen des Moduls), dazu `19B6:164D dlg_say_next_obj` und
+`19B6:16C4 verb_set_target` in `m20bc.cpp`. Test `tests/re/test_room05_vs_original.py`.
+- Die Aktionstabelle `3446:00B0` enthält 18 Einträge (`0001` doppelt: benutzen 0x0E mit 0x86 und
+  benutzen 0x86 mit 0x0E) plus einen Null-Endeintrag.
+- `room05_main` hat eine eigene Schleife (C-Lauf, Geräuschfolge) statt der gemeinsamen
+  `room_main_loop`.
+- `dlg_say_next_obj` zählt den Zähler bis zur Anzahl der Bäume hoch, `dlg_say_next` nur bis
+  Anzahl − 1. Die Auswahl ist gleich, der gespeicherte Zählerstand nicht.

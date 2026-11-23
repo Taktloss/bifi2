@@ -354,7 +354,16 @@ public:
     std::uint16_t room_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t b); // 19B6:186C
     std::uint16_t room_ani_event(FarPtr spr, std::uint16_t value);        // 19B6:1A75
     std::uint16_t dlg_say_next(FarPtr counter, const std::vector<std::uint16_t>& trees); // 19B6:15DB
+    std::uint16_t verb_set_target(std::int16_t obj, std::int16_t dir, std::int16_t tree); // 19B6:16C4
+    std::uint16_t dlg_say_next_obj(std::int16_t obj, std::int16_t dir, FarPtr counter,
+                                   const std::vector<std::uint16_t>& trees); // 19B6:164D
     void room_main_loop(); // common end of the room handlers (e.g. 20BC:02C3…02F6)
+
+    // ---- 2117: room 5 (docs/modules/rooms/room05.md) ----
+    std::uint16_t room05_act(std::uint16_t addr);                         // 2117:0001…028B
+    void room05_main();                                                   // 2117:02A6
+    void room05_ani_event(std::uint16_t value);                           // 2117:048F
+    void room05_dialog_event(std::uint16_t type, std::uint16_t a);        // 2117:050A
 
     // ---- 20BC: room 4 (docs/modules/rooms/room04.md) ----
     std::uint16_t room04_act_000E();                                      // 20BC:000E

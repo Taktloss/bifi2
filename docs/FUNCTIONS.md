@@ -393,7 +393,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `19B6:1588` | `world_update` | `int __cdecl16far world_update(int dt)` | dt in 1/120 s |
 | `19B6:15DB` | `dlg_say_next` |  | (char far *zaehler, int baum0, ..., -1): Baum [zaehler] sprechen (dlg_say), zaehler++ bis zum letzten; Baum-ID > 0x32 -> Abbruch DS:0615 |
 | `19B6:164D` | `dlg_say_next_obj` |  | (int obj, int b, char far *zaehler, int baum0, ..., -1): wie dlg_say_next, Ausgabe über 19B6:16C4(obj, b, baum) |
-| `19B6:16C4` | `verb_set_target` |  | UNVERIFIED Zweck: obj >= 0x30 Zone im Raum (DS:2D04), sonst Gegenstand (DS:10AA); setzt DS:2D3C, DS:2D44 = 3 |
+| `19B6:16C4` | `verb_set_target` |  | (int obj, int dir, int baum): stellt „sprechen mit obj“ ein wie eine Spielerwahl (2D38 = 3, 2D3A = 7, 2D3C = obj, 2D44 = 3, 2D6E = 1; obj >= 0x30 Zone aus Liste DS:2D04, sonst Gegenstand DS:10AA), läuft mit `walk_start` zu obj, dann `dlg_say(baum)`. Ohne Treffer `2D46 \|= 0xFFFE` (sic, vermutlich `\|= 1` gemeint). obj >= 0x100: nur Laufen und Sprechen |
 | `19B6:184D` | `sfx_play_id` | `void __cdecl16far sfx_play_id(int id)` | Geräusch aus Tabelle DS:1F4A (far Zeiger) über snd_play_sfx(p, 0) |
 
 ### Modul 1B7E: Bildschirmausgabe, Übergänge, Schrift (C, = XP00 1248)

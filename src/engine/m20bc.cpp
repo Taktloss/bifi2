@@ -28,6 +28,78 @@ std::uint16_t Xp01::dlg_say_next(FarPtr counter, const std::vector<std::uint16_t
     return dlg_say(static_cast<std::int16_t>(trees.at(static_cast<std::size_t>(idx))));
 }
 
+// orig: XP01 19B6:16C4 verb_set_target(obj, dir, tree) – "talk to obj" set up as if chosen by the
+// player (verb 3, target in 2D3C), walk towards obj, then say the tree.
+std::uint16_t Xp01::verb_set_target(std::int16_t obj, std::int16_t dir, std::int16_t tree)
+{
+    std::int16_t cx = 0;
+    if (obj < 0x100) {
+        if (obj >= 0x30) {
+            if (ds.u16(0x2D04) != 0 || ds.u16(0x2D06) != 0) {
+                const std::uint16_t key = static_cast<std::uint16_t>(obj) | 0x8000;
+                const FarPtr list = ds.ptr(0x2D04);
+                std::uint16_t di = w(list, 6);
+                FarPtr e = ptr(list, 0);
+                while (di-- != 0) {
+                    if ((w(e, 0x10) & 0x80FF) == key) {
+                        ds.set16(0x2D56, w(e, 0x12));
+                        ds.set16(0x2D58, w(e, 0x14));
+                        cx = obj;
+                        ds.set_ptr(0x2D5E, e);
+                        break;
+                    }
+                    e.off = static_cast<std::uint16_t>(e.off + 0x2E);
+                }
+                ds.set16(0x2D46, ds.u16(0x2D46) & 0xFFFE);
+            }
+        } else if (obj > 0) {
+            const auto o = static_cast<std::uint16_t>(0x10AA + obj * 4);
+            ds.set16(0x2D56, ds.u16(o));
+            ds.set16(0x2D58, ds.u16(o + 2));
+            cx = obj;
+        }
+        if (cx > 0) {
+            ds.set16(0x2D3C, static_cast<std::uint16_t>(cx));
+            ds.set16(0x2D44, 3);
+            ds.set16(0x2D46, ds.u16(0x2D46) & 0xFFFE);
+        } else {
+            ds.set16(0x2D44, 0);
+            ds.set16(0x2D46, ds.u16(0x2D46) | 0xFFFE); // sic: OR with FFFE, not 1
+            ds.set16(0x2D3C, 0);
+            ds.set16(0x2D58, 0);
+            ds.set16(0x2D56, 0);
+        }
+        ds.set16(0x2D3A, 7);
+        ds.set16(0x2D38, 3);
+        ds.set16(0x2D46, static_cast<std::uint16_t>((ds.u16(0x2D46) & 0xFE0F) | 0x10));
+        ds.set16(0x2D6E, 1);
+    }
+    if (walk_start({0x176E, ds.seg()}, static_cast<std::uint16_t>(obj), dir) != 0)
+        ds.set16(0x2D4A, static_cast<std::uint16_t>(obj));
+    return dlg_say(tree);
+}
+
+// orig: XP01 19B6:164D dlg_say_next_obj(obj, dir, counter, tree0, …, −1) – like dlg_say_next,
+// output through verb_set_target.
+std::uint16_t Xp01::dlg_say_next_obj(std::int16_t obj, std::int16_t dir, FarPtr counter,
+                                     const std::vector<std::uint16_t>& trees)
+{
+    int si = 0;
+    while (trees.at(static_cast<std::size_t>(si)) != kEnd) {
+        if (si > 0x10 || trees[static_cast<std::size_t>(si)] > 0x32)
+            fatal_exit(0x0615);
+        ++si;
+    }
+    int idx;
+    if (b(counter) < si) {
+        idx = b(counter);
+        setb(counter, 0, static_cast<std::uint8_t>(b(counter) + 1));
+    } else {
+        idx = si - 1;
+    }
+    return verb_set_target(obj, dir, static_cast<std::int16_t>(trees.at(static_cast<std::size_t>(idx))));
+}
+
 // orig: XP01 20BC:000E room04_act_v3_o166 – talk to B
 std::uint16_t Xp01::room04_act_000E()
 {
