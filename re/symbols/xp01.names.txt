@@ -540,7 +540,7 @@
 180C:008C  dlg_tree_speakers      # near; Sprecher-Bitmaske eines Baums, andere Slots beenden
 180C:01B6  dlg_text_ctrl          # near; Steuercodes 01/02/03 bis \0 oder \r auswerten
 180C:02A4  dlg_bubble_pos         # near; Position nach Sprechertabelle DS:1DD0
-180C:048F  dlg_bubble_follow      # near; Slot >= 3 und Sprecher-Positionsart (DS:1DD0+6*n, &0F) 1 oder 2: Blase neu positionieren (bewegte Sprecher)
+180C:048F  dlg_bubble_follow      # near; Zustand >= 3 und Sprecher-Positionsart (DS:1DD0+6*n, &0F) 1 oder 2: Blase neu positionieren (bewegte Sprecher)
 180C:0549  dlg_slot_clear         # near
 180C:0579  dlg_start_tree         # near; Baum aus Raum-/globaler/DIALOG-Tabelle
 180C:05F8  dlg_set_mode           # near
@@ -551,7 +551,7 @@
 180C:086D  dlg_prepare_text       # near
 180C:0932  dlg_step               # near; Knoten abarbeiten, Auswahlmenü aufbauen
 180C:0E47  dlg_choose             # near; gewählte Option (DS:1EC8) übernehmen
-180C:0EAB  dlg_init               void __cdecl16far dlg_init(int flag)  # DS:1EC0 = flag; Slots 0..2 leeren, y-Positionen DS:2BE6 + i*(DS:176C/2); Cursorform DS:1EBA; aus
+180C:0EAB  dlg_init               void __cdecl16far dlg_init(int flag)  # DS:1EC0 = flag; Slots 0..1 leeren (nur 2 Slots: Schleifen ab si=2 mit Vordekrement), y-Positionen DS:2BE6 + i*(DS:176C/2); Cursorform DS:1EBA; aus
 180C:0F22  dlg_input              int __cdecl16far dlg_input(void)  # Eingabe während Dialog: 0 kein Dialog, -1, 1 verbraucht, 2 Auswahlmenü; Klick kürzt Restzeit von Slot 0 auf 0x28 (außer Flags 0x8003), Taste 0x403 mit DS:1F38 Bit 1 beendet Slot 0; Menü: Zone 0x200 / Tasten (Tabelle 10C9) wählen Option, Umlauf
 
 # ---- Modul 1E40: Aktionstabellen (Assembler). Doku: docs/modules/actions.md
@@ -575,7 +575,7 @@
 180C:19B4  speaker_set_object2    void __cdecl16far speaker_set_object2(int n, int kind, void *obj)
 180C:19F8  speaker_set            void __cdecl16far speaker_set(int n, int flags, int x, int y)
 180C:1A24  speaker_set_kind       void __cdecl16far speaker_set_kind(int n, int kind)
-180C:1A39  dlg_active_speakers    int __cdecl16far dlg_active_speakers(void)  # ODER der Sprechermasken der Slots 1..2 mit Zustand >= 4
+180C:1A39  dlg_active_speakers    int __cdecl16far dlg_active_speakers(void)  # Sprechermaske von Slot 1, wenn Zustand >= 4 (nur Slot 1 geprüft)
 180C:1A5B  dlg_set_event_callback void __cdecl16far dlg_set_event_callback(void *fn)  # DS:1EAC
 180C:1A6D  dlg_enable             void __cdecl16far dlg_enable(int on)  # DS:1EBE; bei on sofort dialog_update(0)
 180C:1A86  dlg_set_1ec2           void __cdecl16far dlg_set_1ec2(int v)  # DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck
@@ -896,11 +896,11 @@
 # ---- Modul 1D22: Sprechblasen und Auswahlmenü (C)
 1D22:0008  rect_clamp_into        void __cdecl16far rect_clamp_into(int x0, int y0, int x1, int y1, void *rect)  # Rechteck +2/+4 (Pos), +6/+8 (Größe) in Grenzen schieben
 1D22:0082  bubble_layout          # Parameter: Text, x, y, …, Modus, Rechteck; Breite = max. Zeile + 8, Höhe = Zeilen·Zeilenhöhe + 6; Lage nach mode 0..3
-1D22:01AF  bubble_draw            # UNVERIFIED Parameter
+1D22:01AF  bubble_draw            void __cdecl16far bubble_draw(void *rect)  # Hintergrund, Zeilen zentriert; Farbe colours[0] einmal am Anfang, 01 n wechselt (wirkt über Zeilen hinweg)
 1D22:0303  menu_clear             void __cdecl16far menu_clear(void *menu)  # Auswahlmenü DS:058A
 1D22:0345  menu_draw              void __cdecl16far menu_draw(void *menu)  # Optionen zeichnen, markierte (+2) mit Farbversatz +3
 1D22:048B  menu_add_option        void __cdecl16far menu_add_option(void *menu, char *text)  # text_flatten + Umbruch
-1D22:0558  menu_unused_0558       # in XP01 nicht aufgerufen
+1D22:0558  text_wrap_len          int __cdecl16far text_wrap_len(char *s, int width)  # Länge des Textstücks, das in width passt (Wortumbruch; Wortpuffer 200 Byte auf dem Stapel); aus menu_add_option
 
 # ---- Modul 1B7E: Bildübergänge, Textboxen, Speicherhandles (C)
 1B7E:0186  draw_frame_bars        # 4 Balken vom Rand (surf_put_image_part)

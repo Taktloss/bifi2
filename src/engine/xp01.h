@@ -292,6 +292,9 @@ public:
     void player_load(std::uint16_t slot, std::int16_t force);             // 1B73:0003
     void player_free(std::uint16_t slot);                                 // 1B73:007F
     void room_enter();                                                    // 19B6:0004
+    void verb_state_reset();                                              // 19B6:0042 (near)
+    void room_show();                                                     // 19B6:00BB
+    void frame_present();                                                 // 19B6:0202
     // 1E17 text helpers (dx:ax results as uint32: high = dx)
     std::uint32_t text_expand(FarPtr table, FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:002D
     std::uint32_t text_copy_to_cr(FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:00B5

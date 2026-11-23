@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (817 Einträge)
+## XP01 (816 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -174,7 +174,7 @@ Interrupt- und Treiber-Einstiege sind nur über CS-Zeiger erreichbar (Listing: t
 | `2819:00DB` | `input_build_event` |  | near; füllt Ereignis DS:19A6 (Typ), 19A8 (Shift), 19AA (Code), 19AC.. (Pos/Hotspot), 19B8 (Zone) |
 | `2819:01A2` | `input_peek_event` | `void * __cdecl16far input_peek_event(void)` | -> DS:19A6 |
 | `2819:01B0` | `input_get_event` | `void * __cdecl16far input_get_event(void)` | inkl. Tastaturübersetzung, BIOS 0040:0017 & 1F |
-| `2819:0210` | `zone_remove` | `void __cdecl16far zone_remove(void *zone)` |  |
+| `2819:0210` | `zone_remove` | `void __cdecl16far zone_remove(void *zone)` | trotz Name: Zone (neu) vorn einhängen (zone_push_front); Port m2819.cpp |
 | `2819:0233` | `zone_drop_first` | `void __cdecl16far zone_drop_first(int n)` | n Einträge vom Listenkopf DS:0496 entfernen |
 | `2819:0270` | `cursor_save_bg` |  | near; aus A000 in Puffer [DS:045A + (DS:0458^4)] |
 | `2819:02B6` | `cursor_clip` |  | near |
@@ -213,8 +213,8 @@ Interrupt- und Treiber-Einstiege sind nur über CS-Zeiger erreichbar (Listing: t
 | `2819:0A07` | `zone_unlink` |  | near |
 | `2819:0A20` | `zone_push_front` |  | near |
 | `2819:0A35` | `zone_append` |  | near |
-| `2819:0A67` | `zone_insert_after` |  | near |
-| `2819:0A8E` | `zone_replace` |  | near |
+| `2819:0A67` | `zone_insert_after` |  | near; tatsächlich: Zone dx:bx VOR Knoten cx:di einfügen (nicht gefunden: vorn) |
+| `2819:0A8E` | `zone_replace` |  | near; tatsächlich: Zone dx:bx NACH Knoten cx:di einfügen |
 | `2819:0AB0` | `cursor_show` | `int __cdecl16far cursor_show(void)` |  |
 | `2819:0B02` | `cursor_hide` | `int __cdecl16far cursor_hide(void)` |  |
 | `2819:0B2A` | `cursor_hide_in_rect` | `int __cdecl16far cursor_hide_in_rect(int x, int y, int w, int h)` |  |
@@ -286,7 +286,7 @@ CS:02EE (far Basis), CS:02F2 Breite (= Zeilenabstand), CS:02F4 Höhe. Bild = {w,
 | `1104:0AE4` | `file_load` | `void __cdecl16far file_load(void *fileinfo)` | {+00 Name[81], +51 Größe, +55 Max, +59 Puffer}; RIB-Dateien werden entpackt |
 | `1104:0C81` | `fileinfo_alloc` |  | alloziert Puffer für file_load |
 | `1104:0CAB` | `fileinfo_free` |  |  |
-| `1104:0CE7` | `path_make` | `void __cdecl16far path_make(char *name, char *dst, int max)` | '*' am Anfang = Programmverzeichnis (argv[0]); UNVERIFIED Detail |
+| `1104:0CE7` | `path_make` | `void __cdecl16far path_make(char *name, char *dst, int max)` | ohne '*' wird das Programmverzeichnis (argv[0]) vorangestellt, mit '*' bleibt der Name (ohne '*') unverändert |
 | `1104:0D58` | `file_load_into` | `long __cdecl16far file_load_into(char *name, void *buf, long max)` |  |
 | `1104:0E0D` | `file_save` | `void __cdecl16far file_save(char *name, void *buf, long n)` |  |
 | `1104:0E6C` | `cmdline_option` | `char * __cdecl16far cmdline_option(char *name)` | sucht Schalter in argv (Großschreibung); Rest-String |
@@ -344,7 +344,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `2C3C:2036` | `dirty_mark` | `void __cdecl16far dirty_mark(int x, int y, int w, int h)` | = 1 |
 | `2C3C:2063` | `dirty_mark_or` | `void __cdecl16far dirty_mark_or(int x, int y, int w, int h)` | \|= 1 |
 | `2C3C:2094` | `dirty_mark3` | `void __cdecl16far dirty_mark3(int x, int y, int w, int h)` | = 3 (zwei Bilder lang) |
-| `2C3C:20C1` | `dirty_test` | `int __cdecl16far dirty_test(int x, int y, int w, int h)` | != 0, wenn ein Block markiert |
+| `2C3C:20C1` | `dirty_test` | `int __cdecl16far dirty_test(int x, int y, int w, int h)` | 0 oder Anzahl Blockzeilen ab der ersten markierten bis Rechteckende |
 | `2C3C:20F2` | `dirty_test_spread` | `int __cdecl16far dirty_test_spread(int x, int y, int w, int h)` | markiert ganzes Rechteck (=1), falls ein Block markiert |
 | `2C3C:2134` | `dirty_test_spread_or` | `int __cdecl16far dirty_test_spread_or(int x, int y, int w, int h)` |  |
 | `2C3C:217A` | `dirty_copy_blocks` | `void __cdecl16far dirty_copy_blocks(void *src, void *dst)` | markierte 4x4-Blöcke kopieren (Zeile 320) |
@@ -360,7 +360,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `27C7:0038` | `scale_core` |  | near; AX = Zielbreite (vorzeichenbehaftet), BX = Zielhöhe; Zeilen-/Spaltenschritt über Tabellen CS:0018/0028 |
-| `27C7:0430` | `scale_block` | `void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)` | UNVERIFIED Parameter |
+| `27C7:0430` | `scale_block` | `void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)` | Parameter per Differenztest bestätigt |
 | `27C7:0470` | `sprite_scale` | `unsigned __cdecl16far sprite_scale(void *src, void *dst, unsigned max, int sx, int sy)` | neu = (\|s\|*w + 0x7F) >> 8; Rückgabe Größe oder 0; nur Rohbilder |
 
 ### Modul 1DE4: Bildeffekte (Assembler, = XP00 1215)
@@ -421,6 +421,7 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `13F7:0CF9` | `anis_step_parts` |  | near |
 | `13F7:0D37` | `ani_op_end` |  | Opcode 00 |
 | `13F7:0D7D` | `ani_op_return` |  | Opcode 01 |
+| `13F7:0E66` | `ani_op_loop_end` |  | Opcode 02; Schleifenzähler +58[Tiefe-1], sonst wie 01 |
 | `13F7:0F95` | `ani_op_call` |  | Opcode 03 |
 | `13F7:0FD0` | `ani_op_call2` |  | Opcode 04 |
 | `13F7:1025` | `ani_op_trig0` |  | Opcode 05 |
@@ -461,10 +462,10 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 |---|---|---|---|
 | `1F48:000E` | `ani_bind_layer_sprite` |  | near |
 | `1F48:009F` | `ani_find_for_sprite` | `int __cdecl16far ani_find_for_sprite(void *spr)` |  |
-| `1F48:01A1` | `ani_sprite_reset` | `void __cdecl16far ani_sprite_reset(void *spr, int seg)` |  |
+| `1F48:01A1` | `ani_sprite_reset` | `void __cdecl16far ani_sprite_reset(void *spr)` | Gegenstück zu ani_find_for_sprite (Modus 0Ah -> 0) |
 | `1F48:0260` | `ani_room_bind` | `void __cdecl16far ani_room_bind(void *arg)` | ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen |
 | `1F48:0611` | `ani_save_state` | `void __cdecl16far ani_save_state(void *buf)` | Zustand der Raumanimationen sichern (DS:2018 + 32*Raum, beim Verlassen); UNVERIFIED Einzelheiten |
-| `1F48:06B9` | `sprite_sync_zone` | `void __cdecl16far sprite_sync_zone(void *spr)` | Kennung (+13) != 0 und Typ 5..: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0) |
+| `1F48:06B9` | `sprite_sync_zone` | `void __cdecl16far sprite_sync_zone(void *spr)` | Kennung (+13) != 0 und Typ 0 oder >= 5: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0) |
 | `1F48:074B` | `layer_is_open` | `int __cdecl16far layer_is_open(int id)` | kein Sprite -> 1; Sprite-Typ 4: Bit 1 von +2 (offen); sonst UNVERIFIED (vermutlich 1) |
 | `1F48:0784` | `layer_group_show` | `void * __cdecl16far layer_group_show(int id)` | Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt |
 | `1F48:082B` | `room_kind` | `int __cdecl16far room_kind(void)` | Art (+07) des aktuellen Raums |
@@ -504,10 +505,11 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `1000:0000` | `c0_entry` |  | Startup: PSP/Umgebung, Heap, main() über DS:19BE?, exit |
 | `1000:0118` | `c0_exit_dos` |  | INT 21h/4Ch |
 | `1000:01C8` | `tc_lxmul` |  | 32-Bit-Multiplikation (LXMUL@) |
-| `1000:0290` | `tc_lxlsh` |  | LXLSH@ |
+| `1000:0290` | `tc_lxlsh` |  | Turbo C LXLSH@: dx:ax <<= cl (cl>=16: shl dx, cl-16 mit 5-Bit-Maske) |
 | `1000:02B1` | `tc_lxrsh` |  | LXRSH@ |
 | `1000:02D1` | `tc_lxursh` |  | LXURSH@ |
-| `1000:02F2` | `tc_ldiv` |  | LDIV@/LUDIV@ UNVERIFIED Variante |
+| `1000:0336` | `huge_sub_assign` |  | Turbo C PSBA@: *p -= long (normalisiert) |
+| `1000:02F2` | `huge_add_assign` |  | Turbo C PADA@: *p += long (normalisiert); negativ -> Subtraktion |
 | `1000:055C` | `video_detect_bios` |  | INT 10h, "COMPAQ"-Prüfung (UNVERIFIED Zweck) |
 
 ### Modul 1E5C: PSMP2L.DAT ("PSMLST PSM 2.00") lesen (C, = XP00 147F). Kopf 0x34 Byte nach DS:1EF2:
@@ -522,7 +524,7 @@ Kennung[16], dann 3x (uint32 Offset, uint32 Anzahl, uint32 Größe) bei +10/+1C/
 | `1E5C:0191` | `p2l_get_b` | `void * __cdecl16far p2l_get_b(long idx, void *buf, long max)` | Tabelle B (PLX), Anzahl Kopf+20 (=0) |
 | `1E5C:0210` | `p2l_get_a` | `void * __cdecl16far p2l_get_a(long idx, void *buf, long max)` | Tabelle A (SM8-Samples), Index < Kopf+14 (50) |
 | `1E5C:028F` | `p2l_get_song` | `void * __cdecl16far p2l_get_song(long idx, void *buf, long max)` | Tabelle C: Stück + PLX + 8 Samples zusammensetzen |
-| `1E5C:049A` | `p2l_get_c2` |  | UNVERIFIED |
+| `1E5C:049A` | `p2l_get_c2` |  | ohne Samples: nur PLX-Teil des Stücks (Kopf temporär geladen) |
 | `1E5C:056C` | `p2l_load_entry` |  | near; Eintrag lesen + ggf. RIB-entpacken (2E84) |
 | `1E5C:05E2` | `p2l_read_at` |  | near; seek + read (Fehler "P2L: Kann ...") |
 
@@ -581,14 +583,14 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `173C:0007` | `panels_load` | `void __cdecl16far panels_load(void)` | RESOURCE\PANELS.DAT, Palette |
-| `173C:012D` | `panels_palette` | `void __cdecl16far panels_palette(void)` |  |
+| `173C:012D` | `panels_palette` | `void __cdecl16far panels_palette(int variant)` | DS:1D42/1D46, aktiv DS:0576 |
 
 ### Modul 1B73: Spielfigur laden (C)
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `1B73:0003` | `player_load` | `void __cdecl16far player_load(int a, int b)` | RESOURCE\PLAYER.DAT |
-| `1B73:007F` | `player_free` | `void __cdecl16far player_free(void)` |  |
+| `1B73:0003` | `player_load` | `void __cdecl16far player_load(int slot, int force)` | RESOURCE\PLAYER.DAT nach DS:2D24[slot]; belegt: nur bei force >= 0 neu |
+| `1B73:007F` | `player_free` | `void __cdecl16far player_free(int slot)` |  |
 
 ### Modul 1C59: Raummusik
 
@@ -596,6 +598,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `1C59:002E` | `room_music_get` | `void * __cdecl16far room_music_get(int room)` | über p2l |
 | `1EC8:0005` | `sample_file_load` |  | SMP\BFnn.SMP (Entwickler) bzw. P2L |
+| `1EC8:00AD` | `sample_get` | `void * __cdecl16far sample_get(int slot)` | Nummer 3336:00A0+slot, P2L A (+2) bzw. SMP-Datei |
 | `1EC8:00FA` | `room_samples_load` | `void __cdecl16far room_samples_load(int room)` |  |
 | `1EC8:0187` | `room_samples_free` | `void __cdecl16far room_samples_free(void)` |  |
 | `1EC8:01CC` | `global_samples_load` | `void __cdecl16far global_samples_load(void)` |  |
@@ -614,24 +617,19 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `1751:000D` | `panel_init` | `void __cdecl16far panel_init(void)` |  |
 | `1751:0067` | `panel_draw` | `void __cdecl16far panel_draw(void)` | aus game_frame; Layoutdaten Far-Segment 330B |
-| `1751:0381` | `panel_draw_label` |  | UNVERIFIED |
-| `1751:0494` | `panel_draw_items` |  | UNVERIFIED |
 | `1751:04A2` | `panel_draw_dimmed` | `void __cdecl16far panel_draw_dimmed(void)` | Leiste (Bild bei y 0x8C) + 8 Gegenstände ab DS:1663, Streifen y 0x80..0x8B schwarz, Bereich y 0x80..0xC7 mit Bit 7 (abgedunkelte Palettenhälfte) |
-| `1751:057D` | `panel_mode_set` | `void __cdecl16far panel_mode_set(int mode)` |  |
-| `1751:05D6` | `panel_reset` | `void __cdecl16far panel_reset(void)` |  |
-| `1751:0635` | `panel_hide` | `void __cdecl16far panel_hide(void)` | UNVERIFIED |
-| `1751:0655` | `panel_show` | `void __cdecl16far panel_show(int mode)` | UNVERIFIED |
-| `1751:0673` | `panel_hit` | `int __cdecl16far panel_hit(void)` | Ereignis DS:19A6 auf Leiste abbilden |
-| `1751:06A4` | `inv_item_at` |  | UNVERIFIED |
-| `1751:07BF` | `panel_cursor_to` |  | UNVERIFIED |
-| `1751:089B` | `inv_hit` |  | UNVERIFIED |
+| `1751:057D` | `panel_mode_set` | `void __cdecl16far panel_mode_set(int mask)` | dimmen, Palettenvariante 0 |
+| `1751:05D6` | `panel_reset` | `void __cdecl16far panel_reset(int mask)` | dimmen + aussetzen, Palettenvariante 1 |
+| `1751:0635` | `panel_hide` | `void __cdecl16far panel_hide(int mask)` |  |
+| `1751:0655` | `panel_show` | `void __cdecl16far panel_show(int mask)` | nach 3 Bildern ungedimmt/sichtbar |
+| `1751:0673` | `panel_hit` | `int __cdecl16far panel_hit(void)` | Ereignis DS:19A6/19AA auf Leiste abbilden; Tasten setzen Zeiger auf Leistenzonen (docs/modules/panel.md) |
+| `1751:089B` | `inv_hit` | `int __cdecl16far inv_hit(void)` | Gegenstand unter Zone DS:19B8 (Code 11Eh..125h), Verb ~(Code-100h) für 101h..113h, sonst 0; -1 wenn gedimmt/versteckt |
 | `1751:090E` | `inv_add` | `void __cdecl16far inv_add(int item)` |  |
 | `1751:099D` | `inv_remove` | `void __cdecl16far inv_remove(int item)` |  |
 | `1751:0A43` | `inv_replace` | `void __cdecl16far inv_replace(int old, int neu)` |  |
-| `1751:0A58` | `inv_scroll` |  | UNVERIFIED |
+| `1751:0A58` | `inv_scroll` | `int __cdecl16far inv_scroll(int item)` | Fächer so verschieben, dass item sichtbar ist |
 | `1751:0ACD` | `inv_has` | `int __cdecl16far inv_has(int item)` |  |
-| `1751:0B06` | `panel_text` | `void __cdecl16far panel_text(char *s)` | Statuszeile |
-| `1751:0B93` | `panel_text_clear` | `void __cdecl16far panel_text_clear(void)` |  |
+| `1751:0B06` | `panel_text` | `char * __cdecl16far panel_text(char *s, int align)` | Statuszeile 330B:0132; align 0 links, 2 rechts, sonst Mitte |
 
 ### Modul 1C5E: Optionsmenü (C)
 
@@ -665,7 +663,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:008C` | `dlg_tree_speakers` |  | near; Sprecher-Bitmaske eines Baums, andere Slots beenden |
 | `180C:01B6` | `dlg_text_ctrl` |  | near; Steuercodes 01/02/03 bis \0 oder \r auswerten |
 | `180C:02A4` | `dlg_bubble_pos` |  | near; Position nach Sprechertabelle DS:1DD0 |
-| `180C:048F` | `dlg_bubble_follow` |  | near; Slot >= 3 und Sprecher-Positionsart (DS:1DD0+6*n, &0F) 1 oder 2: Blase neu positionieren (bewegte Sprecher) |
+| `180C:048F` | `dlg_bubble_follow` |  | near; Zustand >= 3 und Sprecher-Positionsart (DS:1DD0+6*n, &0F) 1 oder 2: Blase neu positionieren (bewegte Sprecher) |
 | `180C:0549` | `dlg_slot_clear` |  | near |
 | `180C:0579` | `dlg_start_tree` |  | near; Baum aus Raum-/globaler/DIALOG-Tabelle |
 | `180C:05F8` | `dlg_set_mode` |  | near |
@@ -676,7 +674,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:086D` | `dlg_prepare_text` |  | near |
 | `180C:0932` | `dlg_step` |  | near; Knoten abarbeiten, Auswahlmenü aufbauen |
 | `180C:0E47` | `dlg_choose` |  | near; gewählte Option (DS:1EC8) übernehmen |
-| `180C:0EAB` | `dlg_init` | `void __cdecl16far dlg_init(int flag)` | DS:1EC0 = flag; Slots 0..2 leeren, y-Positionen DS:2BE6 + i*(DS:176C/2); Cursorform DS:1EBA; aus |
+| `180C:0EAB` | `dlg_init` | `void __cdecl16far dlg_init(int flag)` | DS:1EC0 = flag; Slots 0..1 leeren (nur 2 Slots: Schleifen ab si=2 mit Vordekrement), y-Positionen DS:2BE6 + i*(DS:176C/2); Cursorform DS:1EBA; aus |
 | `180C:0F22` | `dlg_input` | `int __cdecl16far dlg_input(void)` | Eingabe während Dialog: 0 kein Dialog, -1, 1 verbraucht, 2 Auswahlmenü; Klick kürzt Restzeit von Slot 0 auf 0x28 (außer Flags 0x8003), Taste 0x403 mit DS:1F38 Bit 1 beendet Slot 0; Menü: Zone 0x200 / Tasten (Tabelle 10C9) wählen Option, Umlauf |
 
 ### Modul 1E40: Aktionstabellen (Assembler). Doku: docs/modules/actions.md
@@ -706,8 +704,8 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `180C:19B4` | `speaker_set_object2` | `void __cdecl16far speaker_set_object2(int n, int kind, void *obj)` |  |
 | `180C:19F8` | `speaker_set` | `void __cdecl16far speaker_set(int n, int flags, int x, int y)` |  |
 | `180C:1A24` | `speaker_set_kind` | `void __cdecl16far speaker_set_kind(int n, int kind)` |  |
-| `180C:1A39` | `dlg_active_speakers` | `int __cdecl16far dlg_active_speakers(void)` | ODER der Sprechermasken der Slots 1..2 mit Zustand >= 4 |
-| `180C:1A5B` | `dlg_set_event_callback` | `void __cdecl16far dlg_set_event_callback(void far *fn)` | DS:1EAC |
+| `180C:1A39` | `dlg_active_speakers` | `int __cdecl16far dlg_active_speakers(void)` | Sprechermaske von Slot 1, wenn Zustand >= 4 (nur Slot 1 geprüft) |
+| `180C:1A5B` | `dlg_set_event_callback` | `void __cdecl16far dlg_set_event_callback(void *fn)` | DS:1EAC |
 | `180C:1A6D` | `dlg_enable` | `void __cdecl16far dlg_enable(int on)` | DS:1EBE; bei on sofort dialog_update(0) |
 | `180C:1A86` | `dlg_set_1ec2` | `void __cdecl16far dlg_set_1ec2(int v)` | DS:1EC2 = v; war Bit 0 in DS:1E32 gesetzt, löschen und Slot 0 (DS:1E18) beenden; UNVERIFIED Zweck |
 | `19B6:0212` | `room_setup` | `void __cdecl16far room_setup(int room, int arg)` | Felder der Raumtabelle übernehmen (Aktionen, Sprecher, Rückrufe) |
@@ -1009,6 +1007,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `2EA0:0E1E` | `sprite_target_state` | `void * __cdecl16far sprite_target_state(void)` | Zeiger auf Zielbeschreibung CS:00D4 |
 | `2EA0:0E24` | `sprite_set_target` | `void __cdecl16far sprite_set_target(int cx, int cy, int cw, int ch, int pitch, int u, void *dst)` |  |
 | `2EA0:0E5F` | `sprite_draw_clip` | `void __cdecl16far sprite_draw_clip(int x, int y, void *spr)` |  |
+| `2EA0:0EC3` | `sprite_draw_clip_tr` | `int __cdecl16far sprite_draw_clip_tr(int x, int y, void *spr)` | Typ 0 durchsichtig, sonst gepackt |
 | `2EA0:0F16` | `sprite_draw` | `void __cdecl16far sprite_draw(int x, int y, void *spr)` | ohne Clipping |
 | `2EA0:0F74` | `text_draw_char` | `void __cdecl16far text_draw_char(int x, int y, char c)` |  |
 | `2EA0:0F8F` | `text_draw` | `void __cdecl16far text_draw(int x, int y, char *s)` |  |
@@ -1036,11 +1035,11 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `1D22:0008` | `rect_clamp_into` | `void __cdecl16far rect_clamp_into(int x0, int y0, int x1, int y1, void *rect)` | Rechteck +2/+4 (Pos), +6/+8 (Größe) in Grenzen schieben |
 | `1D22:0082` | `bubble_layout` |  | Parameter: Text, x, y, …, Modus, Rechteck; Breite = max. Zeile + 8, Höhe = Zeilen·Zeilenhöhe + 6; Lage nach mode 0..3 |
-| `1D22:01AF` | `bubble_draw` |  | UNVERIFIED Parameter |
+| `1D22:01AF` | `bubble_draw` | `void __cdecl16far bubble_draw(void *rect)` | Hintergrund, Zeilen zentriert; Farbe colours[0] einmal am Anfang, 01 n wechselt (wirkt über Zeilen hinweg) |
 | `1D22:0303` | `menu_clear` | `void __cdecl16far menu_clear(void *menu)` | Auswahlmenü DS:058A |
 | `1D22:0345` | `menu_draw` | `void __cdecl16far menu_draw(void *menu)` | Optionen zeichnen, markierte (+2) mit Farbversatz +3 |
 | `1D22:048B` | `menu_add_option` | `void __cdecl16far menu_add_option(void *menu, char *text)` | text_flatten + Umbruch |
-| `1D22:0558` | `menu_unused_0558` |  | in XP01 nicht aufgerufen |
+| `1D22:0558` | `text_wrap_len` | `int __cdecl16far text_wrap_len(char *s, int width)` | Länge des Textstücks, das in width passt (Wortumbruch; Wortpuffer 200 Byte auf dem Stapel); aus menu_add_option |
 
 ### Modul 1B7E: Bildübergänge, Textboxen, Speicherhandles (C)
 
@@ -1054,9 +1053,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1B7E:039F` | `screen_curtain_in` | `void __cdecl16far screen_curtain_in(void)` | Einblendung 'Vorhang', 24 Schritte je >= 4/100 s (DS:1CF6); docs/modules/frameloop.md |
 | `1B7E:04E2` | `screen_reset` | `void __cdecl16far screen_reset(void)` | in XP01 nicht aufgerufen; Bild aus, löschen, Palette schwarz, Palette DS:19DC laden, Clip voll |
 | `1B7E:053C` | `clip_reset_full` | `void __cdecl16far clip_reset_full(void)` | Clip DS:19E4 = 0,0,320,200, Ziel A000:0000 |
-| `1B7E:059C` | `text_draw_centered_xy` | `void __cdecl16far text_draw_centered_xy(int x, int y, char far *s)` | waagrecht und senkrecht (Schrifthöhe/2) zentriert |
-| `1B7E:05D5` | `text_list_max_width` | `int __cdecl16far text_list_max_width(char far **list)` | max text_width(s+1) über NULL-terminierte Liste |
-| `1B7E:0624` | `text_list_height` | `int __cdecl16far text_list_height(char far **list, int lineh)` | leere Zeile zählt lineh/2 |
+| `1B7E:059C` | `text_draw_centered_xy` | `void __cdecl16far text_draw_centered_xy(int x, int y, char *s)` | waagrecht und senkrecht (Schrifthöhe/2) zentriert |
+| `1B7E:05D5` | `text_list_max_width` | `int __cdecl16far text_list_max_width(char **list)` | max text_width(s+1) über NULL-terminierte Liste |
+| `1B7E:0624` | `text_list_height` | `int __cdecl16far text_list_height(char **list, int lineh)` | leere Zeile zählt lineh/2 |
 | `1B7E:0666` | `text_draw_formatted` |  | (x, y, char far *s, int breite, int *ox, *oy, *ow, *oh): 1. Zeichen Format: C/c zentriert, F/f Blocksatz (Leerzeichen verteilen; Breite < 0 = von rechts), u/zu breit = linksbündig; liefert Rechteck |
 | `1B7E:09B9` | `text_block_draw` |  | in XP01 nicht aufgerufen; (x, y, char far **zeilen, int breite, int zeilenhöhe, int dirty): Block mittig, Zeilen mit text_draw_formatted, Seite des Blocksatzes wechselt je Zeile; dirty 1/2 = dirty_mark/dirty_mark3 |
 | `1B7E:0A70` | `palette_fade_out` | `void __cdecl16far palette_fade_out(void)` | in XP01 nicht aufgerufen; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz |

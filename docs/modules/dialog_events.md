@@ -4,7 +4,8 @@ Die Dialogmaschine (`180C`, Format: [../formats/resources.md](../formats/resourc
 über den Zeiger `DS:1EAC` den Rückruf `room_dialog_event` (`19B6:186C`), der an den
 Handler des aktuellen Raums (`DS:1ECE`, Raumtabelle +38) weitergibt:
 `handler(int typ, int a, int b)` (far, cdecl). `b` ist meist der Sprechblasen-Slot
-(0–3, Slotfelder je 0x4A Byte ab `DS:1E18`; Slot 0 = Auswahl/Spielerdialog).
+(0 oder 1, Slotfelder je 0x4A Byte ab `DS:1E18`; Slot 0 = Auswahl/Spielerdialog; es gibt nur
+zwei Slots, siehe [dialog.md](dialog.md)).
 
 | Typ | a | b | Auslöser (Beleg) |
 |---|---|---|---|

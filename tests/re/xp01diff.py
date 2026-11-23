@@ -283,6 +283,19 @@ class Heap:
             prev, h = h, self.w(h, 4)
         return 5
 
+    def max_free(self):
+        """Largest free block in bytes (core/heap.cpp Heap::max_free)."""
+        best, last, h = 0, 0, self.w(SCRATCH, 0)
+        while h:
+            if not self.w(h, 6):
+                best = max(best, self.w(h, 2) - 1)
+            last, h = h, self.w(h, 4)
+        pos = last + self.w(last, 2) if last else self.w(SCRATCH, 2)
+        end = self.w(SCRATCH, 4)
+        if end > pos + 1:
+            best = max(best, end - pos - 1)
+        return best * 16
+
 
 class Xp01Diff:
     def __init__(self):
@@ -300,7 +313,7 @@ class Xp01Diff:
         seg307d = self.emu.seg(0x307D)
         self.hooks = {(seg307d, 0x0750): "alloc", (seg307d, 0x0790): "alloc_fill",
                       (seg307d, 0x07D0): "alloc_huge_fill", (seg307d, 0x0720): "free",
-                      (seg307d, 0x0840): "free"}
+                      (seg307d, 0x0840): "free", (seg307d, 0x0870): "max_free"}
         for (sg, of) in self.hooks:
             self.emu.uc.hook_add(UC_HOOK_CODE, self._heap_hook, begin=sg * 16 + of, end=sg * 16 + of)
         # fatal_exit (1104:084E) ends the program: stop there (the port throws FatalExit).
@@ -408,6 +421,9 @@ class Xp01Diff:
             off, seg = self.heap.alloc_paras((a[0] | a[1] << 16) // 16 + (1 if (a[0] & 15) else 0))
             if seg:
                 self.emu.write(seg, 0, bytes(a[0] | a[1] << 16))
+        elif what == "max_free":
+            m = self.heap.max_free()
+            off, seg = m & 0xFFFF, m >> 16
         else:
             off, seg = self.heap.free(a[0], a[1]), 0
         uc.reg_write(UC_X86_REG_AX, off)

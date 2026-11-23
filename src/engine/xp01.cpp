@@ -329,6 +329,9 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1B73:0003"] = [this, sw](const auto& a) { player_load(a.at(0), sw(a, 1)); return 0u; };
     p["1B73:007F"] = [this](const auto& a) { player_free(a.at(0)); return 0u; };
     p["19B6:0004"] = [this](const auto&) { room_enter(); return 0u; };
+    p["19B6:0042"] = [this](const auto&) { verb_state_reset(); return 0u; };
+    p["19B6:00BB"] = [this](const auto&) { room_show(); return 0u; };
+    p["19B6:0202"] = [this](const auto&) { frame_present(); return 0u; };
     p["16E3:0005"] = [this](const auto& a) { sprite_draw_entry(fp(a, 0)); return 0u; };
     p["16E3:01E1"] = [this](const auto&) { room_redraw(); return 0u; };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
