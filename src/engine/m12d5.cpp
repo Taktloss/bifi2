@@ -430,4 +430,126 @@ void Xp01::room_load()
     }
 }
 
+// orig: XP01 12D5:0D62 room_unload – frees the room DS:200E before changing to DS:200C.
+// Change inside the same area (both rooms of type 2 or 4): the parts of the base room 24h/26h
+// flagged in keep word +6 of its OMP record DS:2D20 stay (bit 0 MBX, 1 objects 2D00, 2
+// graphs 2D10 (bit 5), 4 sounds, 8 music, 10h animations 2D18) and are reset to the base
+// room's pointers from the record; then the OMP overrides of the left room are undone (object
+// +10h/+8/+0Ah, sprite +2, zone +8, layer positions). Type 7 → type 7 keeps sounds and music
+// (keep word 0Ch).
+// Original bug: in the type-7 case the record pointer [bp-10h] is never loaded, the four
+// pointers 2D04/2D10/2D00/2D18 are read from stale stack contents. room_load overwrites all four
+// right after that (type 7: full load), so the values are not observable; the port uses
+// `unload_stale_rec` (null). UNVERIFIED: no reads of these pointers in between.
+void Xp01::room_unload()
+{
+    std::int16_t si = 0;
+    const auto prev = static_cast<std::int16_t>(ds.u16(0x200E));
+    const auto cur = static_cast<std::int16_t>(ds.u16(kRoomCur));
+    if (prev != cur && prev >= 0 && prev < 0x5C && cur >= 0 && cur < 0x5C &&
+        w(room_entry(prev), 7) == w(room_entry(cur), 7)) {
+        const std::uint16_t t = w(room_entry(prev), 7);
+        if (t == 2)
+            si = 0x24;
+        else if (t == 4)
+            si = 0x26;
+        else if (t == 7)
+            si = -1;
+    }
+    FarPtr rec = unload_stale_rec;
+    std::uint16_t di = 0;
+    if (si > 0) {
+        rec = ds.ptr(0x2D20);
+        if (!rec.null())
+            di = w(rec, 6);
+    } else if (si < 0) {
+        di = 0x0C;
+    }
+    const bool dev = ds.u16(0x1F38) & 0x8000;
+    // one part: free it in the developer mode, keep the base room's pointer or clear it
+    auto part = [&](std::uint16_t var, std::uint16_t keep_bit, int rec_off) {
+        if (ds.ptr(var).null() || (di & keep_bit))
+            return;
+        if (dev)
+            mem_free2(ds.ptr(var));
+        ds.set_ptr(var, si != 0 ? ptr(rec, rec_off) : FarPtr{});
+    };
+    const FarPtr mbx = ds.ptr(0x2D04);
+    if (!mbx.null() && !(di & 1)) {
+        FarPtr z = mbx + 8;
+        for (std::uint16_t n = w(mbx, 4); n--; z = z + 0x12)
+            zone_remove_checked(z);
+        z = ptr(mbx, 0);
+        for (std::uint16_t n = w(mbx, 6); n--; z = z + 0x2E)
+            zone_remove_checked(z);
+        cursor_refresh_shape();
+        if (dev)
+            mem_free2(mbx);
+        ds.set_ptr(0x2D04, si != 0 ? ptr(rec, 8) : FarPtr{});
+    }
+    part(0x2D10, 0x20, 0x0C);
+    part(0x2D00, 2, 0x10);
+    part(0x2D18, 0x10, 0x1C);
+    if (!(di & 4)) {
+        snd_stop_sfx();
+        room_samples_free();
+    }
+    if (!ds.ptr(0x2D08).null() && !(di & 8)) {
+        snd_stop_music();
+        mem_free2(ds.ptr(0x2D08));
+        ds.set_ptr(0x2D08, si > 0 ? ptr(rec, 0x14) : FarPtr{});
+    }
+    auto free_omp = [&] {
+        if (dev) {
+            mem_free2(ds.ptr(0x2D20));
+        } else {
+            mem_free2(ds.ptr(0x2D14));
+            ds.set_ptr(0x2D14, {});
+        }
+        ds.set_ptr(0x2D20, {});
+    };
+    if (si <= 0) {
+        if (!ds.ptr(0x165C).null()) {
+            mem_free2(ds.ptr(0x165C));
+            ds.set_ptr(0x165C, {});
+        }
+        if (!ds.ptr(0x2D20).null())
+            free_omp();
+        if (!ds.ptr(0x2CF8).null()) {
+            mem_free2(ds.ptr(0x2CF8));
+            ds.set_ptr(0x2CF8, {});
+        }
+        return;
+    }
+    const FarPtr omp = ds.ptr(0x2D20);
+    if (omp.null())
+        return;
+    FarPtr e = omp + 0x20;
+    for (std::uint16_t n = w(omp, 4); n--; e = e + 0x1C) {
+        const std::uint16_t cx = w(e, 0);
+        const FarPtr o = ptr(e, 0x0C);
+        if (!o.null()) {
+            setb(o, 0x18, b(e, 2));
+            setw(o, 0x1A, w(e, 4));
+            setb(o, 0x19, b(e, 6));
+            setw(o, 0x1C, w(e, 8));
+            setw(o, 0x1E, w(e, 0x0A));
+            setb(o, 0x13, b(e, 0));
+            setw(o, 4, static_cast<std::uint16_t>(w(o, 4) - w(e, 8)));
+            setw(o, 6, static_cast<std::uint16_t>(w(o, 6) - w(e, 0x0A)));
+        }
+        const FarPtr z = ptr(e, 0x10);
+        if (!z.null()) {
+            setw(z, 0x10, static_cast<std::uint16_t>((w(z, 0x10) & 0xFF00) | cx));
+            setw(z, 8, static_cast<std::uint16_t>(w(z, 8) - w(e, 8)));
+            setw(z, 0x0A, static_cast<std::uint16_t>(w(z, 0x0A) - w(e, 0x0A)));
+        }
+        if (!ptr(e, 0x14).null())
+            setw(ptr(e, 0x14), 8, cx);
+        if (!ptr(e, 0x18).null())
+            setw(ptr(e, 0x18), 2, cx);
+    }
+    free_omp();
+}
+
 } // namespace bifi::engine

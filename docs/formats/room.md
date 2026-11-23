@@ -209,3 +209,44 @@ Weitere Ergebnisse von `room_load` (RDO der Grundgruppe): Kopf `DS:2CFC`, Ressou
 der Ebenen und Objekte bekommen `+01 = (+15 > 1)`. NOD: `nod_reloc` (`12AF:0000`, einmalig,
 Merker `+02`; Anzahl 0 liefe 65536-mal), `DS:1792 = NOD+4`, `DS:17C2 = NOD+32h`,
 `NOD+10h = DS:176E`, bei mehr als einem Graphen `NOD+3Eh = DS:179E`.
+
+## Raum verlassen: `room_unload` (`12D5:0D62`)
+Port: `src/engine/m12d5.cpp`. Test: `tests/re/test_room_unload_vs_original.py`. Der Test läuft über alle Räume, je einmal mit einem Folgeraum gleicher und anderer Art, mit und ohne Entwicklermodus. Ergebnis: 170 Fälle ohne Abweichung. 6 Fälle mit Labyrinth/Raum werden übersprungen, weil der Testheap zu klein ist.
+
+- `DS:200E` ist der verlassene Raum, `DS:200C` der Folgeraum.
+- Haben beide dieselbe Art, gilt eine Teilfreigabe:
+  - Art 2 oder 4: Die **Behalten-Maske** ist das Wort `+06` des OMP-Satzes `DS:2D20`. Das sind dieselben Bits wie beim Laden.
+  - Art 7: Die Maske ist fest 0Ch, Samples und Musik bleiben.
+  - Sonst ist die Maske 0 und alles wird freigegeben.
+
+| Bit | Teil | ohne Bit |
+|---|---|---|
+| 0 | MBX `DS:2D04` | alle Zonen abmelden (`2819:09B0`, erst 12h-Byte-Einträge ab `+8`, dann die Zonenliste), Cursor neu (`2819:1297`) |
+| 5 | NOD `DS:2D10` | – |
+| 1 | Objekte `DS:2D00` | – |
+| 4 | ANI `DS:2D18` | – |
+| 2 | Samples | `snd_stop_sfx`, `room_samples_free` |
+| 3 | Musik `DS:2D08` | `snd_stop_music`, Block freigeben |
+
+Die Teile ohne Bit werden behandelt (Freigabe der Blöcke MBX/NOD/Objekte/ANI nur im Entwicklermodus `DS:1F38 & 8000h`, sonst liegen sie in der Gruppe). Danach erhalten ihre Zeiger bei gleicher Art die Werte der Grundgruppe aus dem OMP-Satz (`+08/+0C/+10/+1C`, Musik `+14` nur bei Art 2/4), sonst 0.
+
+Danach unterscheidet sich der Ablauf nach Art:
+- **Keine Teilfreigabe:** Dirty-Feld `DS:165C`, die eigene Gruppe (`DS:2D14`, im Entwicklermodus der OMP-Block) und die Grundgruppe `DS:2CF8` werden freigegeben.
+- **Art 2/4:** Die Überschreibungen des OMP werden rückgängig gemacht:
+  - Sprite: `+18…+1F` zurück nach `+02/+04/+06/+08/+0A`, Kennung `+13` und Position.
+  - Zone: Kennung im Low-Byte von `+10`, Position.
+  - Wegknoten `+08` und Animation `+02` auf die alte Kennung.
+  - Danach wird die eigene Gruppe freigegeben.
+
+**Original-Fehler (Art 7 → 7, z. B. Raum 2 → 3):**
+- Der Zeiger auf den OMP-Satz (`[bp-10h]`) wird nur bei Art 2/4 geladen. Bei Art 7 kommen die neuen Werte von `2D04/2D10/2D00/2D18` aus altem Stapelinhalt.
+- `room_load` lädt danach bei Art 7 die Grundgruppe neu und überschreibt alle vier Zeiger. Die Werte sind also nicht sichtbar.
+- Der Port setzt sie auf 0 (`Xp01::unload_stale_rec`). UNVERIFIED: dass zwischen `room_unload` und `room_load` niemand diese Zeiger liest.
+
+## Animationszustand sichern: `ani_save_state` (`1F48:0611`)
+- Schreibt je Sprite-Eintrag der Ebenen ein Byte nach `buf`:
+  - Art 0: `1 + (+02 & 1)`.
+  - Art 1/5: `+02 = 0` → 1, sonst `+09 + 2`.
+  - Andere Arten überspringt die Funktion.
+- Rückgabe: Anzahl der geschriebenen Bytes.
+- Die Raumhandler rufen sie beim Verlassen mit `DS:2018 + 20h·Raum` auf. `room_enter` gibt die Bytes über `ani_room_bind` zurück.

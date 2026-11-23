@@ -105,6 +105,9 @@ public:
     std::int16_t tc_vsprintf(FarPtr buf, FarPtr fmt, FarPtr args);        // 3177:0068
     std::int16_t tc_sprintf(FarPtr buf, FarPtr fmt, std::span<const std::uint16_t> args); // 3177:0040
     std::uint32_t far_call(FarPtr fn, const std::vector<std::uint16_t>& args); // lcall [ptr]
+    // Differential tests only: far_call to an unported address holding "mov ax, imm16; retf"
+    // (B8 lo hi CB) returns imm16 (test stubs written by the harness). Off in the game.
+    bool test_stubs = false;
 
     // ---- 1EC8: samples ----
     FarPtr sample_file_load(std::int16_t n);                              // 1EC8:0005
@@ -308,6 +311,9 @@ public:
     FarPtr layer_set_frame(std::uint16_t id, std::int16_t frame);         // 1F48:096E
     void player_load(std::uint16_t slot, std::int16_t force);             // 1B73:0003
     void player_free(std::uint16_t slot);                                 // 1B73:007F
+    void room_unload();                                                   // 12D5:0D62
+    FarPtr unload_stale_rec{};       // uninitialised local of 12D5:0D62 (type 7 → 7), see m12d5.cpp
+    std::uint16_t ani_save_state(FarPtr buf);                             // 1F48:0611
     void room_enter();                                                    // 19B6:0004
     void verb_state_reset();                                              // 19B6:0042 (near)
     void room_show();                                                     // 19B6:00BB
@@ -317,6 +323,24 @@ public:
     void room_setup(std::uint16_t room, std::int16_t arg);                // 19B6:0212
     void status_line_build();                                             // 19B6:13FA (near)
     std::int16_t world_update(std::int16_t dt);                           // 19B6:1588
+    std::int16_t verb_cancel_running(std::uint16_t arg);                  // 19B6:064B (near)
+    std::int16_t walk_to_object(std::uint16_t id, FarPtr zone);           // 19B6:068A (near)
+    std::int16_t verb_check_second();                                     // 19B6:0768 (near)
+    void verb_start_walk();                                               // 19B6:07EF (near)
+    void verb_apply_result(std::uint16_t r);                              // 19B6:085E (near)
+    void verb_on_arrival();                                               // 19B6:08A7 (near)
+    void verb_poll(std::int16_t dlg);                                     // 19B6:098D (near)
+    void object_hover(std::uint16_t id, FarPtr zone);                     // 19B6:0A2F (near)
+    void object_select(std::uint16_t id, FarPtr zone);                    // 19B6:0C7A (near)
+    std::uint16_t room_exit_index(std::uint16_t id);                      // 19B6:0DB0 (near)
+    FarPtr zone_find_by_id(std::uint16_t id);                             // 19B6:0DE4 (near)
+    FarPtr zone_next_nonexit(FarPtr p);                                   // 19B6:0E40 (near)
+    void cursor_next_zone();                                              // 19B6:0E8E (near)
+    std::int16_t input_process();                                         // 19B6:0FB3
+    void seq_pending_reset();                                             // 19B6:13D6
+    void panel_lock();                                                    // 19B6:17D4
+    void panel_unlock();                                                  // 19B6:17E2
+    std::uint16_t action_escape(std::uint16_t arg);                       // 19B6:0465
     // 1E17 text helpers (dx:ax results as uint32: high = dx)
     std::uint32_t text_expand(FarPtr table, FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:002D
     std::uint32_t text_copy_to_cr(FarPtr src, FarPtr dst, std::uint16_t max); // 1E17:00B5
@@ -484,6 +508,8 @@ private:
     void dlg_dirty_choices();                                             // 180C:004D
     std::uint16_t dlg_slot1_begin(std::uint16_t flags);
     std::int16_t dlg_pos_x = 0, dlg_pos_y = 0, dlg_pos_h = 0;             // stale locals of 180C:02A4 (kind > 3)
+    void verb_enter_second();                                             // 19B6:07AF/08F8 block
+    std::uint8_t room_exit_id(std::uint16_t i) const;
     void ani_bind_layer_sprite(FarPtr dst, FarPtr anis, std::uint16_t id, std::uint8_t mode);
     // 15DC near functions and helpers
     FarPtr nod_node(std::uint16_t n) const;

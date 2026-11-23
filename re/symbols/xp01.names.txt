@@ -264,7 +264,7 @@
 # ---- Modul 12D5: Raum laden/entladen (C)
 12D5:0002  room_load_devfiles     # near; Entwicklermodus: RESOURCE.TMP\RDAT\ROOMnn.{NOD,ANI,OMP,DLG,MBX,RDO}
 12D5:010A  room_load              void __cdecl16far room_load(void)  # lädt Raum DS:200C (bzw. 25h/26h für Art 2/4) aus BFROOM, verteilt Teile auf Globals
-12D5:0D62  room_unload            void __cdecl16far room_unload(void)
+12D5:0D62  room_unload            void __cdecl16far room_unload(void)  # Freigabe; gleiche Art 2/4: Behalten-Maske OMP+6, Überschreibungen zurück; Art 7->7 liest [bp-10h] uninitialisiert (folgenlos)
 
 # ---- Modul 16E3: Raumdarstellung (C)
 16E3:0005  sprite_draw_entry      # near; Sprite-Eintrag (0x20 Byte) zeichnen: Skalierung +0E/+10 (0x100=1), Anker +03 (1 Mitte, 2 Fuß), Dirty-Test 2C3C:20C1
@@ -383,7 +383,7 @@
 1F48:009F  ani_find_for_sprite    int __cdecl16far ani_find_for_sprite(void *spr)
 1F48:01A1  ani_sprite_reset       void __cdecl16far ani_sprite_reset(void *spr)  # Gegenstück zu ani_find_for_sprite (Modus 0Ah -> 0)
 1F48:0260  ani_room_bind          void __cdecl16far ani_room_bind(void *arg)  # ANIS-Objekte prüfen ("ANIS"), mit Sprites verknüpfen
-1F48:0611  ani_save_state         void __cdecl16far ani_save_state(void *buf)  # Zustand der Raumanimationen sichern (DS:2018 + 32*Raum, beim Verlassen); UNVERIFIED Einzelheiten
+1F48:0611  ani_save_state         void __cdecl16far ani_save_state(void *buf)  # je Sprite-Eintrag Art 0/1/5 ein Byte (Art 0: 1+(+2&1); 1/5: +2=0 -> 1, sonst +9+2); Rückgabe Anzahl; DS:2018 + 32*Raum
 1F48:06B9  sprite_sync_zone       void __cdecl16far sprite_sync_zone(void *spr)  # Kennung (+13) != 0 und Typ 0 oder >= 5: Klickzone mit gleicher Kennung (DS:2D04) aktiv/inaktiv wie Sichtbarkeit (+2 Bit 0)
 1F48:074B  layer_is_open          int __cdecl16far layer_is_open(int id)  # kein Sprite -> 1; Sprite-Typ 4: Bit 1 von +2 (offen); anderer Sprite-Typ -> 3 (Test room_setup)
 1F48:0784  layer_group_show       void * __cdecl16far layer_group_show(int id)  # Ebenen-Sprite id suchen; Typ 8 (Gruppe): Kinder sichtbar (+2 Bit 0); liefert Objekt

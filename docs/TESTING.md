@@ -51,6 +51,8 @@ cmake --build build && tests/re/run_all.sh
 | `test_world_update_vs_original.py` | `19B6:13FA`, `19B6:1588` | `engine/m19b6.cpp` | Statuszeile (Verb, Modus, Namen, Debug-Raumname), Bildschritt der Welt mit Laufen und Dialogen |
 | `test_room_setup_vs_original.py` | `19B6:0212/01E9/018E`, `16E3:047E/04EF`, `1F48:074B/0784/08AA/096E` | `engine/m19b6.cpp`, `engine/m16e3.cpp`, `engine/m1f48.cpp` | Raum betreten mit allen Einstiegsarten (Knoten, Türen, −1, 0), Bildfolgen, Ebenen zeigen/verstecken, Raum verlassen; alle Räume |
 | `test_actions_dispatch_vs_original.py` | `1E40:009C`, `1E40:0141` | `engine/m1e40.cpp` | Synthetische Raum-/Globaltabellen, Objekte/Gruppen/Platzhalter, Handler ohne Seiteneffekt |
+| `test_verbs_vs_original.py` | `19B6:064B…0FB3`, `13D6`, `17D4/17E2`, `0465` | `engine/m19b6.cpp` | Verbsteuerung mit synthetischen Aktionstabellen (Handler-Testrümpfe `mov ax, imm; retf`), Zonen, Tasten, Klicks, Hover |
+| `test_room_unload_vs_original.py` | `12D5:0D62`, `1F48:0611` | `engine/m12d5.cpp`, `engine/m1f48.cpp` | Raum verlassen und Folgeraum laden, gleiche/andere Art, Entwicklermodus |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
 ### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)

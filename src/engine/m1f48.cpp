@@ -361,4 +361,29 @@ FarPtr Xp01::layer_set_frame(std::uint16_t id, std::int16_t frame)
     return s;
 }
 
+// orig: XP01 1F48:0611 ani_save_state(buf) – one byte per animated layer entry of the room
+// (types 0, 1, 5): type 0: 1 + (+2 & 1); types 1/5: +2 = 0 → 1, else +9 + 2. Returns the
+// number of bytes. room_enter hands the bytes back via ani_room_bind (DS:2018 + 20h·room).
+std::uint16_t Xp01::ani_save_state(FarPtr buf)
+{
+    const FarPtr hdr = ds.ptr(0x2CFC);
+    FarPtr layer = ptr(hdr, 0x18);
+    std::uint16_t cx = 0;
+    for (std::uint16_t si = w(hdr, 0x0C); si--; layer = layer + 0x14) {
+        FarPtr e = ptr(layer, 0x0C);
+        for (std::uint16_t n = w(layer, 2); n--; e = e + 0x20) {
+            const std::uint8_t t = b(e, 0);
+            std::uint8_t v;
+            if (t == 0)
+                v = static_cast<std::uint8_t>((b(e, 2) & 1) + 1);
+            else if (t == 1 || t == 5)
+                v = b(e, 2) != 0 ? static_cast<std::uint8_t>(b(e, 9) + 2) : 1;
+            else
+                continue;
+            setb(buf, cx++, v);
+        }
+    }
+    return cx;
+}
+
 } // namespace bifi::engine
