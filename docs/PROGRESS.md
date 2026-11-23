@@ -257,6 +257,7 @@
     auf der Leinwand.
   - Raum 25 (`2624`, 504 Fälle) und Raum 22 (`256B`, 503 Fälle) komplett, je 0 Abw.; beide laufen im Engine-Lauf.
   - Raum 9 (`22C1`): Aktionen/Dialog 508 Fälle, 0 Abw.; Palettenflackern im Betreten-Handler nur per Codelesen (UNVERIFIED).
+  - Raum 7 (`21B0`): Aktionen/ANI/Dialog 807 Fälle, 0 Abw.; Ablauf im Betreten-Handler nur per Codelesen (UNVERIFIED).
 - Ergebnis:
   - In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
   - Die Aufzugsfahrt Raum 36 → Flur 3. Stock läuft mit Türanimation.
@@ -268,7 +269,7 @@
 
 ### Nächste Schritte
 1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
-   - Raum 7 (`21B0`), danach 8, 10–12 und die Zwischensequenzen.
+   - Räume 8 (`2258`), 10 (`2340`), 11 (`2379`), 12 (`23CD`), danach die Zwischensequenzen.
    - Flur `24F9`, Labyrinth `2746`.
 2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).
