@@ -244,7 +244,10 @@
   - `1FE3` globale Standard-Aktionen (test_glob_actions: 1122 Fälle, 0 Abw.).
   - `19B6:186C room_dialog_event`, `1A75 room_ani_event`, `15DB dlg_say_next`.
   - Raum 4 (`20BC`) komplett (test_room04: 314 Fälle, 0 Abw.).
-- Ergebnis: In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
+  - Flure `24F9` (Räume 18, 19, 30–35; test_corridor 430 Fälle) und Aufzug `2715` (Raum 36; test_lift 201 Fälle).
+- Ergebnis:
+  - In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
+  - Die Aufzugsfahrt Raum 36 → Flur 3. Stock läuft mit Türanimation.
 - Befunde:
   - Ohne Eingang (`200A = −1`) bekommt die Spielfigur keine Position.
   - Die Mausbeschleunigung wirkt auf den aufgelaufenen Mickey-Rest, deshalb laufen auch langsame Bewegungen etwa 4× schneller als mit Teiler 20.
@@ -253,7 +256,7 @@
 
 ### Nächste Schritte
 1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
-   - Raum 5 (Doku vorhanden), dann die Räume um 4 (18, 24).
+   - Raum 5 (Doku vorhanden), Raum 24 und die übrigen Räume an den Fluren.
    - Flur `24F9`, Labyrinth `2746`.
 2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).
