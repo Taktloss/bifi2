@@ -1,0 +1,250 @@
+// Bi-Fi 2 source port – runs the ported XP01 on the logic thread (docs/modules/runner.md).
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "engine/runner.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "core/dos.h"
+#include "data/dosexe.h"
+#include "engine/xp01.h"
+
+namespace bifi::engine {
+
+namespace {
+
+using core::FarPtr;
+
+// Turbo C start-up state and the PC environment the game expects (values seen in DOSBox-X,
+// docs/modules/runner.md): PSP 0814h, DOS 5.0, argc 1.
+void dos_startup(core::DosMemory& mem)
+{
+    const std::uint16_t ds = core::ghidra_seg(0x350A);
+    // DOSBox: argv = 3031:1FF8 (Turbo C start-up stack). That area lies inside the port's heap
+    // model (core::kHeapStartSeg 3060h), so the port keeps argv in the otherwise unused upper
+    // half of the PSP. Only the pointer value differs. UNVERIFIED: real heap start of XP01.
+    const std::uint16_t ps = core::kPspSeg;
+    const char* arg0 = "C:\\BIFI2\\XP01.EXE";
+    const std::uint16_t off = 0x00C0;
+    for (std::uint16_t i = 0; i <= std::char_traits<char>::length(arg0); ++i)
+        mem.set8(ps, static_cast<std::uint16_t>(off + i), static_cast<std::uint8_t>(arg0[i]));
+    mem.set_ptr(ps, 0x00E0, {off, ps});
+    mem.set_ptr(ps, 0x00E4, {});
+    mem.set16(ds, 0x5F, 1);
+    mem.set_ptr(ds, 0x61, {0x00E0, ps});
+    mem.set16(ds, 0x6F, core::kPspSeg);
+    mem.set8(ds, 0x71, 5);
+    mem.set8(ds, 0x72, 0);
+    // BIOS data area: keyboard buffer 0040:001E…003D
+    for (std::uint16_t o : {0x1A, 0x1C, 0x80})
+        mem.set16(0x40, o, 0x1E);
+    mem.set16(0x40, 0x82, 0x3E);
+    // mouse driver present (INT 33h vector ≠ 0)
+    mem.set_ptr(0, 0xCC, {0x0000, 0xC800});
+}
+
+// BIOS keyboard word (ASCII | scancode << 8) for a make code, US layout without modifiers
+// besides shift. UNVERIFIED: the original ran with the German keyboard driver.
+std::uint16_t bios_word(std::uint8_t sc, bool shift)
+{
+    static const char lower[] = "\0\0331234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
+    static const char upper[] = "\0\033!@#$%^&*()_+\b\tQWERTYUIOP{}\r\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ";
+    if (sc < sizeof(lower) - 1)
+        return static_cast<std::uint16_t>(static_cast<std::uint8_t>((shift ? upper : lower)[sc]) | sc << 8);
+    return static_cast<std::uint16_t>(sc << 8); // F-keys etc.: ASCII 0
+}
+
+} // namespace
+
+std::vector<ScriptedInput> parse_input_script(const std::string& text)
+{
+    std::vector<ScriptedInput> out;
+    std::istringstream in(text);
+    std::string line;
+    int n = 0;
+    using T = core::InputEvent::Type;
+    while (std::getline(in, line)) {
+        ++n;
+        if (auto h = line.find('#'); h != std::string::npos)
+            line.resize(h);
+        std::istringstream ls(line);
+        double t;
+        std::string what;
+        if (!(ls >> t))
+            continue;
+        if (!(ls >> what))
+            throw std::runtime_error("Eingabeskript Zeile " + std::to_string(n) + ": Ereignis fehlt");
+        int a = 0, b = 0;
+        if (what == "move" && ls >> a >> b) {
+            out.push_back({t, {T::MouseMove, a, b}});
+        } else if ((what == "down" || what == "up") && ls >> a) {
+            out.push_back({t, {T::MouseButton, a, what == "down"}});
+        } else if (what == "key" && ls >> std::hex >> a) {
+            out.push_back({t, {T::Key, a, 1}});
+            out.push_back({t + 0.05, {T::Key, a, 0}});
+        } else if ((what == "keydown" || what == "keyup") && ls >> std::hex >> a) {
+            out.push_back({t, {T::Key, a, what == "keydown"}});
+        } else {
+            throw std::runtime_error("Eingabeskript Zeile " + std::to_string(n) + ": unbekannt: " + line);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& x, const auto& y) { return x.t < y.t; });
+    return out;
+}
+
+void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
+{
+    auto exe = vfs.read("XP01.EXE");
+    if (!exe)
+        throw std::runtime_error("XP01.EXE fehlt in BIFI.PAK");
+    m.mem.load_program(data::unpack_game_exe(*exe));
+    dos_startup(m.mem);
+    // PSMCFG4.DAT is written by the sound setup (PSMCFG4.EXE), it is not in BIFI.PAK. sys_init
+    // only compares the first 16h bytes with DS:04A2; the rest is the card configuration
+    // (here the values seen with a SB16, unused while sound is not ported).
+    if (!vfs.exists("PSMCFG4.DAT")) {
+        std::vector<std::uint8_t> cfg(0x24, 0);
+        const std::uint16_t ds = core::ghidra_seg(0x350A);
+        for (std::uint16_t i = 0; i < 0x16; ++i)
+            cfg[i] = m.mem.u8(ds, static_cast<std::uint16_t>(0x04A2 + i));
+        const std::uint16_t card[7] = {0x0001, 0x0388, 0x0001, 0x0220, 0x0028, 0x0001, 0x0004};
+        for (int i = 0; i < 7; ++i) {
+            cfg[0x16 + 2 * i] = static_cast<std::uint8_t>(card[i]);
+            cfg[0x17 + 2 * i] = static_cast<std::uint8_t>(card[i] >> 8);
+        }
+        vfs.write("PSMCFG4.DAT", cfg);
+    }
+    core::Dos dos(m.mem, vfs);
+    Xp01 x(m.mem, &dos);
+    x.pit = &m.pit;
+    x.mouse.present = true;
+    x.lenient_unported = opt.lenient;
+    x.on_unported = opt.on_unported;
+
+    bool shift = false;
+    double fx = 0, fy = 0;
+    std::size_t script_pos = 0;
+    auto next_event = [&](core::InputEvent& ev) {
+        if (script_pos < opt.script.size() &&
+            static_cast<double>(m.pit.elapsed()) >= opt.script[script_pos].t * core::kPitHz) {
+            ev = opt.script[script_pos++].ev;
+            return true;
+        }
+        return m.poll_input(ev);
+    };
+    auto pump = [&] {
+        core::InputEvent ev;
+        while (next_event(ev)) {
+            switch (ev.type) {
+            case core::InputEvent::Type::MouseMove: {
+                fx += ev.a * opt.mouse_scale;
+                fy += ev.b * opt.mouse_scale;
+                const auto ix = static_cast<int>(std::trunc(fx)), iy = static_cast<int>(std::trunc(fy));
+                fx -= ix;
+                fy -= iy;
+                x.mouse.mx = static_cast<std::int16_t>(x.mouse.mx + ix);
+                x.mouse.my = static_cast<std::int16_t>(x.mouse.my + iy);
+                break;
+            }
+            case core::InputEvent::Type::MouseButton: {
+                const auto bit = static_cast<std::uint16_t>(1u << ev.a);
+                x.mouse.buttons = ev.b ? (x.mouse.buttons | bit) : (x.mouse.buttons & ~bit);
+                break;
+            }
+            case core::InputEvent::Type::Key: {
+                const auto code = static_cast<unsigned>(ev.a);
+                const auto sc = static_cast<std::uint8_t>(code & 0x7F);
+                if (sc == 0x2A || sc == 0x36)
+                    shift = ev.b != 0;
+                if (code & 0xE000)
+                    x.kbd_irq(0xE0, 0);
+                const auto make = static_cast<std::uint8_t>(ev.b ? sc : (sc | 0x80));
+                x.kbd_irq(make, ev.b ? bios_word(sc, shift) : 0);
+                break;
+            }
+            }
+        }
+    };
+    x.hw_vretrace = [&] {
+        m.dac = x.dac;
+        m.present();
+        pump();
+    };
+    std::uint64_t dbg_next = 0;
+    const bool dbg_mouse = std::getenv("BIFI_DBG_MOUSE") != nullptr; // development aid
+    x.hw_watchdog = [&] {
+        if (m.pit.elapsed() >= dbg_next) {
+            dbg_next = m.pit.elapsed() + core::kPitHz / 4;
+            if (dbg_mouse) // cursor (DS:0486/0488), verb/mode/object 1, hit zone (DS:049A)
+                std::fprintf(stderr, "t=%.3f pos=%d,%d verb=%X mode=%X obj=%X zone=%04X:%04X player=%X\n",
+                             static_cast<double>(m.pit.elapsed()) / core::kPitHz,
+                             static_cast<std::int16_t>(x.ds.u16(0x486)), static_cast<std::int16_t>(x.ds.u16(0x488)),
+                             x.ds.u16(0x2D38), x.ds.u16(0x2D3A), x.ds.u16(0x2D3C), x.ds.u16(0x49C), x.ds.u16(0x49A), x.ds.u16(0x1ED8));
+        }
+        m.dac = x.dac; // a frame boundary may be crossed inside
+        m.spend_cpu();
+        pump();
+    };
+    x.hw_spin = x.hw_watchdog;
+
+    // orig: XP01 1060:000A xp01_main up to the options menu (ported subset, see runner.md)
+    x.sys_init();
+    x.game_init_resources();
+    x.panels_load();
+    {
+        const std::uint32_t probe = x.ds.u16(0x2B0) ? 0x32000 : x.ds.u16(0x2AC) ? 0x25800 : 0x23000;
+        x.mem_free2(x.xalloc(probe));
+    }
+    const FarPtr back = x.ds.ptr(0x1D24);
+    x.setw(back, 0, 0x140);
+    x.setw(back, 2, 0xC8);
+    x.setptr(back, 4, back + 8);
+    x.surf_set(back);
+    x.surf_clear(0);
+    x.panel_init();
+
+    // Generic part of a room handler, as in XP01 20BC:0196 room04_main: room_enter (DS:200E still
+    // the previous room), 200E = 200C, room_setup(200C, entry = DS:200A), room_show, loop
+    // input_get_event/input_process/game_frame until 200A ≠ 0 (20BC:02C3…02D7), then
+    // ani_save_state, room_leave, room_unload. Development mode: every room runs this generic
+    // part (the room's own handler code is not ported yet); a room change continues with the
+    // next room.
+    x.ds.set16(0x200E, 0);
+    x.ds.set16(0x200C, static_cast<std::uint16_t>(opt.room));
+    // Entry DS:200A = exit id through which the room is entered. Default (development choice):
+    // the room's first exit (room table +02), else 0. With −1 the player gets no position.
+    int entry = opt.entry;
+    if (entry == kEntryDefault) {
+        entry = x.mem.u8(core::ghidra_seg(0x3181), static_cast<std::uint16_t>(opt.room * 0x44 + 9));
+    }
+    x.ds.set16(0x200A, static_cast<std::uint16_t>(entry));
+    while (static_cast<std::int16_t>(x.ds.u16(0x200C)) > 0) {
+        const std::uint16_t room = x.ds.u16(0x200C);
+        if (room >= 0x5C)
+            throw std::runtime_error("Raum außerhalb der Tabelle: " + std::to_string(room));
+        if (opt.on_room)
+            opt.on_room(room);
+        // Room table 3181:0007 + n·44h, +2C: room handler (orig: 1060:0189)
+        const FarPtr handler = x.ptr({static_cast<std::uint16_t>(room * 0x44 + 0x33), core::ghidra_seg(0x3181)});
+        if (x.is_ported(handler)) {
+            x.far_call(handler, {});
+            continue;
+        }
+        if (opt.on_unported)
+            opt.on_unported(std::string("Raum-Handler (generischer Ersatz) für Raum ") + std::to_string(room));
+        x.room_enter();
+        x.ds.set16(0x200E, room);
+        x.room_setup(room, static_cast<std::int16_t>(x.ds.u16(0x200A)));
+        x.room_show();
+        x.ds.set16(0x200A, 0);
+        x.room_main_loop();
+    }
+}
+
+} // namespace bifi::engine

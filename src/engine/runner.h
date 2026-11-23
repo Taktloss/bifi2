@@ -1,0 +1,46 @@
+// Bi-Fi 2 source port – runs the ported XP01 on the logic thread of a core::Machine.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "core/machine.h"
+#include "core/vfs.h"
+
+namespace bifi::engine {
+
+// Scripted input (tests, recordings): event at virtual time `t` (seconds since start).
+// MouseMove values are host window pixels like the frontend delivers them.
+struct ScriptedInput {
+    double t = 0;
+    core::InputEvent ev{};
+};
+// Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
+// "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC".
+std::vector<ScriptedInput> parse_input_script(const std::string& text);
+
+constexpr int kEntryDefault = 0x10000; // the room's first exit
+
+struct RunOptions {
+    int room = 1;            // development mode: room to enter
+    int entry = kEntryDefault; // DS:200A at the start: exit id through which the room is entered
+    // Host mouse motion (window pixels) → mickeys. The game divides by 20 (DS:047A/047C) and
+    // accelerates (input.md). UNVERIFIED: a mere default for a comfortable speed.
+    double mouse_scale = 4;
+    // Not original behaviour: calls into unported functions (room handlers, …) return 0
+    // instead of stopping, so rooms can be explored before their modules are ported.
+    bool lenient = false;
+    std::function<void(const std::string&)> on_unported; // with `lenient`
+    std::function<void(int room)> on_room;                // room entered (log)
+    std::vector<ScriptedInput> script;                    // injected in addition to host input
+};
+
+// Development mode (not original code): XP01 is loaded like DOS does, sys_init and the
+// ported start of xp01_main run, then one room is entered and driven by the generic part of
+// the room handlers (room_enter, room_setup, room_show, input/frame loop) – see
+// docs/modules/runner.md. Throws on calls into functions that are not ported yet.
+void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt);
+
+} // namespace bifi::engine

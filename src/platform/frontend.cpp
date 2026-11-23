@@ -91,6 +91,11 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         machine.quit(); // wakes the frontend if it waits for a frame
     });
 
+    // Mouse: relative motion in window pixels (the game reads mickeys, INT 33h/0Bh) and
+    // buttons; the cursor is drawn by the game itself.
+    SDL_SetWindowRelativeMouseMode(win, true);
+    float rel_x = 0, rel_y = 0;
+
     core::Frame frame;
     const Uint64 period_ns = SDL_NS_PER_SECOND / 60; // UNVERIFIED: frontend paces at 60 Hz
     Uint64 next = SDL_GetTicksNS();
@@ -103,6 +108,19 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
                 if (unsigned code = pc_scancode(ev.key.scancode); code && !ev.key.repeat)
                     machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code),
                                         ev.type == SDL_EVENT_KEY_DOWN});
+            } else if (ev.type == SDL_EVENT_MOUSE_MOTION) {
+                rel_x += ev.motion.xrel;
+                rel_y += ev.motion.yrel;
+                const int dx = static_cast<int>(rel_x), dy = static_cast<int>(rel_y);
+                rel_x -= static_cast<float>(dx);
+                rel_y -= static_cast<float>(dy);
+                if (dx || dy)
+                    machine.push_input({core::InputEvent::Type::MouseMove, dx, dy});
+            } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                // INT 33h button bits: 0 = left, 1 = right
+                const int b = ev.button.button == SDL_BUTTON_LEFT ? 0 : ev.button.button == SDL_BUTTON_RIGHT ? 1 : -1;
+                if (b >= 0)
+                    machine.push_input({core::InputEvent::Type::MouseButton, b, ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN});
             }
         }
         if (!machine.wait_frame(frame))

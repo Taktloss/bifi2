@@ -232,10 +232,30 @@
   - `debug_room_select` `19B6:04CA`.
   - `timer_set_base_rate` `29C8:166D` (nur in VirtualPit).
 
+### Stand 2026-11-23 (später): Engine läuft im Programm, Raum 4 spielbar
+- `sys_init` portiert, Doku `docs/modules/sysinit.md`. Die VirtualPit-Zähler liegen im DOS-Speicher.
+- Entwicklungsmodus `bifi2 --engine-room N`, Doku `docs/modules/runner.md`:
+  - XP01 aus BIFI.PAK, Startzustand wie in DOSBox, Raumtabellen-Handler oder generischer Ersatz.
+  - Maus (relativ) im Frontend.
+  - Eingabeskripte `--input`, mit `--shot/--frame` deterministisch.
+  - `--lenient` (Abweichung, nur zum Erkunden).
+  - `--entry`.
+- Portiert:
+  - `1FE3` globale Standard-Aktionen (test_glob_actions: 1122 Fälle, 0 Abw.).
+  - `19B6:186C room_dialog_event`, `1A75 room_ani_event`, `15DB dlg_say_next`.
+  - Raum 4 (`20BC`) komplett (test_room04: 314 Fälle, 0 Abw.).
+- Ergebnis: In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
+- Befunde:
+  - Ohne Eingang (`200A = −1`) bekommt die Spielfigur keine Position.
+  - Die Mausbeschleunigung wirkt auf den aufgelaufenen Mickey-Rest, deshalb laufen auch langsame Bewegungen etwa 4× schneller als mit Teiler 20.
+  - argv des Originals (`3031:1FF8`) liegt oberhalb des Heap-Anfangs des Ports (3060h). Der Heap-Anfang des Originals ist offen (UNVERIFIED), der Runner legt argv in den PSP.
+- Nutzer-Rückmeldung: Der Abbruch „far call … 1FE3:083A“ war der fehlende Gehe-Handler. Er ist jetzt portiert.
+
 ### Nächste Schritte
-1. Engine im Programm statt Raumbetrachter:
-   - Abbild aus BIFI.PAK laden (`DosMemory::load_program`).
-   - `sys_init` (1104:000A) analysieren. Zeitgeber-Zähler im DGROUP an VirtualPit koppeln, Eingabe-IRQs, Ton.
-   - Dann `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079).
-2. Raumhandler: gemeinsamer Ablauf wie `room04_main` (enter, setup, show, Schleife input_get_event/input_process/game_frame, ani_save_state, leave, unload). Dazu je Raum Aktionen und Dialogereignisse (Doku room04/room05 vorhanden), Flur `24F9`, Labyrinth `2746`.
-3. Optionsmenü 1C5E.
+1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
+   - Raum 5 (Doku vorhanden), dann die Räume um 4 (18, 24).
+   - Flur `24F9`, Labyrinth `2746`.
+2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
+3. Ton (PSM-Treiber/OPL).
+4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
+5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

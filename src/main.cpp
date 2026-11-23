@@ -7,6 +7,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <functional>
+#include <sstream>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -14,6 +18,8 @@
 #include "data/manifest.h"
 #include "data/pak.h"
 #include "data/rib.h"
+#include "core/vfs.h"
+#include "engine/runner.h"
 #include "viewer/room_view.h"
 #include "platform/config.h"
 #include "platform/datapath.h"
@@ -29,11 +35,20 @@ void error_box(const std::string& msg)
 
 void usage()
 {
-    std::printf("Aufruf: bifi2 [--data ORDNER] [--view-room N]\n"
+    std::printf("Aufruf: bifi2 [--data ORDNER] [--view-room N | --engine-room N]\n"
                 "  --data ORDNER   Ordner mit den Original-Installationsdateien (BIFI.PAK)\n"
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
+                "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
+                "                  endet beim Raumwechsel oder an nicht portierten Stellen\n"
+                "  --entry ID      mit --engine-room: Eingang (Ausgangskennung, z. B. 0x6E;\n"
+                "                  Standard: erster Ausgang des Raums)\n"
+                "  --input DATEI   mit --engine-room: Eingabeskript (Zeit in s, move/down/up/key)\n"
+                "  --lenient       mit --engine-room: nicht portierte Aufrufe melden und\n"
+                "                  überspringen statt abzubrechen (weicht vom Original ab)\n"
+                "  --mouse-scale F Mickeys je Fensterpixel Mausbewegung (Standard 4)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
+                "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
                 "Ohne Angabe wird der zuletzt gewählte Ordner benutzt oder danach gefragt.\n");
 }
 
@@ -82,14 +97,32 @@ int main(int argc, char** argv)
 {
     std::optional<std::filesystem::path> data_arg;
     int room = 1;
+    int engine_room = 0;
+    int engine_entry = bifi::engine::kEntryDefault;
+    double mouse_scale = 4;
+    bool lenient = false;
+    const char* input_script = nullptr;
     const char* shot = nullptr;
+    unsigned shot_frame = 0;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
             data_arg = std::filesystem::path(reinterpret_cast<const char8_t*>(argv[++i]));
         } else if (!std::strcmp(argv[i], "--shot") && i + 1 < argc) {
             shot = argv[++i];
+        } else if (!std::strcmp(argv[i], "--mouse-scale") && i + 1 < argc) {
+            mouse_scale = std::atof(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--entry") && i + 1 < argc) {
+            engine_entry = static_cast<int>(std::strtol(argv[++i], nullptr, 0));
+        } else if (!std::strcmp(argv[i], "--input") && i + 1 < argc) {
+            input_script = argv[++i];
+        } else if (!std::strcmp(argv[i], "--lenient")) {
+            lenient = true;
+        } else if (!std::strcmp(argv[i], "--frame") && i + 1 < argc) {
+            shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
             room = std::atoi(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--engine-room") && i + 1 < argc) {
+            engine_room = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
             usage();
             return 0;
@@ -113,8 +146,10 @@ int main(int argc, char** argv)
 
     std::vector<std::vector<std::uint8_t>> rooms;
     std::vector<std::uint8_t> cmbmou;
+    std::shared_ptr<bifi::data::PakArchive> pak_shared;
     try {
-        auto pak = bifi::data::PakArchive::open(*pak_path);
+        pak_shared = std::make_shared<bifi::data::PakArchive>(bifi::data::PakArchive::open(*pak_path));
+        const auto& pak = *pak_shared;
         if (auto problem = bifi::data::check_manifest(pak); !problem.empty())
             throw bifi::data::DataError("BIFI.PAK passt nicht zur bekannten Version: " + problem);
         bifi::data::FGroup bfroom(pak.read("RESOURCE/BFROOM.DAT"));
@@ -129,12 +164,44 @@ int main(int argc, char** argv)
 
     // For now the logic thread runs the room viewer (development aid).
     const auto base_palette = bifi::data::memgroup_entries(cmbmou).at(0); // DS:19DC, sys_init
-    auto logic = [&](bifi::core::Machine& m) { bifi::viewer::run_room_viewer(m, rooms, base_palette, room); };
+    std::function<void(bifi::core::Machine&)> logic = [&](bifi::core::Machine& m) {
+        bifi::viewer::run_room_viewer(m, rooms, base_palette, room);
+    };
+    const auto user_dir = bifi::platform::Config::file().parent_path();
+    bifi::core::Vfs vfs(pak_shared, user_dir.empty() ? std::filesystem::path(".") : user_dir);
+    std::vector<bifi::engine::ScriptedInput> script;
+    if (input_script) {
+        std::ifstream f(input_script);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        try {
+            script = bifi::engine::parse_input_script(ss.str());
+        } catch (const std::exception& e) {
+            error_box(e.what());
+            SDL_Quit();
+            return 2;
+        }
+    }
+    if (engine_room > 0) {
+        logic = [&](bifi::core::Machine& m) {
+            bifi::engine::RunOptions o;
+            o.room = engine_room;
+            o.entry = engine_entry;
+            o.mouse_scale = mouse_scale;
+            o.lenient = lenient;
+            o.script = script;
+            o.on_unported = [](const std::string& fn) {
+                std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
+            };
+            o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
+            bifi::engine::run_room_dev(m, vfs, o);
+        };
+    }
     bifi::core::Machine machine;
     int rc = 0;
     try {
         if (shot) {
-            rc = bifi::platform::save_frame_bmp(bifi::platform::capture_frame(machine, logic), shot) ? 0 : 1;
+            rc = bifi::platform::save_frame_bmp(bifi::platform::capture_frame(machine, logic, shot_frame), shot) ? 0 : 1;
         } else {
             bifi::platform::run_frontend(machine, logic);
         }

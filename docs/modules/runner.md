@@ -1,0 +1,71 @@
+# Engine-Lauf im Programm (Entwicklungsmodus `--engine-room N`)
+
+Code: `src/engine/runner.{h,cpp}`. **Kein Originalcode.** Der Runner verbindet die portierten
+XP01-Funktionen mit der Plattformschicht, bis `xp01_main` (`1060:000A`) und die Raummodule
+portiert sind.
+
+## Ablauf
+1. `XP01.EXE` aus BIFI.PAK entpacken und wie DOS laden (PSP 0814h, Relokationen).
+2. Startzustand wie in DOSBox beobachtet ([sysinit.md](sysinit.md#belege)):
+   - argc 1, `_psp`, DOS 5.0.
+   - BIOS-Tastaturpuffer `0040:001A…0082`.
+   - INT-33h-Vektor ≠ 0 (Maus vorhanden).
+   - **Abweichung:** argv liegt im PSP (`0814:00C0`, Tabelle `0814:00E0`) statt bei
+     `3031:1FF8`, weil diese Stelle im Heap-Modell des Ports liegt. Nur der Zeigerwert ist
+     anders.
+3. `PSMCFG4.DAT` anlegen, falls sie im Nutzerordner fehlt. Sie stammt vom Sound-Setup und
+   steht nicht in BIFI.PAK. Inhalt: die 16h Byte von `DS:04A2`, dann die Kartenwerte einer
+   SB16.
+4. `sys_init`, dann der portierte Anfang von `xp01_main`:
+   - `game_init_resources`, `panels_load`.
+   - Speicherprobe `xalloc`/`mem_free2`.
+   - Rückpuffer setzen und löschen, dann `panel_init`.
+5. Raumschleife wie die Hauptschleife (`1060:0189`): Ist der Handler aus der Raumtabelle (+2C)
+   portiert, wird er aufgerufen (bisher Raum 4). Sonst folgt ein generischer Ersatz, der dem
+   allgemeinen Teil der Raum-Handler entspricht (Beleg `20BC:0196 room04_main`):
+   1. `room_enter`; `DS:200E` ist dabei noch der alte Raum.
+   2. `200E = 200C`, `room_setup(200C, DS:200A)`, `room_show`.
+   3. Schleife `input_get_event` / `input_process` / `game_frame` (`20BC:02C3…02D7`), bis
+      `200A ≠ 0`.
+   4. `ani_save_state`, `room_leave`, `room_unload`.
+   5. Weiter mit dem Raum aus `200C`.
+
+   Im Ersatz fehlt der raumeigene Teil (Sprite-Sequenzen beim Betreten, automatische
+   Gespräche).
+6. Eingang `DS:200A` beim Start: `--entry`, Standard ist der erste Ausgang des Raums
+   (Raumtabelle +02; Raum 4: 6Eh, Tor zu Raum 18). Mit −1 bekommt die Spielfigur keine
+   Position und bleibt unsichtbar.
+
+## Plattformhaken
+- `hw_vretrace` → DAC übernehmen, `Machine::present()`, Eingaben verarbeiten.
+- `hw_watchdog`/`hw_spin` → `Machine::spend_cpu()` (virtuelle CPU-Zeit), Eingaben.
+- Maus: relative Fensterbewegung × `--mouse-scale` (Standard 4, UNVERIFIED) = Mickeys für
+  INT 33h/0Bh. Tasten links/rechts = Bit 0/1.
+  - Das Original teilt durch 20 (`DS:047A/047C`). Es beschleunigt aber auf dem
+    aufgelaufenen Rest (siehe [input.md](input.md#mausbewegung-mouse_read_accel-0d79)),
+    deshalb laufen auch kleine Bewegungen etwa viermal schneller.
+- Tastatur: Scancode (Set 1, E0-Präfix für erweiterte Tasten) an `kbd_irq` mit
+  BIOS-Wort aus einer US-Tabelle. UNVERIFIED: Das Original lief mit deutschem
+  Tastaturtreiber.
+
+## Optionen
+| Option | Wirkung |
+|---|---|
+| `--engine-room N` | Start in Raum N |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
+| `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
+
+Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone alle
+0,25 s auf stderr.
+
+## Stand (2026-11-23)
+- Raum 4 läuft mit dem portierten Handler:
+  - Die Spielerin kommt durch das Tor, geht zum Pförtner, und das Begrüßungsgespräch
+    startet.
+  - Antworten lassen sich mit der Maus wählen.
+  - Hover zeigt Objektnamen.
+  - Die globalen Standard-Aktionen (`1FE3`) sind portiert.
+- Andere Räume laufen nur im generischen Ersatz und brauchen meist `--lenient`.
+- Ohne `--lenient` endet der Lauf an der ersten nicht portierten Stelle mit
+  Meldungsfenster.

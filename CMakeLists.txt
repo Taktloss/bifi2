@@ -76,6 +76,7 @@ add_library(bifi_engine STATIC
   src/engine/m20bc.cpp
   src/engine/m24f9.cpp
   src/engine/m2715.cpp
+  src/engine/runner.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
 target_link_libraries(bifi_engine PUBLIC bifi_core bifi_gfx)
@@ -132,6 +133,6 @@ if(BIFI_BUILD_GAME)
     src/platform/frontend.cpp
     src/viewer/room_view.cpp
   )
-  target_link_libraries(bifi2 PRIVATE bifi_data bifi_gfx bifi_core SDL3::SDL3)
+  target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core SDL3::SDL3)
   bifi_warnings(bifi2)
 endif()
