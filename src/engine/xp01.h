@@ -365,6 +365,18 @@ public:
     void room05_ani_event(std::uint16_t value);                           // 2117:048F
     void room05_dialog_event(std::uint16_t type, std::uint16_t a);        // 2117:050A
 
+    // ---- 1284: scrolling text (docs/modules/textroll.md) ----
+    std::uint16_t roll_seek(std::int16_t pos);                            // 1284:0001
+    void roll_draw();                                                     // 1284:0079
+    std::int16_t roll_build();                                            // 1284:015E
+    void roll_free();                                                     // 1284:029A
+
+    // ---- 267B: room 26 (docs/modules/rooms/room26.md) ----
+    std::uint16_t room26_act(std::uint16_t addr);                         // 267B:0003…006A
+    void room26_main();                                                   // 267B:0085
+    void room26_roll_cb(std::uint16_t phase);                             // 267B:015B
+    void room26_dialog_event(std::uint16_t type, std::uint16_t a);        // 267B:01FE
+
     // ---- 26A0: room 27 (docs/modules/rooms/room27.md) ----
     std::uint16_t room27_act(std::uint16_t addr);                         // 26A0:000C…00C9
     void room27_main();                                                   // 26A0:00E9

@@ -6,7 +6,8 @@ und ANI-Ereignissen (über 19B6:1A75). Ganzer Speicher.
 
 run(room, module, acts, ptrs=[(var, art, id)], bytevars={off: [werte]}, words={off: [werte]},
     items=[…], dlg_values=[…], ani_values=[…], extra=fn(rng, ds, calls, zeiger))
-ptrs: art "sprite"/"object"/"show"; var None = Zeiger nur ermitteln (zeiger[(art, id)]), nicht setzen."""
+ptrs: art "sprite"/"object"/"show"; var None = Zeiger nur ermitteln (zeiger[(art, id)]), nicht setzen.
+prepare: Aufrufe (adresse, [args, "DS" = Datensegment], maske) einmal nach dem Laden."""
 import random
 import struct
 import sys
@@ -22,7 +23,7 @@ FIND = {"sprite": "16E3:047E", "object": "16E3:04EF", "show": "1F48:0784"}
 
 
 def run(room, module, acts, ptrs=(), bytevars=None, words=None, items=(), dlg_values=(),
-        ani_values=(100, 1, 0x10), extra=None):
+        ani_values=(100, 1, 0x10), extra=None, prepare=()):
     rng = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 31)
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 300
     d = Xp01Diff()
@@ -55,6 +56,8 @@ def run(room, module, acts, ptrs=(), bytevars=None, words=None, items=(), dlg_va
             pokes += [("POKE:0000", [ds, var, p & 0xFFFF]), ("POKE:0000", [ds, var + 2, p >> 16])]
     if pokes:
         d.check_seq(pokes, "Zeiger setzen")
+    if prepare:
+        d.check_seq([(c[0], [ds if a == "DS" else a for a in c[1]], c[2]) for c in prepare], "Vorbereitung")
     sprites = [p for p in got.values() if p]
     for k in range(count):
         calls = []

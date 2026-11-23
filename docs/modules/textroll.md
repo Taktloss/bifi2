@@ -1,6 +1,7 @@
 # Rolltext (XP01 `1284`)
 
-Nur von Raum 26 (Modul `267B`) benutzt. Texte: Zeigertabelle `DS:0BCE` (NULL-terminiert,
+Nur von Raum 26 (Modul `267B`) benutzt. Port: `src/engine/m1284.cpp`, Test
+`tests/re/test_room26_vs_original.py`. Texte: Zeigertabelle `DS:0BCE` (NULL-terminiert,
 Länge per `wstrlen`); das erste Zeichen jeder Zeile ist ein Formatcode (Tabelle `1284:027A`).
 
 ## Aufbau (`roll_build`, `1284:015E`)
@@ -21,7 +22,8 @@ Rückgabe: y nach der letzten Zeile (Gesamthöhe).
 ## Rollen (`roll_seek`, `1284:0001`) und Zeichnen (`roll_draw`, `1284:0079`)
 - `roll_seek(pos)`: rückt die erste Zeile vor, solange die nächste Zeile `y ≤ pos` hat;
   liefert die Summe der Pausen der dabei überschrittenen Marken (`*` 0x50, `+` 0x28,
-  `-` 0x14) – der Raum nutzt sie als Wartezeit (Einheit im Raummodul, UNVERIFIED);
+  `-` 0x14) – der Raum nutzt sie mal 3 als Wartezähler in Takten seines Rückrufs
+  ([rooms/room26.md](rooms/room26.md));
   `DS:1D28 = pos`. Ist `pos` kleiner als die erste Zeile, Neustart am Tabellenanfang.
 - `roll_draw()`: Clip-Rechteck (`DS:19E4`) vorübergehend auf x 0x67…0xD9, y 0x11…0x46;
   jede sichtbare Zeile bei `y − pos + 0x11` mit `text_draw` (Farbe nach Code,
