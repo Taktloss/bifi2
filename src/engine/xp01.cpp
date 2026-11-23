@@ -428,6 +428,10 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2340:0008"] = [this](const auto&) { return static_cast<std::uint32_t>(room10_act(0x0008)); };
     p["2340:0018"] = [this](const auto&) { room10_main(); return 0u; };
     p["2340:012A"] = [this](const auto& a) { room10_dialog_event(a.at(0), a.at(1), a.at(2)); return 0u; };
+    p["2379:0005"] = [this](const auto&) { return static_cast<std::uint32_t>(room11_act(0x0005)); };
+    p["2379:0015"] = [this](const auto&) { room11_main(); return 0u; };
+    p["2379:0175"] = [this](const auto& a) { room11_ani_event(a.at(2)); return 0u; };
+    p["2379:01CE"] = [this](const auto& a) { room11_dialog_event(a.at(0), a.at(1)); return 0u; };
     p["19B6:1826"] = [this](const auto&) { cursor_disable(); return 0u; };
     p["2258:0005"] = [this](const auto&) { room08_main(); return 0u; };
     p["2258:0252"] = [this](const auto& a) { room08_ani_event(a.at(2)); return 0u; };
