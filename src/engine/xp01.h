@@ -371,6 +371,11 @@ public:
     std::int16_t roll_build();                                            // 1284:015E
     void roll_free();                                                     // 1284:029A
 
+    // ---- 22C1: room 9 (docs/modules/rooms/room09.md) ----
+    std::uint16_t room09_act(std::uint16_t addr);                         // 22C1:0007…0152
+    void room09_main();                                                   // 22C1:0162
+    void room09_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t slot); // 22C1:060B
+
     // ---- 256B: room 22 (docs/modules/rooms/room22.md) ----
     std::uint16_t room22_act(std::uint16_t addr);                         // 256B:000A…0289
     void room22_main();                                                   // 256B:02A5

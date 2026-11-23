@@ -416,6 +416,13 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1284:0079"] = [this](const auto&) { roll_draw(); return 0u; };
     p["1284:015E"] = [this](const auto&) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(roll_build())); };
     p["1284:029A"] = [this](const auto&) { roll_free(); return 0u; };
+    for (std::uint16_t h : {0x0007, 0x003F, 0x0077, 0x00AF, 0x00E7, 0x011F, 0x0134, 0x0152}) {
+        char k[16];
+        std::snprintf(k, sizeof k, "22C1:%04X", h);
+        p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room09_act(h)); };
+    }
+    p["22C1:0162"] = [this](const auto&) { room09_main(); return 0u; };
+    p["22C1:060B"] = [this](const auto& a) { room09_dialog_event(a.at(0), a.at(1), a.at(2)); return 0u; };
     for (std::uint16_t h : {0x000A, 0x0052, 0x00CA, 0x011B, 0x013B, 0x0165, 0x018C, 0x01AC, 0x01D4,
                             0x0202, 0x0254, 0x026F, 0x0289}) {
         char k[16];
