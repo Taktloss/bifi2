@@ -247,6 +247,7 @@
   - Flure `24F9` (Räume 18, 19, 30–35; test_corridor 430 Fälle) und Aufzug `2715` (Raum 36; test_lift 201 Fälle).
   - Raum 5 (`2117`) komplett samt `dlg_say_next_obj`/`verb_set_target` (test_room05: 405 Fälle, 0 Abw.).
     Im Engine-Lauf begrüßt Figur C die Spielerin, das Dialogmenü erscheint.
+  - Raum 24 (`25EB`) komplett (test_room24: 305 Fälle, 0 Abw.).
 - Ergebnis:
   - In Raum 4 kommt die Spielerin durch das Tor und das Pförtnergespräch startet. Das Dialogmenü ist mit der Maus bedienbar.
   - Die Aufzugsfahrt Raum 36 → Flur 3. Stock läuft mit Türanimation.
@@ -258,7 +259,7 @@
 
 ### Nächste Schritte
 1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
-   - Raum 24 und die übrigen Räume an den Fluren.
+   - Die übrigen Räume an den Fluren (7, 9, 14–17, 20–23, 25–29).
    - Flur `24F9`, Labyrinth `2746`.
 2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).

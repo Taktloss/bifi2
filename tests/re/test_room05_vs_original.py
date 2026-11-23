@@ -79,7 +79,7 @@ def main():
             if op < 0.35:
                 calls.append(("2117:" + rng.choice(ACTS), [0], 0xFFFF))
             elif op < 0.7:
-                t = rng.randrange(10)
+                t = rng.randrange(12)
                 a = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0A, 0x0B, 0x1F, 0x32, 0x5A, 0x5E,
                                 0xFFFF, rng.randrange(0x70)])
                 calls.append(("19B6:186C", [t, a, rng.choice([0, 0, 1])], 0))
