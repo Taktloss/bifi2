@@ -412,6 +412,15 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         std::snprintf(k, sizeof k, "2117:%04X", h);
         p[k] = [this, h](const auto&) { return static_cast<std::uint32_t>(room05_act(h)); };
     }
+    p["2523:0009"] = [this](const auto& a) { return static_cast<std::uint32_t>(room20_cb(a.at(0))); };
+    p["2523:0053"] = [this](const auto&) { return static_cast<std::uint32_t>(room20_act(0x0053)); };
+    p["2523:00AF"] = [this](const auto&) { return static_cast<std::uint32_t>(room20_act(0x00AF)); };
+    p["2523:00C0"] = [this](const auto&) { room20_main(); return 0u; };
+    p["2523:01DA"] = [this](const auto& a) { room20_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["254F:0005"] = [this](const auto&) { return static_cast<std::uint32_t>(room21_act(0x0005)); };
+    p["254F:0059"] = [this](const auto&) { return static_cast<std::uint32_t>(room21_act(0x0059)); };
+    p["254F:00BD"] = [this](const auto&) { room21_main(); return 0u; };
+    p["254F:0146"] = [this](const auto& a) { room21_dialog_event(a.at(0), a.at(1)); return 0u; };
     p["25A5:0006"] = [this](const auto&) { return static_cast<std::uint32_t>(room23_act(0x0006)); };
     p["25A5:0055"] = [this](const auto&) { return static_cast<std::uint32_t>(room23_act(0x0055)); };
     p["25A5:0093"] = [this](const auto&) { room23_main(); return 0u; };
