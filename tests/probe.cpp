@@ -223,6 +223,7 @@ int probe_call(int argc, char** argv)
     x.mouse.buttons = x.w(mhw, 6);
     // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
     // pass (DS:1CF6 += 1); the retrace wait returns at once.
+    x.test_stubs = true;
     x.hw_watchdog = [&x] { x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1)); };
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];

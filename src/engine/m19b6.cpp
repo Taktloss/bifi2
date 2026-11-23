@@ -271,4 +271,688 @@ std::int16_t Xp01::world_update(std::int16_t dt)
     return 0;
 }
 
+
+// ---- verb machinery (docs/modules/verbs.md) ----
+// DS:2D3A verb mode, 2D38 verb, 2D48 saved verb, 2D44 target state, 2D3C/2D3E object 1 (id,
+// group), 2D40/2D42 object 2, 2D56/2D5A names, 2D5E/2D62 zones, 2D4A walk goal, 2D4E zone
+// under the cursor last handled, 2D66 abort callback, player actor DS:176E (+28h = DS:1796).
+
+namespace {
+constexpr std::uint16_t kPlayer = 0x176E;
+}
+
+// orig: XP01 19B6:064B verb_cancel_running (near) – mode ≥ 4 with an abort callback DS:2D66:
+// result of callback(arg) (0 = refuse); otherwise 1. On success: wait bits cleared, callback
+// removed, verb state reset.
+std::int16_t Xp01::verb_cancel_running(std::uint16_t arg)
+{
+    std::uint16_t si = 1;
+    if (static_cast<std::int16_t>(ds.u16(0x2D3A)) >= 4 && !ds.ptr(0x2D66).null())
+        si = static_cast<std::uint16_t>(far_call(ds.ptr(0x2D66), {arg}));
+    if (si != 0) {
+        ds.set16(0x2D46, ds.u16(0x2D46) & 0xFE0F);
+        ds.set_ptr(0x2D66, {});
+        verb_state_reset();
+    }
+    return static_cast<std::int16_t>(si);
+}
+
+// orig: XP01 19B6:068A walk_to_object (near) – walk the player to the node of zone word +10h
+// (bits 15/14: 01 = node in bits 0–13; 1x = node = object id, direction bits 12–13; player
+// already there: only turn). Without a zone: objects ≥ 30h are nodes themselves. 1 = walking
+// started (DS:2D4A = goal), 0 = arrived/not possible (pending door goal 2D4A ≥ 7D0h restarted).
+std::int16_t Xp01::walk_to_object(std::uint16_t id, FarPtr zone)
+{
+    const FarPtr player{kPlayer, ds.seg()};
+    const auto si = static_cast<std::int16_t>(id);
+    if (!zone.null()) {
+        std::uint16_t di = 0;
+        std::int16_t dir = -1;
+        const std::uint16_t dx = w(zone, 0x10);
+        const std::uint16_t t = dx & 0xC000;
+        if (t == 0x4000) {
+            if ((dx & 0x3FFF) != ds.u16(0x1796))
+                di = dx & 0x3FFF;
+        } else if (t != 0 && (dx & 0xFF) == id) {
+            dir = static_cast<std::int16_t>((static_cast<std::int16_t>(dx) >> 12) & 3);
+            if (ds.u16(0x1796) != id)
+                di = id;
+            else
+                walk_stop(player, dir);
+        }
+        if (di == 0) {
+            if (static_cast<std::int16_t>(ds.u16(0x2D4A)) >= 0x7D0)
+                walk_start(player, static_cast<std::uint16_t>(ds.u16(0x2D4A) - 0x7D0), -1);
+            return 0;
+        }
+        if (walk_start(player, di, dir) != 0) {
+            ds.set16(0x2D4A, di);
+            return 1;
+        }
+        return 0;
+    }
+    if (si >= 0x30) {
+        if (walk_start(player, id, -1) != 0) {
+            ds.set16(0x2D4A, id);
+            return 1;
+        }
+        ds.set16(0x2D4A, 0);
+    }
+    return 0;
+}
+
+// Object 2 cleared, mode 3 ("with …"), status line refresh (19B6:07AF / 08F8).
+void Xp01::verb_enter_second()
+{
+    ds.set16(0x2D3A, 3);
+    ds.set16(0x2D44, 0);
+    ds.set16(0x2D48, ds.u16(0x2D38));
+    for (const std::uint16_t a : {0x2D40, 0x2D42, 0x2D5C, 0x2D5A, 0x2D64, 0x2D62})
+        ds.set16(a, 0);
+    ds.set16(0x2D6E, 1);
+}
+
+// orig: XP01 19B6:0768 verb_check_second (near) – event 8 asks whether the verb needs a second
+// object: 0 → verb+1 and mode 3; −1/2 → only verb 4 ("give") tries event 2030h as verb 5
+// (0 → verb 5, mode 3); other results → mode 3 with the verb unchanged. 1 = mode 3 entered.
+std::int16_t Xp01::verb_check_second()
+{
+    const std::int16_t r = actions_dispatch(8);
+    if (r == -1 || r == 2) {
+        bool si = false;
+        if (ds.u16(0x2D38) == 4) {
+            ds.set16(0x2D38, 5);
+            si = actions_dispatch(0x2030) == 0;
+            ds.set16(0x2D38, 4);
+        }
+        if (!si)
+            return 0;
+        ds.set16(0x2D38, ds.u16(0x2D38) + 1);
+    } else if (r == 0) {
+        ds.set16(0x2D38, ds.u16(0x2D38) + 1);
+    }
+    verb_enter_second();
+    return 1;
+}
+
+// orig: XP01 19B6:07EF verb_start_walk (near) – target state ≥ 2: event 1004h (mode 0/2) or
+// 1020h (mode 3); 0 = accepted → mode 4/5/6, saved verb, state 4 → 3. Status line refresh.
+void Xp01::verb_start_walk()
+{
+    if (static_cast<std::int16_t>(ds.u16(0x2D44)) < 2)
+        return;
+    std::uint16_t si = 4;
+    const std::uint16_t m = ds.u16(0x2D3A);
+    std::uint16_t ev = 0;
+    if (m == 0) {
+        ev = 0x1004;
+    } else if (m == 2) {
+        si = 5;
+        ev = 0x1004;
+    } else if (m == 3) {
+        ev = 0x1020;
+        si = 6;
+    }
+    if (ev != 0 && actions_dispatch(ev) == 0) {
+        ds.set16(0x2D3A, si);
+        ds.set16(0x2D48, ds.u16(0x2D38));
+        if (ds.u16(0x2D44) == 4)
+            ds.set16(0x2D44, 3);
+    }
+    ds.set16(0x2D6E, 1);
+}
+
+// orig: XP01 19B6:085E verb_apply_result (near) – action result 8…12 → wait bits DS:2D46
+// 40h/80h/10h/20h/100h; anything else ends the verb.
+void Xp01::verb_apply_result(std::uint16_t r)
+{
+    static constexpr std::uint16_t bits[] = {0x40, 0x80, 0x10, 0x20, 0x100};
+    const auto i = static_cast<std::uint16_t>(r - 8);
+    if (i <= 4)
+        ds.set16(0x2D46, ds.u16(0x2D46) | bits[i]);
+    else
+        verb_state_reset();
+}
+
+// orig: XP01 19B6:08A7 verb_on_arrival (near) – the player reached the goal (or none): mode
+// 4/5 → event 4 (6 = continue with a second object, 7 = keep), mode 6 → event 20h. Player
+// stopped elsewhere (1796h ≠ goal, not −1): event 1080h (≠0 = verb ends) else 80h.
+void Xp01::verb_on_arrival()
+{
+    const std::uint16_t goal = ds.u16(0x2D4A);
+    if (goal != 0 && ds.u16(0x1796) != goal) {
+        if (ds.u16(0x1796) == 0xFFFF)
+            return;
+        ds.set16(0x2D4A, 0);
+        ds.set16(0x2D3A, 7);
+        ds.set16(0x2D46, ds.u16(0x2D46) & 0xFE0F);
+        if (actions_dispatch(0x1080) != 0) {
+            verb_state_reset();
+            return;
+        }
+        verb_apply_result(static_cast<std::uint16_t>(actions_dispatch(0x80)));
+        return;
+    }
+    ds.set16(0x2D4A, 0);
+    const std::uint16_t m = ds.u16(0x2D3A);
+    if (m == 4 || m == 5) {
+        ds.set16(0x2D3A, 7);
+        ds.set16(0x2D46, ds.u16(0x2D46) & 0xFE0F);
+        const std::int16_t r = actions_dispatch(4);
+        if (r == 6)
+            verb_enter_second();
+        else if (r != 7)
+            verb_apply_result(static_cast<std::uint16_t>(r));
+    } else if (m == 6) {
+        ds.set16(0x2D3A, 7);
+        ds.set16(0x2D46, ds.u16(0x2D46) & 0xFE0F);
+        verb_apply_result(static_cast<std::uint16_t>(actions_dispatch(0x20)));
+    }
+}
+
+// orig: XP01 19B6:098D verb_poll (near) – per frame: modes 4–6 run verb_on_arrival once the
+// player stands (1796h ≠ −1) and no dialog is active (arg ≤ 0); mode 7 → 8; mode 8 waits for
+// the bits in DS:2D46 (10h dialog, 20h timer 2D6A, 100h flag 2D6C, 80h walking) and then
+// ends the verb. Finally a pending door sprite DS:1F3A is closed once the player left it.
+void Xp01::verb_poll(std::int16_t ax)
+{
+    const auto i = static_cast<std::uint16_t>(ds.u16(0x2D3A) - 4);
+    if (i <= 2) {
+        if (ds.u16(0x1796) != 0xFFFF && ax <= 0)
+            verb_on_arrival();
+    } else if (i == 3) {
+        ds.set16(0x2D3A, 8);
+    } else if (i == 4) {
+        const std::uint16_t f = ds.u16(0x2D46);
+        bool cancel;
+        if ((f & 0x10) && ax <= 0)
+            cancel = true;
+        else if ((f & 0x20) && ds.u16(0x2D6A) == 0)
+            cancel = true;
+        else if ((f & 0x100) && ds.u16(0x2D6C) == 0)
+            cancel = true;
+        else if ((f & 0x80) && ds.u16(0x1796) != 0xFFFF)
+            cancel = true;
+        else
+            cancel = (f & 0x1F0) == 0;
+        if (cancel)
+            verb_cancel_running(0);
+    }
+    const std::uint16_t door = ds.u16(0x1F3A);
+    if (door != 0 && ds.u16(0x1796) != door && ds.u16(0x2D4A) != door)
+        seq_pending_reset();
+}
+
+// orig: XP01 19B6:13D6 seq_pending_reset – DS:1F3A ≠ 0: layer sprite DS:1F3A to sequence 0,
+// DS:1F3A = 0.
+void Xp01::seq_pending_reset()
+{
+    if (ds.u16(0x1F3A) == 0)
+        return;
+    sprite_play_seq(room_find_layer_sprite(ds.u16(0x1F3A)), 0);
+    ds.set16(0x1F3A, 0);
+}
+
+// orig: XP01 19B6:0A2F object_hover (near) – object under the cursor (id ≤ 0 → 7FFFh): item
+// < 30h (name DS:10AA[id], group DS:05A1[id]) or zone (name +12h, group bits 8–11 of +10h).
+// Mode 0: object 1, event 1 (−1/2 = no action); mode 2: object 1 with a verb, event 2;
+// mode 3: object 2, event 10h. Results 2/5/7/other → state 1/4/5/3.
+void Xp01::object_hover(std::uint16_t id, FarPtr zone)
+{
+    auto si = static_cast<std::int16_t>(id);
+    if (si <= 0)
+        si = 0x7FFF;
+    const auto usi = static_cast<std::uint16_t>(si);
+    FarPtr name;
+    std::uint16_t dx;
+    if (si < 0x30) {
+        name = ds.ptr(static_cast<std::uint16_t>(0x10AA + usi * 4));
+        dx = ds.u8(static_cast<std::uint16_t>(0x05A1 + usi));
+    } else {
+        if (zone.null())
+            return;
+        name = ptr(zone, 0x12);
+        dx = static_cast<std::uint16_t>((static_cast<std::int16_t>(w(zone, 0x10)) >> 8) & 0xF);
+    }
+    const std::uint16_t m = ds.u16(0x2D3A);
+    auto first = [&] {
+        ds.set16(0x2D3C, usi);
+        ds.set16(0x2D3E, dx);
+        ds.set_ptr(0x2D56, name);
+        ds.set_ptr(0x2D5E, zone);
+    };
+    auto no_first = [&] {
+        ds.set16(0x2D44, 1);
+        ds.set16(0x2D3E, 0);
+        ds.set_ptr(0x2D56, {});
+    };
+    if (m == 0) {
+        if (ds.u16(0x2D3C) == usi)
+            return;
+        first();
+        const std::int16_t r = actions_dispatch(1);
+        if (r == -1 || r == 2)
+            no_first();
+        else
+            ds.set16(0x2D44, 2);
+    } else if (m == 2) {
+        if (ds.u16(0x2D44) == 4 && ds.u16(0x2D3C) != usi) {
+            ds.set16(0x2D44, 0);
+            ds.set16(0x2D38, ds.u16(0x2D48));
+        }
+        if (ds.u16(0x2D3C) == usi)
+            return;
+        first();
+        ds.set16(0x2D48, ds.u16(0x2D38));
+        const std::int16_t r = actions_dispatch(2);
+        if (r == 2)
+            no_first();
+        else
+            ds.set16(0x2D44, r == 5 ? 4 : r == 7 ? 5 : 3);
+    } else if (m == 3) {
+        if (ds.u16(0x2D3C) == usi && usi != 0x7FFF && ds.u16(0x2D40) != usi) {
+            ds.set16(0x2D40, usi);
+            ds.set16(0x2D44, 1);
+            ds.set16(0x2D42, 0);
+            ds.set_ptr(0x2D5A, {});
+            ds.set_ptr(0x2D62, {});
+            ds.set16(0x2D6E, 1);
+        }
+        const std::uint16_t s = ds.u16(0x2D44);
+        if ((s == 4 || s == 5) && ds.u16(0x2D40) != usi) {
+            ds.set16(0x2D44, 0);
+            ds.set16(0x2D38, ds.u16(0x2D48));
+        }
+        if (ds.u16(0x2D40) == usi)
+            return;
+        ds.set16(0x2D40, usi);
+        ds.set16(0x2D42, dx);
+        ds.set_ptr(0x2D5A, name);
+        ds.set_ptr(0x2D62, zone);
+        ds.set16(0x2D48, ds.u16(0x2D38));
+        const std::int16_t r = actions_dispatch(0x10);
+        if (r == 2) {
+            ds.set16(0x2D44, 1);
+            ds.set16(0x2D42, 0);
+            ds.set_ptr(0x2D5A, {});
+        } else {
+            ds.set16(0x2D44, r == 5 ? 4 : r == 7 ? 5 : 3);
+        }
+    } else {
+        return;
+    }
+    ds.set16(0x2D6E, 1);
+}
+
+// orig: XP01 19B6:0C7A object_select (near) – click on an object: while a verb runs (modes
+// 4–8) the same object toggles back to choosing (4 → 0, 5 → 2, 6 → 3), another one cancels
+// the running verb (callback arg 1, mode 8: 2) and hovers it; mode 7 ignores clicks. In modes
+// 0/2/3 the hover is updated and, with a usable target (state ≥ 2), the verb starts: second
+// object check, walk, and verb_on_arrival if no walk is needed.
+void Xp01::object_select(std::uint16_t id, FarPtr zone)
+{
+    auto si = static_cast<std::int16_t>(id);
+    if (si <= 0)
+        si = 0x7FFF;
+    const auto usi = static_cast<std::uint16_t>(si);
+    const auto i = static_cast<std::uint16_t>(ds.u16(0x2D3A) - 4);
+    if (i <= 4) {
+        std::uint16_t arg = 1;
+        if (i == 3)
+            return;
+        if (i < 3) {
+            static constexpr std::uint16_t cmp[] = {0x2D3C, 0x2D3C, 0x2D40};
+            static constexpr std::uint16_t back[] = {0, 2, 3};
+            if (usi == ds.u16(cmp[i])) {
+                ds.set16(0x2D3A, back[i]);
+                ds.set16(0x2D6E, 1);
+                return;
+            }
+        } else {
+            arg = 2;
+        }
+        if (verb_cancel_running(arg) == 0)
+            return;
+        object_hover(usi, zone);
+        return;
+    }
+    object_hover(usi, zone);
+    if (si >= 0x30 && zone.null())
+        return;
+    const std::uint16_t m = ds.u16(0x2D3A);
+    const std::uint16_t s = ds.u16(0x2D44);
+    if (m == 0 || m == 2) {
+        if (s == 0 || s == 1)
+            return;
+        if (verb_check_second() == 0)
+            verb_start_walk();
+        if (walk_to_object(ds.u16(0x2D3C), ds.ptr(0x2D5E)) != 0)
+            return;
+        verb_on_arrival();
+    } else if (m == 3) {
+        if (s == 0 || s == 1)
+            return;
+        verb_start_walk();
+        if (walk_to_object(ds.u16(0x2D40), ds.ptr(0x2D62)) != 0)
+            return;
+        verb_on_arrival();
+    }
+}
+
+// orig: XP01 19B6:0DB0 room_exit_index (near) – exit id → 1 + index in the room's exit list
+// 3181:(room·44h + 9 …+18h); 0 = not an exit (or id 0).
+std::uint16_t Xp01::room_exit_index(std::uint16_t id)
+{
+    if (id == 0)
+        return 0;
+    for (std::uint16_t dx = 0; dx < 0x10; ++dx)
+        if (room_exit_id(dx) == id)
+            return static_cast<std::uint16_t>(dx + 1);
+    return 0;
+}
+
+std::uint8_t Xp01::room_exit_id(std::uint16_t i) const
+{
+    const auto bx = static_cast<std::uint16_t>(ds.u16(0x200C) * 0x44 + i);
+    return mem.u8(core::ghidra_seg(0x3181), static_cast<std::uint16_t>(bx + 9));
+}
+
+// orig: XP01 19B6:0DE4 zone_find_by_id (near) – active zone (+4 bit 0) of the room MBX
+// DS:2D04 whose word +10h & 80FFh equals id | 8000h (zones 2Eh bytes, count +6).
+FarPtr Xp01::zone_find_by_id(std::uint16_t id)
+{
+    const FarPtr hdr = ds.ptr(0x2D04);
+    if (hdr.null())
+        return {};
+    const std::uint16_t cx = id | 0x8000;
+    std::uint16_t si = w(hdr, 6);
+    FarPtr p = ptr(hdr, 0);
+    while (si-- != 0) {
+        if ((w(p, 4) & 1) && (w(p, 0x10) & 0x80FF) == cx)
+            return p;
+        p.off = static_cast<std::uint16_t>(p.off + 0x2E);
+    }
+    return {};
+}
+
+// orig: XP01 19B6:0E40 zone_next_nonexit (near) – first active object zone (+10h bit 15,
+// +4 bit 0) from p along the list (+0) that is not an exit.
+FarPtr Xp01::zone_next_nonexit(FarPtr p)
+{
+    while (!p.null()) {
+        if ((w(p, 0x10) & 0x8000) && (w(p, 4) & 1) && room_exit_index(w(p, 0x10) & 0xFF) == 0)
+            return p;
+        p = ptr(p, 0);
+    }
+    return {};
+}
+
+// orig: XP01 19B6:0E8E cursor_next_zone (near) – Tab: cursor to the centre of the next object
+// zone after the one under the cursor; from an exit (or at the end) on to the next exits of
+// the room, then the first object zone (list DS:0496), then the first exit.
+void Xp01::cursor_next_zone()
+{
+    FarPtr p = ds.ptr(0x19B8);
+    std::uint16_t si = 0;
+    std::uint16_t di = 0xFFFF;
+    if (!p.null() && (w(p, 0x10) & 0x8000)) {
+        si = room_exit_index(w(p, 0x10) & 0xFF);
+        if (si == 0) {
+            p = zone_next_nonexit(ptr(p, 0));
+            if (!p.null())
+                di = w(p, 0x10) & 0xFF;
+        }
+    }
+    if (di == 0xFFFF) {
+        p = {};
+        while (si < 0x10) {
+            p = zone_find_by_id(room_exit_id(si++));
+            if (!p.null())
+                break;
+        }
+        if (p.null()) {
+            p = zone_next_nonexit(ds.ptr(0x0496));
+            if (p.null()) {
+                si = 0;
+                do
+                    p = zone_find_by_id(room_exit_id(si++));
+                while (p.null() && si < 0x10);
+            }
+        }
+    }
+    if (!p.null())
+        cursor_set_pos(static_cast<std::int16_t>(w(p, 8) + (w(p, 0x0C) >> 1)),
+                       static_cast<std::int16_t>(w(p, 0x0A) + (w(p, 0x0E) >> 1)));
+}
+
+// orig: XP01 19B6:17D4 panel_lock – DS:2D46 |= 2, panel_mode_set(4).
+void Xp01::panel_lock()
+{
+    ds.set16(0x2D46, ds.u16(0x2D46) | 2);
+    panel_mode_set(4);
+}
+
+// orig: XP01 19B6:17E2 panel_unlock – DS:2D46 &= ~2, panel_show(4).
+void Xp01::panel_unlock()
+{
+    ds.set16(0x2D46, ds.u16(0x2D46) & 0xFFFD);
+    panel_show(4);
+}
+
+// orig: XP01 19B6:0465 action_escape – abort callback installed by Esc (DS:2D66): arg ≠ 0 → 0
+// (refused). Ends dialog slot 0. Skippable action (DS:2D46 bit 3) outside room 24h: global
+// tree ~4Bh is said, wait for it (bit 4), callback removed, panel unlocked, 0. Otherwise
+// (not skippable: options menu 1C5E:0436 first): verb reset, panel unlocked unless the game
+// ends (DS:200A), 1.
+std::uint16_t Xp01::action_escape(std::uint16_t arg)
+{
+    if (arg != 0)
+        return 0;
+    dlg_slot_end(0);
+    if (ds.u16(0x2D46) & 8) {
+        if (ds.u16(0x200E) != 0x24) {
+            dlg_say(static_cast<std::int16_t>(-0x4C));
+            ds.set16(0x2D46, (ds.u16(0x2D46) & 0xFE0F) | 0x10);
+            ds.set_ptr(0x2D66, {});
+            panel_unlock();
+            return 0;
+        }
+    } else {
+        far_call({0x0436, core::ghidra_seg(0x1C5E)}, {}); // options_menu, not ported yet
+    }
+    verb_state_reset();
+    if (ds.u16(0x200A) == 0)
+        panel_unlock();
+    return 1;
+}
+
+// orig: XP01 19B6:0FB3 input_process – one input step: dialog input, verb_poll, then panel
+// buttons (verbs, > 100h) or objects, keys (Esc, Tab, debug keys) and clicks on zones, and
+// finally the hover update for zones/inventory. 1 = game ends (DS:200A) or panel locked.
+std::int16_t Xp01::input_process()
+{
+    timer_watchdog();
+    const std::int16_t di = dlg_input();
+    verb_poll(di);
+    if (ds.u16(0x200A) != 0)
+        return 1;
+    if (ds.u16(0x2D46) & 2) {
+        if ((ds.u16(0x1F38) & 1) && ds.u16(0x19A6) == 0xFFFF && ds.u16(0x19AA) == 0x303)
+            panel_unlock();
+        return 1;
+    }
+    auto si = static_cast<std::int16_t>(panel_hit());
+    if (si > 0) {
+        ds.set_ptr(0x2D4E, {});
+        ds.set16(0x2D6E, 1);
+        if (si <= 0x100) {
+            object_select(static_cast<std::uint16_t>(si), {});
+            return 0;
+        }
+        const auto verb = static_cast<std::uint16_t>(si & 0xFF);
+        auto choose = [&] { // 1042
+            ds.set16(0x2D48, verb);
+            ds.set16(0x2D38, verb);
+            ds.set16(0x2D44, 0);
+            ds.set16(0x2D3C, 0);
+            ds.set16(0x2D3E, 0);
+        };
+        auto running = [&](std::uint16_t arg) { // 106F/107E → 108B
+            if (verb_cancel_running(arg) == 0)
+                return;
+            ds.set16(0x2D3A, 1);
+            ds.set16(0x2D48, verb);
+            ds.set16(0x2D38, verb);
+        };
+        switch (ds.u16(0x2D3A)) {
+        case 0: case 1: case 3:
+            ds.set16(0x2D3A, 2);
+            choose();
+            break;
+        case 2:
+            if (ds.u16(0x2D38) != verb) {
+                choose();
+            } else {
+                ds.set16(0x2D3A, 1);
+                ds.set16(0x2D44, 0);
+                ds.set16(0x2D3C, 0);
+                ds.set16(0x2D3E, 0);
+            }
+            break;
+        case 4: case 5: case 6:
+            running(1);
+            break;
+        case 8:
+            running(2);
+            break;
+        default:
+            break;
+        }
+        return 0;
+    }
+    const auto ev = static_cast<std::uint16_t>(ds.u16(0x19A6) + 1);
+    if (ev == 0) {
+        static constexpr std::uint16_t keys[] = {0x100, 0x105, 0x302, 0x30A, 0x401, 0x402};
+        const std::uint16_t key = ds.u16(0x19AA);
+        int k = 0;
+        while (k < 6 && keys[k] != key)
+            ++k;
+        switch (k) {
+        case 0: // Esc: cancel, then a running action becomes abortable via action_escape
+            if (verb_cancel_running(1) != 0) {
+                panel_lock();
+                ds.set16(0x2D38, 0x0E);
+                ds.set_ptr(0x2D66, {0x0465, core::ghidra_seg(0x19B6)});
+                ds.set16(0x2D6E, 3);
+                ds.set16(0x2D46, ds.u16(0x2D46) & 0xFE0F);
+                ds.set16(0x2D3A, 7);
+                if (ds.u16(0x1796) == 0xFFFF)
+                    ds.set16(0x2D46, ds.u16(0x2D46) | 0x80);
+            }
+            break;
+        case 1:
+            cursor_next_zone();
+            break;
+        case 2:
+            if ((ds.u16(0x1F38) & 1) && far_call({0x04CA, core::ghidra_seg(0x19B6)}, {}) != 0) // debug_room_select, not ported yet
+                return 0;
+            break;
+        case 3:
+            if (ds.u16(0x1F38) & 1) {
+                ds.set16(0x200A, 0xFFFF);
+                ds.set16(0x200C, 0xFFFE);
+            }
+            break;
+        case 4: // 0DA7: timer_set_base_rate(−1), not ported yet
+            far_call({0x166D, core::ghidra_seg(0x29C8)}, {0xFFFF});
+            break;
+        case 5:
+            if (ds.u16(0x1F38) & 4)
+                for (std::uint16_t i = 1; i < 0x30; ++i)
+                    inv_add(i);
+            break;
+        default:
+            break;
+        }
+    } else if (ev >= 6 && ev <= 8) {
+        const FarPtr z = ds.ptr(0x19B8);
+        if (!z.null() && (w(z, 0x10) & 0x8000))
+            object_select(w(z, 0x10) & 0xFF, z);
+    }
+    if (di > 0)
+        return 0;
+    const FarPtr cur = ds.ptr(0x19B8);
+    if (ds.ptr(0x2D4E) == cur)
+        return 0;
+    si = static_cast<std::int16_t>(inv_hit());
+    if (si == -1)
+        return 0;
+    if (si != 0) {
+        if (di != 0)
+            dlg_slot_end(0);
+        ds.set_ptr(0x2D4E, cur);
+        if (si >= 0) {
+            object_hover(static_cast<std::uint16_t>(si), {});
+            return 0;
+        }
+        si = static_cast<std::int16_t>(~si);
+        if (si >= 0x0F || ds.u16(0x2D38) == static_cast<std::uint16_t>(si) ||
+            static_cast<std::int16_t>(ds.u16(0x2D3A)) >= 2)
+            return 0;
+        verb_state_reset();
+        ds.set16(0x2D38, static_cast<std::uint16_t>(si));
+        ds.set16(0x2D3A, 1);
+        ds.set16(0x2D6E, 1);
+        return 0;
+    }
+    if (ds.u16(0x2D3A) == 1)
+        verb_state_reset();
+    const FarPtr p = ds.ptr(0x19B8);
+    if (!p.null() && (w(p, 0x10) & 0x8000)) {
+        const FarPtr text = ptr(p, 0x16);
+        if (p == ds.ptr(0x2D4E))
+            return 0;
+        ds.set_ptr(0x2D4E, p);
+        if (!text.null()) {
+            if (dlg_show_text(text, 0, 0, 0, 0, 0) == 0)
+                ds.set_ptr(0x2D4E, {});
+        } else if (di < 0) {
+            dlg_slot_end(0);
+        }
+        object_hover(w(p, 0x10) & 0xFF, p);
+        return 0;
+    }
+    if (di != 0)
+        dlg_slot_end(0);
+    if (static_cast<std::int16_t>(ds.u16(0x2D3A)) <= 1)
+        verb_state_reset();
+    if (ds.ptr(0x2D4E) == p)
+        return 0;
+    ds.set_ptr(0x2D4E, p);
+    if (ds.u16(0x2D44) == 4) {
+        ds.set16(0x2D44, 0);
+        ds.set16(0x2D38, ds.u16(0x2D48));
+        ds.set16(0x2D6E, 1);
+    }
+    const std::uint16_t m = ds.u16(0x2D3A);
+    if (m == 0 || m == 2) {
+        if (ds.u16(0x2D3C) == 0)
+            return 0;
+        ds.set16(0x2D3C, 0);
+        ds.set16(0x2D3E, 0);
+        ds.set16(0x2D6E, 1);
+        ds.set_ptr(0x2D56, {});
+    } else if (m == 3) {
+        if (ds.u16(0x2D40) == 0)
+            return 0;
+        ds.set16(0x2D40, 0);
+        ds.set16(0x2D42, 0);
+        ds.set16(0x2D6E, 1);
+    } else {
+        return 0;
+    }
+    ds.set_ptr(0x2D5A, {});
+    return 0;
+}
+
 } // namespace bifi::engine

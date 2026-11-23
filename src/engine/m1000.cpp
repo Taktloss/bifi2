@@ -121,6 +121,9 @@ std::uint32_t Xp01::far_call(FarPtr fn, const std::vector<std::uint16_t>& args)
     std::snprintf(key, sizeof key, "%04X:%04X", static_cast<unsigned>(fn.seg - core::kLoadSeg + 0x1000), fn.off);
     const auto& fns = probe_functions();
     auto it = fns.find(key);
+    if (it == fns.end() && test_stubs && mem.u8(fn.seg, fn.off) == 0xB8 &&
+        mem.u8(fn.seg, static_cast<std::uint16_t>(fn.off + 3)) == 0xCB)
+        return mem.u16(fn.seg, static_cast<std::uint16_t>(fn.off + 1));
     if (it == fns.end())
         throw std::logic_error(std::string("far call to function not ported yet: XP01 ") + key);
     return it->second(args);
