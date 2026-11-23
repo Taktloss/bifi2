@@ -65,6 +65,8 @@ cmake --build build && tests/re/run_all.sh
 | `test_room23_vs_original.py` | `25A5:0006`, `0055`, `0254` | `engine/m25a5.cpp` | Raum 23: Aktionen, Dialogereignisse; 306 Fälle, 0 Abweichungen. Abdeckung: alles außer `room23_main` (Schleife, nur Engine-Lauf) |
 | `roomtest.py` | – | – | Gemeinsamer Rahmen der Raumtests ab Raum 20: Raum laden, Zeiger setzen, zufällige Variablen, Aktionen/Dialog-/ANI-Ereignisse |
 | `test_room24_vs_original.py` | `25EB:000F…008A`, `0226`, `0243` | `engine/m25eb.cpp` | Raum 24: Aktionen, Dialog- und ANI-Ereignisse; 305 Fälle, 0 Abweichungen. Abdeckung: alles außer `room24_main` (Schleife, nur Engine-Lauf) |
+| `test_room27_vs_original.py` | `26A0:000C…00C9`, `025C`, `0271` | `engine/m26a0.cpp` | Raum 27 über `roomtest.py`, Tür 0x7B zufällig offen/zu; 604 Fälle, 0 Abweichungen. Abdeckung: alles außer `room27_main` und Typ 0 ohne Figur |
+| `test_room28_vs_original.py` | `26D7:0009…0082`, `0130` | `engine/m26d7.cpp` | Raum 28 über `roomtest.py`; 301 Fälle, 0 Abweichungen. Abdeckung: alles außer `room28_main` |
 | `test_room29_vs_original.py` | `26EB:000D…003D`, `010B`, `014B` | `engine/m26eb.cpp` | Raum 29 über `roomtest.py`, Dialogpause bis ANI-Ereignis; 505 Fälle, 0 Abweichungen. Abdeckung: alles außer `room29_main` |
 | `test_corridor_vs_original.py` | `24F9:0003…00D0`, `01B4`, `01E8` | `engine/m24f9.cpp` | Flure 18/19/30/33/35: Aktionen Raum 18, Aufzugsablauf (2F0E/2F8C/2F8E) über ANI-Ereignisse, Tür-Rückruf; 430 Fälle, 0 Abweichungen, Abdeckung 24/25 |
 | `test_lift_vs_original.py` | `2715:0007/0079/0087`, `19B6:1820` | `engine/m2715.cpp` | Aufzugsknöpfe mit gültigen/ungültigen Zielen; 201 Fälle, 0 Abweichungen. `room36_main` über den Engine-Lauf geprüft (Fahrt E → 3) |

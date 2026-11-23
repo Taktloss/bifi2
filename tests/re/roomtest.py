@@ -4,8 +4,9 @@ room_setup-Test, Zeiger wie der Raumhandler setzen, dann je Fall zufällige Spie
 Raumvariablen, Inventar und eine Folge von Aktionshandlern, Dialogereignissen (über 19B6:186C)
 und ANI-Ereignissen (über 19B6:1A75). Ganzer Speicher.
 
-run(room, module, acts, ptrs=[(var, fn, arg)], bytevars={off: [werte]}, words={off: [werte]},
-    items=[…], dlg_values=[…], ani_values=[…], extra=fn(rng, ds, calls))"""
+run(room, module, acts, ptrs=[(var, art, id)], bytevars={off: [werte]}, words={off: [werte]},
+    items=[…], dlg_values=[…], ani_values=[…], extra=fn(rng, ds, calls, zeiger))
+ptrs: art "sprite"/"object"/"show"; var None = Zeiger nur ermitteln (zeiger[(art, id)]), nicht setzen."""
 import random
 import struct
 import sys
@@ -49,9 +50,11 @@ def run(room, module, acts, ptrs=(), bytevars=None, words=None, items=(), dlg_va
     for var, kind, arg in ptrs:
         r = d.check_seq([(FIND[kind], [arg], 0xFFFFFFFF)], "%s %X" % (kind, arg))
         p = r[1][0] if r and r[0] else 0
-        got[var] = p
-        pokes += [("POKE:0000", [ds, var, p & 0xFFFF]), ("POKE:0000", [ds, var + 2, p >> 16])]
-    d.check_seq(pokes, "Zeiger setzen")
+        got[var if var is not None else (kind, arg)] = p
+        if var is not None:
+            pokes += [("POKE:0000", [ds, var, p & 0xFFFF]), ("POKE:0000", [ds, var + 2, p >> 16])]
+    if pokes:
+        d.check_seq(pokes, "Zeiger setzen")
     sprites = [p for p in got.values() if p]
     for k in range(count):
         calls = []
@@ -68,7 +71,7 @@ def run(room, module, acts, ptrs=(), bytevars=None, words=None, items=(), dlg_va
         for item in rng.sample(list(items) + [1, 9], rng.randrange(0, 3)):
             calls.append((rng.choice(["1751:090E", "1751:099D"]), [item], 0xFFFF))
         if extra:
-            extra(rng, ds, calls)
+            extra(rng, ds, calls, got)
         for _ in range(rng.randrange(1, 5)):
             op = rng.random()
             if op < 0.4 and acts:
