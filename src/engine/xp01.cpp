@@ -457,6 +457,14 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2746:01FE"] = [this](const auto&) { maze_init(); return 0u; };
     p["2746:0226"] = [this](const auto&) { maze_room_main(); return 0u; };
     p["2746:02DE"] = [this](const auto& a) { room79_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["2776:0002"] = [this](const auto&) { return static_cast<std::uint32_t>(room41_act(0x0002)); };
+    p["2776:0012"] = [this](const auto&) { return static_cast<std::uint32_t>(room41_act(0x0012)); };
+    p["2776:0022"] = [this](const auto&) { room41_main(); return 0u; };
+    p["2776:01C0"] = [this](const auto& a) { room41_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["27A9:0005"] = [this](const auto&) { return static_cast<std::uint32_t>(room46_act(0x0005)); };
+    p["27A9:004A"] = [this](const auto&) { return static_cast<std::uint32_t>(room46_act(0x004A)); };
+    p["27A9:008F"] = [this](const auto&) { room46_main(); return 0u; };
+    p["27A9:0192"] = [this](const auto& a) { room46_dialog_event(a.at(0), a.at(1)); return 0u; };
     p["19B6:1826"] = [this](const auto&) { cursor_disable(); return 0u; };
     p["2258:0005"] = [this](const auto&) { room08_main(); return 0u; };
     p["2258:0252"] = [this](const auto& a) { room08_ani_event(a.at(2)); return 0u; };

@@ -404,6 +404,14 @@ public:
     void maze_room_main();                                                // 2746:0226
     void room79_dialog_event(std::uint16_t type, std::uint16_t a);        // 2746:02DE
 
+    // ---- 2776 / 27A9: maze cells 41 and 46 (docs/modules/rooms/room41.md) ----
+    std::uint16_t room41_act(std::uint16_t addr);                         // 2776:0002, 0012
+    void room41_main();                                                   // 2776:0022
+    void room41_dialog_event(std::uint16_t type, std::uint16_t a);        // 2776:01C0
+    std::uint16_t room46_act(std::uint16_t addr);                         // 27A9:0005, 004A
+    void room46_main();                                                   // 27A9:008F
+    void room46_dialog_event(std::uint16_t type, std::uint16_t a);        // 27A9:0192
+
     // ---- 21B0: room 7 (docs/modules/rooms/room07.md) ----
     std::uint16_t room07_act(std::uint16_t addr);                         // 21B0:000F…0208
     void room07_main();                                                   // 21B0:0223
