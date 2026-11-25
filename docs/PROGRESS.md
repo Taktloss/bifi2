@@ -297,3 +297,10 @@
    Übersetzungspuffer wird beim Zurücksetzen geleert; alle 78 Differenztests 0 Abweichungen,
    Heap-Differenztest 1753 Fälle, 0 Abw. Befund: Originalfehler `02D4` macht die Regionsliste
    zyklisch, danach hängt `051D` endlos (nur bei zerstückeltem DOS-Speicher, UNVERIFIED im Spiel).
+6. XP00 (begonnen 2026-11-25, Entscheidung in CLAUDE.md): Doku [xp00.md](modules/xp00.md)
+   (Ablauf, Systemstart, Intro/Menü/Jukebox, Modulvergleich, `constdiff.py`). Prüfstand:
+   `tests/re/xp00diff.py` (= `xp01diff.Xp01Diff` mit Programmbeschreibung `Prog`),
+   Probe `bifi_probe call00`, Klasse `engine::Xp00` (bisher nur Speicherverwaltung).
+   `core::Heap` mit `HeapLayout` für XP01 `307D`/XP00 `1D4F`; Heap-Differenztest
+   `--xp00`: 1511 Fälle, 0 Abw. Offen: Arenastart XP00 `196Bh` im DOSBox-X-Lauf prüfen;
+   Systemstart `1076:0002`, `xp00_load_cfg`, Modul `1311`, Runner-Ablauf wie `BIFI.BAT`.

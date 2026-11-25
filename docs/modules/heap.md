@@ -122,6 +122,11 @@ Strategie „first fit“, ohne UMB. UNVERIFIED: Abweichungen zu MS-DOS (DOSBox-
   Variablen im Modulsegment, Blockköpfe, DGROUP `007D/0081`), auch der selbstmodifizierte
   Sprung `CS:0756`. Haken in `CS:0000/0004/0008` mit anderen als den Startwerten → Ausnahme
   „nicht portiert“ (im Spiel nicht beobachtet).
+- XP00 `1D4F` ist derselbe Code (Bytevergleich: nur DGROUP-Offsets `006F/007D/0081` →
+  `007B/0089/008D` und die relativen Aufrufe der verschobenen Einsprünge verschieden; es fehlen
+  `0790` `mem_alloc_fill` und `0870` `mem_max_free`, `07D0`/`0840` liegen bei `0790`/`0800`).
+  `core::HeapLayout` beschreibt Segmente und DGROUP-Offsets je Programm (`kHeapXp01`,
+  `kHeapXp00`); Test `test_heap_vs_original.py --xp00`: 1511 Fälle, 0 Abw.
 - `core::DosMcb` (`src/core/dosmcb.cpp`): INT 21h 48h/49h/4Ah wie oben.
 - Runner: Startzustand wie oben, `Xp01::dos_handlers_install` (Speicherteil von `2FB8:0270`).
 - Test: `tests/re/test_heap_vs_original.py` (Originalcode im Emulator gegen Port, ganzer

@@ -384,12 +384,28 @@ class DosMcb:
         return 8, total
 
 
-class Heap:
-    """Startzustand für den Originalverwalter 307D (läuft im Emulator, Port: core/heap.cpp)."""
+class Prog:
+    """Was der Prüfstand je Programm wissen muss (XP01, XP00)."""
 
-    def __init__(self, emu, dgroup_seg):
+    def __init__(self, name, dgroup, heap, arena, fatal, probe):
+        self.name = name            # Datei re/private/unpacked/<name>.unp.exe
+        self.dgroup = dgroup        # Ghidra-Segment DGROUP
+        self.heap = heap            # Speicherverwaltung: (Ghidra-Segment, DS:psp, DS:arena, DS:arena_end)
+        self.arena = arena          # Arenastart nach dem Turbo-C-Start (Stapelende)
+        self.fatal = fatal          # fatal_exit (Ghidra-Adresse)
+        self.probe = probe          # Befehl von bifi_probe
+
+
+XP01 = Prog("xp01", 0x350A, (0x307D, 0x6F, 0x7D, 0x81), ARENA, "1104:084E", "call")
+
+
+class Heap:
+    """Startzustand für die Originalverwaltung 307D/1D4F (läuft im Emulator, Port: core/heap.cpp)."""
+
+    def __init__(self, emu, dgroup_seg, prog=XP01):
         self.e = emu
         self.ds = dgroup_seg
+        self.prog = prog
 
     def init(self, end=TEST_BUFFERS, setup=True, dos_block=True):
         """DOS-Kette wie nach dem Turbo-C-Start (Programm bis 3232h, frei bis `end`).
@@ -397,43 +413,48 @@ class Heap:
         dos_block: danach der 40h-Paragraphen-Block von 2FB8:0270 (wie in sys_init), der das
         Wachsen der Arena verhindert."""
         e = self.e
-        cs = e.seg(0x307D)
+        code, ds_psp, ds_arena, ds_end = self.prog.heap
+        arena = self.prog.arena
+        cs = e.seg(code)
         img = e.mz.image
-        base = 0x207D * 16
+        base = (code - 0x1000) * 16
         e.write(cs, 0, bytes(img[base:base + 0x36]))       # code-segment variables
         e.write(cs, 0x756, bytes(img[base + 0x756:base + 0x758]))  # mem_alloc: setup pending
         e.uc.ctl_flush_tb()  # the patched code may be translated already
         mcb = DosMcb(e)
-        mcb.reset(ARENA - PSP, end)
+        mcb.reset(arena - PSP, end)
         w = lambda o, v: e.write(self.ds, o, struct.pack("<H", v & 0xFFFF))
-        w(0x6F, PSP); w(0x7D, ARENA); w(0x81, ARENA)
+        w(ds_psp, PSP); w(ds_arena, arena); w(ds_end, arena)
         if not setup:
             return
-        w(0x81, ARENA + 1)
+        w(ds_end, arena + 1)
         e.write(cs, 0x32, struct.pack("<H", self.ds))
-        mcb.resize(PSP, ARENA + 1 - PSP)
-        e.write(ARENA, 0, struct.pack("<8H", 0, 0, 0, 0xFFFF, 0, 0x5A, 0, 0))
+        mcb.resize(PSP, arena + 1 - PSP)
+        e.write(arena, 0, struct.pack("<8H", 0, 0, 0, 0xFFFF, 0, 0x5A, 0, 0))
         if dos_block:
             mcb.alloc(0x40)
 
 
 class Xp01Diff:
-    def __init__(self):
+    def __init__(self, prog=XP01):
+        self.prog = prog
         self.dos = Dos()
-        self.emu = Emu(os.path.join(ROOT, "re/private/unpacked/xp01.unp.exe"),
-                       dgroup=0x350A - 0x1000 + 0x0824, load_seg=0x0824, int_handler=self.dos)
+        self.emu = Emu(os.path.join(ROOT, "re/private/unpacked/%s.unp.exe" % prog.name),
+                       dgroup=prog.dgroup - 0x1000 + 0x0824, load_seg=0x0824, int_handler=self.dos)
         self.tmp = tempfile.mkdtemp()
         self.failures = 0
         self.cases = 0
         self.unfinished = 0
         # Test buffers (emu.alloc) live above DOS memory (TEST_BUFFERS). The original's memory
         # manager 307D runs in the emulator (DOS 48h/49h/4Ah: DosMcb), the port's is core/heap.cpp.
-        self.heap = Heap(self.emu, self.emu.dgroup)
+        self.heap = Heap(self.emu, self.emu.dgroup, prog)
         self.heap.init(TEST_BUFFERS)
         self.emu.next_free = TEST_BUFFERS
-        # fatal_exit (1104:084E) ends the program: stop there (the port throws FatalExit).
+        # fatal_exit (XP01 1104:084E, XP00 1076:080C) ends the program: stop there (the port
+        # throws FatalExit).
         self.fatal = None
-        fe = self.emu.seg(0x1104) * 16 + 0x084E
+        fs, fo = (int(x, 16) for x in prog.fatal.split(":"))
+        fe = self.emu.seg(fs) * 16 + fo
         self.emu.uc.hook_add(UC_HOOK_CODE, self._fatal_hook, begin=fe, end=fe)
         # VGA ports: DAC (3C7/3C8/3C9) is compared like memory; 3DAh toggles bit 3 on every
         # read, so each retrace wait (2B72:0130) ends after two reads.
@@ -453,10 +474,11 @@ class Xp01Diff:
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
         # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
         self.stubs = {}
-        self.stub("29C8:1965", self._watchdog)
-        # video_enable/video_disable (INT 10h/12h, BL=36h): screen on/off, no memory effect
-        self.stub("10D7:02AB", lambda: 0)
-        self.stub("10D7:02BB", lambda: 0)
+        if prog is XP01:  # XP00: own stubs in xp00diff.py once its functions need them
+            self.stub("29C8:1965", self._watchdog)
+            # video_enable/video_disable (INT 10h/12h, BL=36h): screen on/off, no memory effect
+            self.stub("10D7:02AB", lambda: 0)
+            self.stub("10D7:02BB", lambda: 0)
         # BIOS keyboard handler at F000:0100 (the old INT 9 the game chains to).
         self.scancode = 0
         lin = BIOS_INT9[0] * 16 + BIOS_INT9[1]
@@ -679,7 +701,7 @@ class Xp01Diff:
             self.hw = PcHw(lambda lin, n: bytes(self.emu.uc.mem_read(lin, n)))
             self.bios_reads = 0
         r_orig = []
-        cmd = [PROBE, "call", src, dst]
+        cmd = [PROBE, self.prog.probe, src, dst]
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]
         for i, c in enumerate(calls):
             addr, args = c[0], c[1]

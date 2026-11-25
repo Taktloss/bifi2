@@ -8,6 +8,7 @@
 //   bifi_probe rng CASES SEED – rnd_range for each uint16 pair (lo, hi): result and state.
 //   bifi_probe dirty OPS      – dirty-map operation sequence (see probe_dirty).
 //   bifi_probe call IN OUT SSSS:OOOO [word …] [-- SSSS:OOOO …] – ported XP01 functions on a memory snapshot.
+//   bifi_probe call00 IN OUT …   – the same for XP00.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,7 @@
 #include "core/rng.h"
 #include "core/vtime.h"
 #include "data/crc32.h"
+#include "engine/xp00.h"
 #include "engine/xp01.h"
 #include "core/dos.h"
 #include "core/vfs.h"
@@ -335,6 +337,43 @@ int probe_call(int argc, char** argv)
     return 0;
 }
 
+// Like probe_call for XP00 (tests/re/xp00diff.py): memory snapshot + DAC in, ported XP00
+// functions by Ghidra address, memory + DAC out, DX:AX per call.
+int probe_call00(int argc, char** argv)
+{
+    bifi::core::DosMemory mem;
+    std::array<std::uint8_t, 768> dac{};
+    {
+        std::ifstream f(argv[2], std::ios::binary);
+        f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+        f.read(reinterpret_cast<char*>(dac.data()), dac.size());
+    }
+    bifi::engine::Xp00 x(mem);
+    for (int i = 4; i < argc;) {
+        const std::string name = argv[i++];
+        std::vector<std::uint16_t> args;
+        while (i < argc && std::strcmp(argv[i], "--") != 0)
+            args.push_back(static_cast<std::uint16_t>(std::strtoul(argv[i++], nullptr, 0)));
+        ++i; // skip "--"
+        auto it = x.probe_functions().find(name);
+        if (it == x.probe_functions().end()) {
+            std::fprintf(stderr, "unknown function %s\n", name.c_str());
+            return 2;
+        }
+        try {
+            std::printf("%08x\n", it->second(args));
+        } catch (const bifi::engine::FatalExit& e) {
+            std::printf("fatal\n");
+            std::fprintf(stderr, "fatal_exit: %s\n", e.what());
+            break;
+        }
+    }
+    std::ofstream o(argv[3], std::ios::binary);
+    o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
+    o.write(reinterpret_cast<const char*>(dac.data()), dac.size());
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -345,6 +384,8 @@ int main(int argc, char** argv)
         return probe_ramps();
     if (argc >= 5 && !std::strcmp(argv[1], "call"))
         return probe_call(argc, argv);
+    if (argc >= 5 && !std::strcmp(argv[1], "call00"))
+        return probe_call00(argc, argv);
     if (argc == 3 && !std::strcmp(argv[1], "surface"))
         return probe_surface(argv[2]);
     if (argc == 3 && !std::strcmp(argv[1], "dirty"))

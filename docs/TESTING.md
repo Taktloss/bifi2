@@ -23,7 +23,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_rng_vs_original.py` | `303D:0024` rnd_range | `core/rng.cpp` | 20 000 Aufrufe inkl. Grenzfälle |
 | `test_dirty_vs_original.py` | `2C3C` Dirty-Blöcke | `gfx/dirty.cpp` | Zufallsfolgen aller 15 Operationen |
 | `test_surface_vs_original.py` | `2B72` Zeichenfläche | `gfx/surface.cpp` | Rechtecke, Linien, Bilder, Ausschnitte |
-| `test_heap_vs_original.py` | `307D:0081/0720/0750/0790/07D0/0840/0870` | `core/heap.cpp`, `core/dosmcb.cpp` | Zufallsfolgen mit/ohne Einrichtung, DOS-Block, zerstückelter DOS-Speicher (Regionen), Freigabereihenfolgen von Regionen, Freilisten; 1753 Fälle, 0 Abw. (Folgen mit zyklischer Regionsliste, Originalfehler `02D4`, enden vorzeitig) |
+| `test_heap_vs_original.py` | `307D:0081/0720/0750/0790/07D0/0840/0870` | `core/heap.cpp`, `core/dosmcb.cpp` | Zufallsfolgen mit/ohne Einrichtung, DOS-Block, zerstückelter DOS-Speicher (Regionen), Freigabereihenfolgen von Regionen, Freilisten; 1753 Fälle, 0 Abw. (Folgen mit zyklischer Regionsliste, Originalfehler `02D4`, enden vorzeitig); mit `--xp00` gegen XP00 `1D4F` (ohne `0790`/`0870`): 1511 Fälle, 0 Abw. |
 | `test_m10d7_306f_vs_original.py` | `10D7`, `306F` | `engine/m10d7.cpp`, `m306f.cpp` | Relokation, Kopien, Vergleiche |
 | `test_m2ff3_vs_original.py` | `2FF3`, `3017` | `engine/m2ff3.cpp` | Dateien öffnen/lesen/positionieren, Fehler |
 | `test_m1104_vs_original.py` | `1104`, `3044`, `2E84` | `engine/m1104.cpp`, `m3044.cpp` | Pfade, FGROUP, Räume laden, entpacken |

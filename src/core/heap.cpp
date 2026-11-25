@@ -1,4 +1,5 @@
-// Bi-Fi 2 source port – XP01 module 307D (memory manager), literal port (see heap.h).
+// Bi-Fi 2 source port – XP01 module 307D (memory manager), literal port (see heap.h); XP00 1D4F
+// is the same code with other DGROUP offsets (HeapLayout), comments name the XP01 offsets.
 // Labels Lxxxx = offsets in 307D. Flags of the original: "shl al,1" on a mark byte gives
 // CF = bit 7 (free), SF = bit 6 (first block), PF = parity of (mark << 1).
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -14,7 +15,6 @@ namespace bifi::core {
 namespace {
 constexpr std::uint16_t kCsErrHook = 0x0000, kCsCheck = 0x0004, kCsUnlink = 0x0008, kCsStep = 0x000C,
                         kCsRegions = 0x000E, kCsLists = 0x0010, kCsDgroup = 0x0032, kCsFill = 0x0034;
-constexpr std::uint16_t kDsPsp = 0x006F, kDsArena = 0x007D, kDsArenaEnd = 0x0081;
 
 bool pe(std::uint8_t v) { return (std::popcount(v) & 1) == 0; } // x86 PF: even parity
 std::uint8_t shl1(std::uint8_t v) { return static_cast<std::uint8_t>(v << 1); }
@@ -43,7 +43,7 @@ std::uint16_t class_index(std::uint16_t v, std::uint16_t& cx)
 }
 } // namespace
 
-std::uint16_t Heap::cs() const { return ghidra_seg(0x307D); }
+std::uint16_t Heap::cs() const { return ghidra_seg(lay_.code); }
 std::uint16_t Heap::cw(std::uint16_t off) const { return mem_.u16(cs(), off); }
 void Heap::set_cw(std::uint16_t off, std::uint16_t v) { mem_.set16(cs(), off, v); }
 
@@ -53,11 +53,11 @@ void Heap::setup()
 {
     if (cw(kCsDgroup) != 0)
         return;
-    const std::uint16_t dg = ghidra_seg(0x350A);
+    const std::uint16_t dg = ghidra_seg(lay_.dgroup);
     set_cw(kCsDgroup, dg);
-    const std::uint16_t bx = mem_.u16(dg, kDsArena);
-    mem_.set16(dg, kDsArenaEnd, u16(bx + 1));
-    const std::uint16_t psp = mem_.u16(dg, kDsPsp);
+    const std::uint16_t bx = mem_.u16(dg, lay_.ds_arena);
+    mem_.set16(dg, lay_.ds_arena_end, u16(bx + 1));
+    const std::uint16_t psp = mem_.u16(dg, lay_.ds_psp);
     std::uint16_t blocks = u16(bx + 1 - psp);
     dos_.resize(psp, blocks);
     for (std::uint16_t o : {0x0, 0x2, 0x4, 0x8, 0xC, 0xE})
@@ -218,16 +218,16 @@ L0253: // whole arena free: its first block (54h) becomes the empty head (5Ah)
 L0264: // arena shrinks by bx paragraphs
     {
         const std::uint16_t dg = cw(kCsDgroup);
-        ax = mem_.u16(dg, kDsArenaEnd);
+        ax = mem_.u16(dg, lay_.ds_arena_end);
         if (ax < bx)
             return 3;
         ax = u16(ax - bx);
-        dx = mem_.u16(dg, kDsArena);
+        dx = mem_.u16(dg, lay_.ds_arena);
         if (ax <= dx)
             return 3;
-        mem_.set16(dg, kDsArenaEnd, ax);
+        mem_.set16(dg, lay_.ds_arena_end, ax);
         mem_.set16(dx, 8, u16(mem_.u16(dx, 8) - bx));
-        const std::uint16_t psp = mem_.u16(dg, kDsPsp);
+        const std::uint16_t psp = mem_.u16(dg, lay_.ds_psp);
         std::uint16_t blocks = u16(ax - psp);
         if (dos_.resize(psp, blocks) != 0)
             return 3;
@@ -364,8 +364,8 @@ L0406: // grow the arena (program block)
     }
     {
         const std::uint16_t dg = cw(kCsDgroup);
-        const std::uint16_t psp = mem_.u16(dg, kDsPsp);
-        ax2 = u16(mem_.u16(dg, kDsArenaEnd) - 1);
+        const std::uint16_t psp = mem_.u16(dg, lay_.ds_psp);
+        ax2 = u16(mem_.u16(dg, lay_.ds_arena_end) - 1);
         es = ax2;
         cx = prev_size(es);
         bx = need;
@@ -383,7 +383,7 @@ L0406: // grow the arena (program block)
             const unsigned t = static_cast<unsigned>(bx) + m;
             if (t <= 0xFFFF && u16(t & ~m) <= avail) {
                 bx = u16(t & ~m); // L0462
-                blocks = u16(bx + mem_.u16(dg, kDsArenaEnd) - psp);
+                blocks = u16(bx + mem_.u16(dg, lay_.ds_arena_end) - psp);
                 const std::uint16_t err = dos_.resize(psp, blocks);
                 cx = bx;
                 if (err == 0)
@@ -398,15 +398,15 @@ L0406: // grow the arena (program block)
             }
         }
         // L047A
-        ax2 = u16(bx + psp - mem_.u16(dg, kDsArenaEnd));
+        ax2 = u16(bx + psp - mem_.u16(dg, lay_.ds_arena_end));
         if (cx > ax2)
             goto L051D;
         blocks = bx;
         dos_.resize(psp, blocks);
     L0492:
-        ax2 = mem_.u16(dg, kDsArenaEnd);
-        mem_.set16(dg, kDsArenaEnd, u16(ax2 + cx));
-        dx = mem_.u16(dg, kDsArena);
+        ax2 = mem_.u16(dg, lay_.ds_arena_end);
+        mem_.set16(dg, lay_.ds_arena_end, u16(ax2 + cx));
+        dx = mem_.u16(dg, lay_.ds_arena);
         mem_.set16(dx, 8, u16(ax2 - dx + cx));
         ds = u16(ax2 - 1); // old end block
         es = u16(ds + cx);  // new end block
