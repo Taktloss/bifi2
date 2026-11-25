@@ -642,14 +642,14 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `1C5E:0009` | `options_draw_frame` |  | UNVERIFIED |
-| `1C5E:00BD` | `options_confirm` | `int __cdecl16far options_confirm(void)` | Ja/Nein-Abfrage; UNVERIFIED |
-| `1C5E:0436` | `options_menu` | `void __cdecl16far options_menu(void)` | Musik, Maus, Text, Spielerbewegung, Speichern, Laden, Beenden |
-| `1C5E:08C7` | `options_music_toggle` |  | UNVERIFIED |
-| `1C5E:094E` | `options_save` |  | -> savegame_save |
-| `1C5E:0975` | `options_load` |  | -> savegame_goto_loaded |
-| `1C5E:099A` | `options_quit` |  | UNVERIFIED |
-| `1C5E:09EF` | `options_settings` |  | Maus/Text/Bewegung -> DS:175C..1762, DS:17CE |
+| `1C5E:0009` | `options_draw_frame` | `void __cdecl16far options_draw_frame(void)` | portiert, Differenztest (docs/modules/options.md) |
+| `1C5E:00BD` | `options_confirm` | `int __cdecl16far options_confirm(char far * far *texts)` | Ja/Nein-Abfrage, 1 = Ja; portiert (Stapelreste danach nicht nachgebildet) |
+| `1C5E:0436` | `options_menu` | `int __cdecl16far options_menu(void)` | Musik, Maus, Text, Spielerbewegung, Speichern, Laden, Beenden; Rückgabe 1; portiert, Differenztest |
+| `1C5E:08C7` | `options_music_toggle` |  | Sprungziel in options_menu (Punkt 1) |
+| `1C5E:094E` | `options_save` |  | Sprungziel in options_menu (Punkt 5) -> savegame_save |
+| `1C5E:0975` | `options_load` |  | Sprungziel in options_menu (Punkt 6) -> savegame_goto_loaded |
+| `1C5E:099A` | `options_quit` |  | Sprungziel in options_menu (Punkt 7) |
+| `1C5E:09E0` | `options_key` |  | Sprungziel in options_menu (Taste 100h/105h) |
 
 ### Modul 1FE3: allgemeine Spielreaktionen/Verbhandler (C); Handler-Tabelle UNVERIFIED
 
@@ -1057,7 +1057,8 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 |---|---|---|---|
 | `1B7E:0186` | `draw_frame_bars` |  | 4 Balken vom Rand (surf_put_image_part) |
 | `1B7E:0215` | `room_transition` | `void __cdecl16far room_transition(int colormask)` | docs/modules/frameloop.md |
-| `1B7E:0570` | `text_draw_centered` |  | UNVERIFIED Parameter |
+| `1B7E:0570` | `text_draw_centered` | `void __cdecl16far text_draw_centered(int x, int y, char far *s)` | x − Breite/2; portiert |
+| `1B7E:059C` | `text_draw_centered_xy` | `void __cdecl16far text_draw_centered_xy(int x, int y, char far *s)` | zusätzlich y − Schrifthöhe/2; portiert |
 | `1B7E:00F0` | `gfx_state_save` | `void __cdecl16far gfx_state_save(void *buf)` | 32 Byte: Zeichenfläche (surf_get), Bildpuffer-Deskriptor DS:1D24, Clip DS:19E4 |
 | `1B7E:013B` | `gfx_state_restore` | `void __cdecl16far gfx_state_restore(void *buf)` |  |
 | `1B7E:039F` | `screen_curtain_in` | `void __cdecl16far screen_curtain_in(void)` | Einblendung 'Vorhang', 24 Schritte je >= 4/100 s (DS:1CF6); docs/modules/frameloop.md |

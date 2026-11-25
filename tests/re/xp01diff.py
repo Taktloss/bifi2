@@ -189,6 +189,13 @@ SCRATCH = 0x9F00
 MOUSE_HW = 0x0F00  # SCRATCH:0F00 {present, mickeys x, mickeys y, buttons} (see tests/probe.cpp)
 KEY_WORD = 0x0F10  # SCRATCH:0F10 BIOS key word for the INT 9 stub
 CLICK_COUNT = 0x0F18  # SCRATCH:0F18 click countdown of the watchdog stub (see tests/probe.cpp)
+EVENT_INDEX = 0x0F1A  # SCRATCH:0F1A current entry of the event script
+EVENT_SCRIPT = 0x0F20  # SCRATCH:0F20 up to 16 × {delay, x, y, bits}: mickeys x/y or, with bit 8000h,
+#   absolute pointer position DS:0486/0488 (and DS:0396 |= 3, "moved"); with bit 4000h the mouse
+#   buttons (INT 33h/05h) become bits & 3, otherwise bits & 1FFFh are ORed into DS:0474; bit 2000h:
+#   afterwards input_timer_slot(1) (2819:0D10) runs, as from the timer interrupt (mouse poll,
+#   zone test, button events)
+TRAMPOLINE = 0x0FA0  # SCRATCH:0FA0 (bit 1000h: key via the IVT) code for that call
 BIOS_INT9 = (0xF000, 0x0100)
 
 
@@ -393,6 +400,10 @@ class Xp01Diff:
 
     def _stub_hook(self, uc, address, size, user):
         ax = self.stubs[address]() or 0
+        if isinstance(ax, tuple):  # ("jump", seg, off): continue there, return address stays
+            uc.reg_write(UC_X86_REG_CS, ax[1])
+            uc.reg_write(UC_X86_REG_IP, ax[2])
+            return
         ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
         ret_ip, ret_cs = struct.unpack("<HH", bytes(uc.mem_read(ss * 16 + sp, 4)))
         uc.reg_write(UC_X86_REG_AX, ax)
@@ -410,6 +421,43 @@ class Xp01Diff:
             if n == 1:
                 m = struct.unpack("<H", self.emu.read(ds, 0x0474, 2))[0]
                 self.emu.write(ds, 0x0474, struct.pack("<H", m | 0x10))
+        i = struct.unpack("<H", self.emu.read(SCRATCH, EVENT_INDEX, 2))[0]
+        if i < 16:  # event script: the current entry counts down, then moves/clicks and advances
+            e = EVENT_SCRIPT + 8 * i
+            delay, dx, dy, bits = struct.unpack("<HhhH", self.emu.read(SCRATCH, e, 8))
+            if delay:
+                self.emu.write(SCRATCH, e, struct.pack("<H", delay - 1))
+                if delay == 1:
+                    if bits & 0x8000:
+                        self.emu.write(ds, 0x0486, struct.pack("<hh", dx, dy))
+                        mv = struct.unpack("<H", self.emu.read(ds, 0x0396, 2))[0]
+                        self.emu.write(ds, 0x0396, struct.pack("<H", mv | 3))  # moved: zone test
+                    elif not bits & 0x1000:
+                        p, mx, my, btn = struct.unpack("<HhhH", self.emu.read(SCRATCH, MOUSE_HW, 8))
+                        mx = (mx + dx + 0x8000) % 0x10000 - 0x8000
+                        my = (my + dy + 0x8000) % 0x10000 - 0x8000
+                        self.emu.write(SCRATCH, MOUSE_HW, struct.pack("<HhhH", p, mx, my, btn))
+                    if bits & 0x1000:  # key: x = scancode, y = BIOS word (keyboard IRQ)
+                        self.scancode = dx & 0xFF
+                        self.emu.write(SCRATCH, KEY_WORD, struct.pack("<H", dy & 0xFFFF))
+                    elif bits & 0x4000:
+                        self.emu.write(SCRATCH, MOUSE_HW + 6, struct.pack("<H", bits & 3))
+                    else:
+                        m = struct.unpack("<H", self.emu.read(ds, 0x0474, 2))[0]
+                        self.emu.write(ds, 0x0474, struct.pack("<H", m | (bits & 0x1FFF)))
+                    self.emu.write(SCRATCH, EVENT_INDEX, struct.pack("<H", i + 1))
+                    code = b""
+                    if bits & 0x1000:  # push ds; push 0; pop ds; pushf; call far [0024h]; pop ds
+                        code += b"\x1E\x6A\x00\x1F\x9C\xFF\x1E\x24\x00\x1F"
+                    if bits & 0x2000:  # timer slot 0 of the input module, as the timer interrupt would
+                        seg = self.emu.seg(0x2819)
+                        code += (b"\x1E\xB8" + struct.pack("<H", ds) + b"\x8E\xD8\x6A\x01\x9A" +
+                                 struct.pack("<HH", 0x0D10, seg) + b"\x83\xC4\x02\x1F")
+                    if code:
+                        self.emu.write(SCRATCH, TRAMPOLINE, code + b"\xCB")
+                        lin = SCRATCH * 16 + TRAMPOLINE  # Unicorn keeps translated code cached
+                        self.emu.uc.ctl_remove_cache(lin, lin + 0x40)
+                        return ("jump", SCRATCH, TRAMPOLINE)
         return 0
 
     def _in(self, uc, port, size, user):

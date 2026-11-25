@@ -259,6 +259,8 @@
   - Raum 9 (`22C1`): Aktionen/Dialog 508 Fälle, 0 Abw.; Palettenflackern im Betreten-Handler nur per Codelesen (UNVERIFIED).
   - Raum 1 (`207A`, Zwischenszene): 406 Fälle, 0 Abw.
   - Abspann `1D84:0008` (`docs/modules/outro.md`): 8 Fälle mit echten Daten, 0 Abw.; `palette_fade_out` im 1B7E-Test.
+  - Optionsmenü `1C5E` samt `1B7E:0570/059C` (`docs/modules/options.md`): 41 Fälle, 0 Abw.; Klickfolgen
+    über das Ereignisskript des Prüfstands. Stapelreste nach der Abfrage nicht nachgebildet (dokumentiert).
   - Spielstand/Optionen `1EE6` (alle 8 Funktionen, Raum 91 = `savegame_restore`): 200 Fälle, 0 Abw.
   - Labyrinth `2746` (Zellen 40–90 außer 41/46): 401 Fälle, 0 Abw.
   - Zelle 41 (`2776`): 404 Fälle, 0 Abw.; Zelle 46 (`27A9`): 301 Fälle, 0 Abw.

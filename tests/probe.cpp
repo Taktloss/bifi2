@@ -244,6 +244,38 @@ int probe_call(int argc, char** argv)
             if (n == 1)
                 x.ds.set16(0x0474, static_cast<std::uint16_t>(x.ds.u16(0x0474) | 0x10));
         }
+        // Event script (9F00:0F1A index, 0F20 + 8·i {delay, x, y, bits}): the current entry
+        // counts down; at 0 the mouse moves (bit 8000h: absolute position DS:0486/0488), with
+        // bit 4000h the buttons become bits & 3, otherwise DS:0474 |= bits & 1FFFh; next entry;
+        // bit 1000h: key (x = scancode, y = BIOS word, no mouse change); bit 2000h: then
+        // input_timer_slot(1).
+        const bifi::core::FarPtr idx{0x0F1A, bifi::core::kScratchSeg};
+        if (const std::uint16_t i = x.w(idx); i < 16) {
+            const bifi::core::FarPtr e{static_cast<std::uint16_t>(0x0F20 + 8 * i), bifi::core::kScratchSeg};
+            if (const std::uint16_t delay = x.w(e); delay != 0) {
+                x.setw(e, 0, static_cast<std::uint16_t>(delay - 1));
+                if (delay == 1) {
+                    const std::uint16_t bits = x.w(e, 6);
+                    if (bits & 0x8000) { // absolute pointer position
+                        x.ds.set16(0x0486, x.w(e, 2));
+                        x.ds.set16(0x0488, x.w(e, 4));
+                        x.ds.set16(0x0396, static_cast<std::uint16_t>(x.ds.u16(0x0396) | 3)); // moved
+                    } else if (!(bits & 0x1000)) {
+                        x.mouse.mx = static_cast<std::int16_t>(x.mouse.mx + static_cast<std::int16_t>(x.w(e, 2)));
+                        x.mouse.my = static_cast<std::int16_t>(x.mouse.my + static_cast<std::int16_t>(x.w(e, 4)));
+                    }
+                    if (bits & 0x4000 && !(bits & 0x1000)) // mouse buttons (INT 33h/05h)
+                        x.mouse.buttons = bits & 3;
+                    else if (!(bits & 0x1000))
+                        x.ds.set16(0x0474, static_cast<std::uint16_t>(x.ds.u16(0x0474) | (bits & 0x1FFF)));
+                    x.setw(idx, 0, static_cast<std::uint16_t>(i + 1));
+                    if (bits & 0x1000) // x = scancode, y = BIOS word
+                        x.kbd_irq(static_cast<std::uint8_t>(x.w(e, 2)), x.w(e, 4));
+                    if (bits & 0x2000) // timer slot 0 of the input module, as from the timer interrupt
+                        x.input_timer_slot(1);
+                }
+            }
+        }
     };
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
@@ -256,8 +288,17 @@ int probe_call(int argc, char** argv)
             std::fprintf(stderr, "unknown function %s\n", name.c_str());
             return 2;
         }
+        // the mouse hardware lives in scratch memory, so a POKE between steps reaches it
+        x.mouse.mx = static_cast<std::int16_t>(x.w(mhw, 2));
+        x.mouse.my = static_cast<std::int16_t>(x.w(mhw, 4));
+        x.mouse.buttons = x.w(mhw, 6);
         try {
             std::printf("%08x\n", it->second(args));
+            if (name != "POKE:0000") { // a POKE may just have written the scratch values
+                x.setw(mhw, 2, static_cast<std::uint16_t>(x.mouse.mx));
+                x.setw(mhw, 4, static_cast<std::uint16_t>(x.mouse.my));
+                x.setw(mhw, 6, x.mouse.buttons);
+            }
         } catch (const bifi::engine::FatalExit& e) {
             // The original would end the program; report it and keep the memory for analysis.
             std::printf("fatal\n");

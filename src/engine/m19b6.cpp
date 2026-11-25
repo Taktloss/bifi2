@@ -766,7 +766,7 @@ std::uint16_t Xp01::action_escape(std::uint16_t arg)
             return 0;
         }
     } else {
-        far_call({0x0436, core::ghidra_seg(0x1C5E)}, {}); // options_menu, not ported yet
+        options_menu();
     }
     verb_state_reset();
     if (ds.u16(0x200A) == 0)

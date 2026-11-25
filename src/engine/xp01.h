@@ -194,6 +194,8 @@ public:
     // ---- 1B7E: screen output and effects (engine buffer *DS:1D24, screen *DS:02C4) ----
     void screen_present();                                                                  // 1B7E:000E
     void palette_fade_out();                                                                // 1B7E:0A70
+    void text_draw_centered(std::int16_t x, std::int16_t y, FarPtr s);                      // 1B7E:0570
+    void text_draw_centered_xy(std::int16_t x, std::int16_t y, FarPtr s);                   // 1B7E:059C
     void outro_play();                                                                      // 1D84:0008
     void gfx_state_save(FarPtr buf);                                                        // 1B7E:00F0
     void gfx_state_restore(FarPtr buf);                                                     // 1B7E:013B
@@ -405,6 +407,14 @@ public:
     void maze_init();                                                     // 2746:01FE
     void maze_room_main();                                                // 2746:0226
     void room79_dialog_event(std::uint16_t type, std::uint16_t a);        // 2746:02DE
+
+    // ---- 1C5E: options menu (docs/modules/options.md) ----
+    FarPtr options_item(std::uint16_t i) const;                           // DS:1506[i]
+    FarPtr options_item_text(FarPtr item) const;
+    std::uint16_t options_hover_id() const;                               // *DS:19B8 + 10h
+    void options_draw_frame();                                            // 1C5E:0009
+    std::uint16_t options_confirm(FarPtr texts);                          // 1C5E:00BD
+    std::uint16_t options_menu();                                         // 1C5E:0436
 
     // ---- 1EE6: savegame and options file (docs/formats/savegame.md) ----
     FarPtr savegame_buffer() const;                                       // far segment 3374:0000

@@ -244,4 +244,17 @@ void Xp01::palette_fade_out()
     pal_set(pal, 0, 0x100);
 }
 
+// orig: XP01 1B7E:0570 text_draw_centered(x, y, s) – horizontally centred on x
+void Xp01::text_draw_centered(std::int16_t x, std::int16_t y, FarPtr s)
+{
+    text_draw(static_cast<std::int16_t>(x - (text_width(s) >> 1)), y, s);
+}
+
+// orig: XP01 1B7E:059C text_draw_centered_xy(x, y, s) – also vertically (font height / 2)
+void Xp01::text_draw_centered_xy(std::int16_t x, std::int16_t y, FarPtr s)
+{
+    const auto top = static_cast<std::int16_t>(y - (w(ds.ptr(0x19E0), 2) >> 1));
+    text_draw(static_cast<std::int16_t>(x - (text_width(s) >> 1)), top, s);
+}
+
 } // namespace bifi::engine

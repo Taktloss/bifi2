@@ -78,6 +78,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room41_vs_original.py` | `2776:0002`, `0012`, `01C0` | `engine/m2776.cpp` | Labyrinthzelle 41 (Wächter) über `roomtest.py`; 404 Fälle, 0 Abweichungen; alles außer `room41_main` abgedeckt |
 | `test_room46_vs_original.py` | `27A9:0005`, `004A`, `0192` | `engine/m2776.cpp` | Labyrinthzelle 46 (Gitter) über `roomtest.py`; 301 Fälle, 0 Abweichungen; alles außer `room46_main` abgedeckt |
 | `test_outro_vs_original.py` | `1D84:0008` | `engine/m1d84.cpp` | Abspann mit echten Daten (Raum 1 geladen/entladen, PSMP2L offen); Ende über Druckbit `DS:0474` oder Klick-Countdown `SCRATCH:0F18`; 8 Fälle, 0 Abweichungen; alles außer der unerreichbaren Begrenzung `t > 100h` abgedeckt |
+| `test_options_vs_original.py` | `1C5E:0009…0C27`, `1B7E:0570`, `059C` | `engine/m1c5e.cpp`, `engine/m1b7e.cpp` | Optionsmenü in Raum 4/5/7: zufällige Einstellungen und Tonstatus, Klickfolgen über das Ereignisskript (Punkte weiterschalten, Abfragen Speichern/Laden/Beenden mit Ja/Nein); 41 Fälle, 0 Abweichungen; Abdeckung 97/122. Nicht erreicht: Tastenpfade (100h/105h, s. options.md), Musikzweige ohne Stück. Antworten werden einen Tick nach dem Drücken losgelassen (Stapelreste, siehe [modules/options.md](modules/options.md)) |
 | `test_savegame_vs_original.py` | `1EE6:000E…05D3` | `engine/m1ee6.cpp` | Spielstand/Optionen: speichern, verändern, laden (Datei-Overlay des Prüfstands), verfälschter Speicher hinter dem Puffer → `fatal_exit`, Mausgeschwindigkeit, Prüfsumme; 200 Fälle, 0 Abweichungen. Nicht erreicht: DOS-Fehler beim Schreiben, SAV mit falscher Größe |
 | `test_room22_vs_original.py` | `256B:000A…0289`, `02A5`, `0379` | `engine/m256b.cpp` | Raum 22 über `roomtest.py`; 503 Fälle, 0 Abweichungen. Abdeckung: alles außer `room22_main` |
 | `test_room25_vs_original.py` | `2624:0007…013C`, `0157`, `0281`, `032D` | `engine/m2624.cpp` | Raum 25 über `roomtest.py`; 504 Fälle, 0 Abweichungen. Abdeckung: alles außer `room25_main` und den Zweigen Typ 8 mit Treffer (`03B5`, `03CC`) und Typ 9 ohne Änderung (`041A`) |
@@ -114,6 +115,17 @@ Warte-Stubs in beiden (gleich in `tests/probe.cpp`): Watchdog `29C8:1965` = `DS:
 `video_enable/disable` (`10D7:02AB/02BB`) ohne Wirkung. **Klick-Countdown** `SCRATCH:0F18`
 (`xp01diff.CLICK_COUNT`): ungleich 0 → jeder Watchdog-Aufruf zählt herunter, bei 0 wird
 `DS:0474 |= 10h` (Druckbit links, sonst vom Maus-Rückruf) – Eingabe mitten in einer Warteschleife.
+**Ereignisskript** `SCRATCH:0F1A` (Index) / `0F20` (bis 16 × `{Verzögerung, x, y, Bits}`,
+`xp01diff.EVENT_SCRIPT`): der aktuelle Eintrag zählt je Watchdog-Aufruf herunter; bei 0 bewegt
+sich die Maus (Bit 8000h: Zeiger absolut auf `DS:0486/0488` und `DS:0396 |= 3`, sonst Mickeys
+relativ), Bit 4000h setzt die Maustasten (INT 33h/05h) auf `Bits & 3`, sonst `DS:0474 |= Bits &
+1FFFh`; Bit 1000h ist stattdessen eine Taste (x = Scancode, y = BIOS-Wort, Handler über die
+IVT bzw. `kbd_irq`); Bit 2000h ruft danach `input_timer_slot(1)` (`2819:0D10`) auf wie der Timer-Interrupt
+(im Emulator über ein kleines Sprungstück bei `SCRATCH:0FA0`; nach dem Überschreiben wird
+Unicorns Übersetzungscache für die Adresse geleert, sonst läuft der alte Code). Ohne dieses Bit laufen
+Zeigerabfrage, Zonenprüfung und Tastenzustand nicht, da der Prüfstand keinen Timer-IRQ hat.
+Die Maushardware (`SCRATCH:0F00`) liest das Prüfprogramm vor und schreibt sie nach jedem
+Schritt (POKE wirkt also auch darauf).
 Ein `fatal_exit` innerhalb eines Aufrufs wird als solcher gemeldet (nicht als Befehlsgrenze).
 **Geschriebene Dateien**: INT 21h/3Ch/40h/3Eh legen Dateien in einem Overlay ab, das für die
 übrigen Aufrufe derselben Folge gilt (Öffnen, Suchen); das Prüfprogramm schreibt in ein eigenes,
