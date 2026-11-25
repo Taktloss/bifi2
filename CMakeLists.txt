@@ -40,6 +40,7 @@ add_library(bifi_core STATIC
   src/core/rng.cpp
   src/core/machine.cpp
   src/core/opl.cpp
+  src/core/pchw.cpp
 )
 target_include_directories(bifi_core PUBLIC src)
 target_link_libraries(bifi_core PUBLIC bifi_data nuked_opl3)
@@ -137,6 +138,7 @@ if(BIFI_BUILD_TESTS)
     tests/test_main.cpp
     tests/test_data.cpp
     tests/test_core.cpp
+    tests/test_pchw.cpp
   )
   target_link_libraries(bifi_tests PRIVATE bifi_data bifi_core)
   bifi_warnings(bifi_tests)

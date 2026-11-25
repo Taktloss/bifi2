@@ -23,7 +23,7 @@ import tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 from emu import Emu  # noqa: E402
-from unicorn import UC_HOOK_CODE, UC_HOOK_INSN  # noqa: E402
+from unicorn import UC_HOOK_CODE, UC_HOOK_INSN, UC_HOOK_MEM_READ  # noqa: E402
 from unicorn.x86_const import UC_X86_INS_IN, UC_X86_INS_OUT  # noqa: E402
 from unicorn.x86_const import (UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,  # noqa: E402
                                UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FLAGS, UC_X86_REG_SS,
@@ -367,6 +367,7 @@ class Xp01Diff:
         self.devlog = bytearray()
         self.opl_index = {}
         self.pit2_reads = 0
+        self.hw = None  # enable_pchw()
         self.emu.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
@@ -468,10 +469,52 @@ class Xp01Diff:
                         return ("jump", SCRATCH, TRAMPOLINE)
         return 0
 
+    def enable_pchw(self):
+        """Emulated sound hardware (pchw.py, same model as src/core/pchw.h) for the PIC, DMA,
+        PIT channel 2/port 61h and the SB16 ports. Hardware interrupts are taken by the
+        emulated CPU between instructions while IF is set (global code hook – slow, opt-in)."""
+        from pchw import PcHw
+        self.hw = PcHw(lambda lin, n: bytes(self.emu.uc.mem_read(lin, n)))
+        self.emu.uc.hook_add(UC_HOOK_CODE, self._irq_hook)
+        # BIOS tick 0040:006C: without a timer interrupt, every 16th read of it is one tick
+        # later (wait loops of the drivers end; the port lets virtual time pass instead).
+        self.bios_reads = 0
+        self.emu.uc.hook_add(UC_HOOK_MEM_READ, self._bios_tick_hook, begin=0x46C, end=0x46D)
+
+    def _bios_tick_hook(self, uc, access, address, size, value, user):
+        if address != 0x46C:
+            return
+        self.bios_reads += 1
+        if self.bios_reads % 16 == 0:
+            t = struct.unpack("<I", bytes(uc.mem_read(0x46C, 4)))[0]
+            uc.mem_write(0x46C, struct.pack("<I", (t + 1) & 0xFFFFFFFF))
+
+    def _irq_hook(self, uc, address, size, user):
+        pic = self.hw.pic
+        if not (pic.irr[0] or pic.irr[1]):
+            return
+        flags = uc.reg_read(UC_X86_REG_FLAGS)
+        if not flags & 0x200:
+            return
+        vec = pic.pending_vector()
+        if vec is None:
+            return
+        pic.acknowledge(vec)
+        ss, sp = uc.reg_read(UC_X86_REG_SS), (uc.reg_read(UC_X86_REG_SP) - 6) & 0xFFFF
+        cs, ip = uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP)
+        uc.mem_write(ss * 16 + sp, struct.pack("<HHH", ip, cs, flags & 0xFFFF))
+        off, seg = struct.unpack("<HH", self.emu.read(0, vec * 4, 4))
+        uc.reg_write(UC_X86_REG_SP, sp)
+        uc.reg_write(UC_X86_REG_FLAGS, flags & ~0x300)  # INT clears IF and TF
+        uc.reg_write(UC_X86_REG_CS, seg)
+        uc.reg_write(UC_X86_REG_IP, off)
+
     def devlog_add(self, kind, a, b, c):
         self.devlog += struct.pack("<4H", kind, a & 0xFFFF, b & 0xFFFF, c & 0xFFFF)
 
     def _in(self, uc, port, size, user):
+        if self.hw is not None and self.hw.owns(port):
+            return self.hw.inp(port)
         if port == 0x60:
             return self.scancode
         if port in OPL_PORTS or port == 0x61:  # OPL status (wait loops), speaker control
@@ -490,6 +533,8 @@ class Xp01Diff:
         raise RuntimeError("IN %04Xh" % port)
 
     def _out(self, uc, port, size, value, user):
+        if self.hw is not None and self.hw.owns(port):
+            return self.hw.out(port, value & 0xFF)
         if port == 0x3C8:
             self.dac_w = (value & 0xFF) * 3
         elif port == 0x3C7:
