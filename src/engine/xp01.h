@@ -19,6 +19,7 @@
 #include "core/heap.h"
 #include "core/pchw.h"
 #include "core/vtime.h"
+#include "engine/dosfiles.h"
 #include "engine/program.h"
 #include "gfx/dirty.h"
 #include "gfx/sprite.h"
@@ -27,15 +28,11 @@ namespace bifi::engine {
 
 using core::FarPtr;
 
-struct FatalExit : std::runtime_error {
-    using std::runtime_error::runtime_error;
-};
 
 class Xp01 : public Program {
 public:
     Xp01(core::DosMemory& mem, core::Dos* dos = nullptr);
 
-    core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
     core::Heap heap;  // 307D (see core/heap.h)
     gfx::DirtyMap dirty; // 2C3C, state in its code segment (flags CS:0000, spans CS:0FA0)
@@ -46,12 +43,8 @@ public:
     // ---- 3044: strings (assembler; uses a DGROUP table) ----
     FarPtr str_upper(FarPtr s);                                            // 3044:0272
 
-    // ---- 2E84: RIB unpacker (assembler) ----
-    void rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked); // 2E84:0000
 
     // ---- 1104 / 10D7: files, groups, allocation with abort ----
-    std::int16_t file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n);  // 10D7:0073
-    std::int16_t file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n); // 10D7:00DD
     FarPtr unpack_in_memory(FarPtr src, std::uint32_t srclen, FarPtr dst, std::uint32_t dstmax); // 1104:09C0
     void path_make(FarPtr name, FarPtr dst, std::uint16_t max);           // 1104:0CE7
     std::uint32_t file_load_into(FarPtr name, FarPtr buf, std::uint32_t max); // 1104:0D58
@@ -750,15 +743,7 @@ public:
     [[noreturn]] void fatal_exit_far(FarPtr fmt, FarPtr arg = {});
 
     // ---- 2FF3 / 3017: DOS file wrappers (assembler) ----
-    std::int16_t dos_open(FarPtr name, std::uint8_t mode);                // 2FF3:0005
-    std::int16_t dos_create(FarPtr name, std::uint8_t attr);              // 2FF3:003A
-    std::int16_t dos_close(std::uint16_t handle);                         // 2FF3:0071
-    std::int16_t dos_read(std::uint16_t handle, FarPtr buf, std::uint16_t n);   // 2FF3:009F
-    std::int16_t dos_write_line(std::uint16_t handle, FarPtr s);          // 2FF3:0150
-    std::int16_t dos_write(std::uint16_t handle, FarPtr buf, std::uint16_t n);  // 2FF3:00BE
-    void dos_close_all();                                                 // 2FF3:00E1
-    std::int32_t dos_seek(std::uint16_t handle, std::int32_t pos);        // 2FF3:01AA
-    std::int32_t dos_file_size(FarPtr name);                              // 3017:0015
+    // 2FF3/3017: DOS file wrappers dos_*: engine/program.h
 
     // ---- 307D: memory manager (core::Heap, 1:1 port, docs/modules/heap.md) ----
     FarPtr mem_alloc(std::uint16_t size) { return heap.alloc(size); }                 // 307D:0750

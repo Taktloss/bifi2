@@ -7,18 +7,29 @@
 
 #include <array>
 #include <cstdint>
+#include <stdexcept>
 
+#include "core/dos.h"
 #include "core/dosmem.h"
+#include "engine/dosfiles.h"
 
 namespace bifi::engine {
 
 using core::FarPtr;
 
+// fatal_exit of either program: the port stops with this exception (message = format string).
+struct FatalExit : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 class Program {
 public:
-    explicit Program(core::DosMemory& m) : mem(m) {}
+    Program(core::DosMemory& m, core::Dos* d, const DosFilesLayout& files_layout)
+        : mem(m), dos(d), files(m, d, files_layout) {}
 
     core::DosMemory& mem;
+    core::Dos* dos;       // file services (nullptr in pure memory tests)
+    DosFiles files;       // XP01 2FF3/3017, XP00 1CEC/1D03 (engine/dosfiles.h)
     std::array<std::uint8_t, 768> dac{}; // VGA DAC (6-bit RGB), written through ports 3C8h/3C9h
 
     // ---- memory helpers on far pointers ----
@@ -56,6 +67,23 @@ public:
     std::int16_t str_cmp(FarPtr a, FarPtr b);                             // 3044:010E  1D22:00DE
     FarPtr str_cat(FarPtr dst, FarPtr src);                               // 3044:014C  –
     std::uint16_t str_len(FarPtr s);                                      // 3044:0296  1D22:0240
+
+    // ---- DOS file wrappers (DosFiles) ----
+    std::int16_t dos_open(FarPtr name, std::uint8_t mode) { return files.open(name, mode); }
+    std::int16_t dos_create(FarPtr name, std::uint8_t attr) { return files.create(name, attr); }
+    std::int16_t dos_close(std::uint16_t h) { return files.close(h); }
+    std::int16_t dos_read(std::uint16_t h, FarPtr buf, std::uint16_t n) { return files.read(h, buf, n); }
+    std::int16_t dos_write(std::uint16_t h, FarPtr buf, std::uint16_t n) { return files.write(h, buf, n); }
+    std::int16_t dos_write_line(std::uint16_t h, FarPtr s) { return files.write_line(h, s); } // XP01 only
+    void dos_close_all() { files.close_all(); }
+    std::int32_t dos_seek(std::uint16_t h, std::int32_t pos) { return files.seek(h, pos); }
+    std::int32_t dos_file_size(FarPtr name) { return files.file_size(name); }
+    // huge file I/O (XP01 10D7 / XP00 11E8; only the far call to dos_read/dos_write differs)
+    std::int16_t file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n);  // 10D7:0073  11E8:006F
+    std::int16_t file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n); // 10D7:00DD  11E8:00D9
+
+    // ---- RIB unpacker (assembler, XP01 2E84 / XP00 1A97, 287 bytes identical) ----
+    void rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked); // 2E84:0000  1A97:0000
 
     // ---- pointer list (XP01 1104 / XP00 1076) ----
     std::uint16_t ptrlist_append(FarPtr list, std::uint32_t value);       // 1104:097A  1076:0907

@@ -124,7 +124,8 @@ src/
   engine/             19B6 Raum/Verben, 180C Dialog, 15DC Wege, 1751 Inventar/Leiste, 1FE3 globale Aktionen,
                       1EE6 Spielstand, 1C5E Optionen, 2819 Eingabe, 1F48 Animation, 1284 Rolltext, …
   rooms/              ein Modul je Raummodul des Originals (room_20BC.cpp …), Raumtabelle 3181:0007
-  engine/program.h    Basis von Xp01/Xp00: Speicherzugriff, DAC, Funktionen ohne Datenadressen
+  engine/program.h    Basis von Xp01/Xp00: Speicherzugriff, DAC, DOS-Dienste, Funktionen ohne Datenadressen
+  engine/dosfiles     DOS-Hüllen (XP01 2FF3/3017, XP00 1CEC/1D03), CS-Variablen über Layout je Programm
   engine/xp00*        XP00 (Intro, Hauptmenü, Jukebox), Klasse Xp00 mit eigenem DOS-Abbild
 third_party/nuked-opl3/
 tests/                Einheitstests (Formate, Implode, RNG, Zeitgeber, MUS gegen Referenzwerte)

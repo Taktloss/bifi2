@@ -5,7 +5,7 @@
 namespace bifi::engine {
 
 Xp00::Xp00(core::DosMemory& m, core::Dos* d)
-    : Program(m), dos(d), ds(m, core::ghidra_seg(0x1DD7)), heap(m, core::kHeapXp00)
+    : Program(m, d, kDosFilesXp00), ds(m, core::ghidra_seg(0x1DD7)), heap(m, core::kHeapXp00)
 {
 }
 
@@ -44,6 +44,17 @@ const std::map<std::string, Xp00::ProbeFn>& Xp00::probe_functions()
     p["1D22:00DE"] = [this](const auto& a) { return static_cast<std::uint16_t>(str_cmp(fp(a, 0), fp(a, 2))); };
     p["1D22:0240"] = [this](const auto& a) { return str_len(fp(a, 0)); };
     p["1076:0907"] = [this](const auto& a) { return ptrlist_append(fp(a, 0), dw(a, 2)); };
+    p["11E8:006F"] = [this](const auto& a) { return static_cast<std::uint16_t>(file_read_huge(a.at(0), fp(a, 1), dw(a, 3))); };
+    p["1A97:0000"] = [this](const auto& a) { rib_unpack(fp(a, 0), dw(a, 2), dw(a, 4)); return 0u; };
+    // 1076 (engine/xp00_m1076.cpp)
+    p["1076:094D"] = [this](const auto& a) { return ret(unpack_in_memory(fp(a, 0), dw(a, 2), fp(a, 4), dw(a, 6))); };
+    p["1076:0A71"] = [this](const auto& a) { file_load(fp(a, 0)); return 0u; };
+    p["1076:0C0E"] = [this](const auto& a) { fileinfo_alloc(fp(a, 0), dw(a, 2)); return 0u; };
+    p["1076:0C74"] = [this](const auto& a) { path_make(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
+    p["1076:0CE5"] = [this](const auto& a) { return file_load_into(fp(a, 0), fp(a, 2), dw(a, 4)); };
+    p["1076:0ECF"] = [this](const auto& a) { return ret(xalloc(dw(a, 0))); };
+    p["1076:1029"] = [this](const auto& a) { return ret(res_load_from_group(fp(a, 0), a.at(2))); };
+    p["1076:1651"] = [this](const auto& a) { return memgroup_size(fp(a, 0), a.at(2)); };
     p["1D4F:0081"] = [this](const auto&) { heap.init(); return 0u; };
     p["1D4F:0750"] = [this](const auto& a) { return ret(mem_alloc(a.at(0))); };
     p["1D4F:0790"] = [this](const auto& a) { return ret(mem_alloc_huge_fill(dw(a, 0))); };

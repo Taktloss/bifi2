@@ -304,5 +304,7 @@
    `core::Heap` mit `HeapLayout` für XP01 `307D`/XP00 `1D4F`; Heap-Differenztest
    `--xp00`: 1511 Fälle, 0 Abw. Arenastart XP00 `196Bh` in DOSBox-X bestätigt.
    Gemeinsame Basis `engine::Program` (adressfreie Funktionen beider Programme, 765 Fälle
-   gegen XP00, 0 Abw.). Offen:
+   gegen XP00, 0 Abw.), darin auch DOS-Hüllen (`engine::DosFiles` mit Layout je Programm),
+   `rib_unpack` (`1A97` = `2E84`, bisher unzugeordnet) und Großblock-I/O. Klebecode XP00
+   `1076` (Dateien, `path_make`, `xalloc`, `fatal_exit`): 42 Fälle, 0 Abw. Offen:
    Systemstart `1076:0002`, `xp00_load_cfg`, Modul `1311`, Runner-Ablauf wie `BIFI.BAT`.

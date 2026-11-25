@@ -18,9 +18,9 @@ const FarPtr kHdr8{0x0260, core::kScratchSeg};     // fgroup_open: 8-byte entry 
 FarPtr advance(FarPtr p, std::uint32_t n) { return Program::ptr_add(p, n); }
 } // namespace
 
-// orig: XP01 10D7:0073 file_read_huge(handle, buf, n) – chunks of at most 7E00h bytes, the
+// orig: XP01 10D7:0073 / XP00 11E8:006F file_read_huge(handle, buf, n) – chunks of at most 7E00h bytes, the
 // pointer is normalised after each chunk; 1 = everything read, 0 = short read or error.
-std::int16_t Xp01::file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
+std::int16_t Program::file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
 {
     if (n == 0)
         return 1; // UNVERIFIED: the original returns from CX of its caller here
@@ -39,8 +39,8 @@ std::int16_t Xp01::file_read_huge(std::uint16_t handle, FarPtr buf, std::uint32_
     }
 }
 
-// orig: XP01 10D7:00DD file_write_huge – like file_read_huge with dos_write.
-std::int16_t Xp01::file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
+// orig: XP01 10D7:00DD / XP00 11E8:00D9 file_write_huge – like file_read_huge with dos_write.
+std::int16_t Program::file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32_t n)
 {
     if (n == 0)
         return 1; // UNVERIFIED (see file_read_huge)
@@ -59,11 +59,11 @@ std::int16_t Xp01::file_write_huge(std::uint16_t handle, FarPtr buf, std::uint32
     }
 }
 
-// orig: XP01 2E84:0000 – RIB data at the start of `buf` (packed bytes) unpacked in place to
+// orig: XP01 2E84:0000 / XP00 1A97:0000 rib_unpack – RIB data at the start of `buf` (packed bytes) unpacked in place to
 // `unpacked` bytes, backwards (docs/formats/rib.md). Works directly on the emulated memory
 // like the original (no bounds checks; reading below the buffer reads whatever is there).
 // Same algorithm as data::rib_unpack, which is verified bit-identical by emulation.
-void Xp01::rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked)
+void Program::rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked)
 {
     if (packed == unpacked)
         return;

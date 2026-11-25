@@ -6,7 +6,7 @@
 namespace bifi::engine {
 
 Xp01::Xp01(core::DosMemory& m, core::Dos* d)
-    : Program(m), dos(d), ds(m, core::ghidra_seg(0x350A)), heap(m),
+    : Program(m, d, kDosFilesXp01), ds(m, core::ghidra_seg(0x350A)), heap(m),
       dirty(m.span({0, core::ghidra_seg(0x2C3C)}, 0x2000).data())
 {
 }

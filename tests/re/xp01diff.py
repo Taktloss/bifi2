@@ -265,7 +265,8 @@ def bios_int9(emu, scancode, word):
     emu.write(0x40, 0x17, bytes([sh & 0xFF]))
 # near functions (called with a near return address)
 NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005",
-        "2746:00A4", "2746:00F6", "2746:0188", "2746:01FE"}
+        "2746:00A4", "2746:00F6", "2746:0188", "2746:01FE",
+        "1076:1029"}  # XP00
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 PSP = 0x0814
 FIRST_MCB = 0x07C9   # as core::DosMcb::kFirstMcb

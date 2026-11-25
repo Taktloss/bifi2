@@ -197,6 +197,30 @@ int probe_surface(const char* path)
     return 0;
 }
 
+// DOS file services of a probe run: with BIFI_DATA set, BIFI.PAK plus an own, empty user
+// directory per run (files the game writes; the test bench keeps them only for one call
+// sequence as well), removed at exit.
+struct ProbeDos {
+    struct TempDir {
+        std::filesystem::path path;
+        ~TempDir() { std::error_code ec; if (!path.empty()) std::filesystem::remove_all(path, ec); }
+    } user_dir;
+    std::unique_ptr<bifi::core::Vfs> vfs;
+    std::unique_ptr<bifi::core::Dos> dos;
+    void init(bifi::core::DosMemory& mem)
+    {
+        const char* data = std::getenv("BIFI_DATA");
+        if (!data)
+            return;
+        auto pak = std::make_shared<const bifi::data::PakArchive>(
+            bifi::data::PakArchive::open(std::filesystem::path(data) / "BIFI.PAK"));
+        user_dir.path = std::filesystem::temp_directory_path() / ("bifi_probe_user_" + std::to_string(::getpid()));
+        std::filesystem::remove_all(user_dir.path);
+        vfs = std::make_unique<bifi::core::Vfs>(pak, user_dir.path);
+        dos = std::make_unique<bifi::core::Dos>(mem, *vfs);
+    }
+};
+
 // Generic engine call: load a memory snapshot (DosMemory::kSize bytes), call one or more
 // ported XP01 functions by their Ghidra address with word arguments ("--" separates calls),
 // write the memory back, print DX:AX per call. With BIFI_DATA set, DOS file services work on
@@ -210,23 +234,9 @@ int probe_call(int argc, char** argv)
         f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
         f.read(reinterpret_cast<char*>(dac.data()), dac.size()); // VGA DAC after the memory
     }
-    struct TempDir {
-        std::filesystem::path path;
-        TempDir& operator=(std::filesystem::path p) { path = std::move(p); return *this; }
-        ~TempDir() { std::error_code ec; if (!path.empty()) std::filesystem::remove_all(path, ec); }
-    } user_dir;
-    std::unique_ptr<bifi::core::Vfs> vfs;
-    std::unique_ptr<bifi::core::Dos> dos;
-    if (const char* data = std::getenv("BIFI_DATA")) {
-        auto pak = std::make_shared<const bifi::data::PakArchive>(
-            bifi::data::PakArchive::open(std::filesystem::path(data) / "BIFI.PAK"));
-        // Own, empty user directory per run (files the game writes; the test bench keeps them
-        // only for one call sequence as well), removed at exit.
-        user_dir = std::filesystem::temp_directory_path() / ("bifi_probe_user_" + std::to_string(::getpid()));
-        std::filesystem::remove_all(user_dir.path);
-        vfs = std::make_unique<bifi::core::Vfs>(pak, user_dir.path);
-        dos = std::make_unique<bifi::core::Dos>(mem, *vfs);
-    }
+    ProbeDos pd;
+    pd.init(mem);
+    auto& dos = pd.dos;
     bifi::engine::Xp01 x(mem, dos.get());
     x.dac = dac;
     // Mouse hardware of the test (shared with tests/re/xp01diff.py): scratch D000:0F00 =
@@ -351,7 +361,9 @@ int probe_call00(int argc, char** argv)
         f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
         f.read(reinterpret_cast<char*>(dac.data()), dac.size());
     }
-    bifi::engine::Xp00 x(mem);
+    ProbeDos pd;
+    pd.init(mem);
+    bifi::engine::Xp00 x(mem, pd.dos.get());
     x.dac = dac;
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
