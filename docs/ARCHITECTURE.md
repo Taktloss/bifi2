@@ -134,7 +134,11 @@ tests/                Einheitstests (Formate, Implode, RNG, Zeitgeber, MUS gegen
   Rückgabe 0 weiter mit XP01) wird intern nachgebildet.
 - Portierte Funktionen tragen `// orig: XP01 SSSS:OOOO name`; in beiden Programmen
   byte-gleiche Funktionen ohne Datenadressen (`engine::Program`) tragen beide Adressen
-  (`// orig: XP01 306F:0000 / XP00 1D47:000A mem_set`). Unsicheres wird als
+  (`// orig: XP01 306F:0000 / XP00 1D47:000A mem_set`). Gleicher Code mit verschobenen
+  Segmenten oder CS-Variablen (PSM, Sprites, Zeichenfläche, DOS-Hüllen, Heap, Eingabe, P2L) ist
+  ebenfalls gemeinsam; die Adressen je Programm stehen in `ProgramLayout`/`HeapLayout`. Was
+  gemeinsamer Code an programmeigenen Funktionen braucht (`fatal_exit`, `path_make`, `xalloc`),
+  ist in `Program` virtuell und in `Xp01`/`Xp00` umgesetzt. Unsicheres wird als
   `// UNVERIFIED:` markiert.
 - **Raummodule** werden direkt aus den Listings übertragen, Funktion für Funktion. Die
   Raumbeschreibung (Vorlage `docs/modules/rooms/room04.md`) entsteht dabei.

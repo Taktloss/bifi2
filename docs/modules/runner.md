@@ -47,6 +47,14 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    (Raumtabelle +02; Raum 4: 6Eh, Tor zu Raum 18). Mit −1 bekommt die Spielfigur keine
    Position und bleibt unsichtbar.
 
+## XP00 (`--xp00`, Entwicklung)
+`run_xp00_dev`: XP00 geladen wie in DOSBox-X, Turbo-C-Startzustand nach `kStartXp00`
+(Abweichungen zu XP01: Variablen +0Ch, Arena mit SP/16, CPU-Typ `DS:0096`, MCB-Name „XP00“;
+Belege [xp00.md](xp00.md#abgleich-nach-dem-systemstart-dosbox-x-2026-11-26)), dann der
+Systemstart `Xp00::sys_start`. Danach endet der Lauf (Intro und Menü noch nicht portiert).
+Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur, Bild) gemeinsam mit XP01
+(`connect_platform`).
+
 ## Plattformhaken
 - `hw_vretrace` → DAC übernehmen, `Machine::present()`, Eingaben verarbeiten.
 - `hw_watchdog`/`hw_spin` → `Machine::spend_cpu()` (virtuelle CPU-Zeit), Eingaben.

@@ -21,6 +21,9 @@ Original mit Fehler ab. Für jeden Eintrag werden 8 Byte am Offset gelesen:
 | beginnt mit `"RIB\0"` | gepackt ([rib.md](rib.md)): offset += 8, size −= 8, entpackt = Kopf-Wort |
 | sonst | ungepackt |
 
+XP00 (`1076:1136/1496`) prüft auf „NULL“ nicht und untersucht nur Einträge > 8 Byte
+([xp00.md](../modules/xp00.md#fgroup-10761136-öffnen-1496-laden-161e-schließen)).
+
 ## Laufzeitstruktur (Ergebnis von `fgroup_open`)
 `+00` Handle, `+02` n, `+04` Dateiname (80 Byte), `+54` far `offset[]`, `+58` far `size[]`,
 `+5C` far `unpacked[]`, ab `+60` die drei Tabellen. Die Datei bleibt geöffnet.

@@ -306,5 +306,28 @@
    Gemeinsame Basis `engine::Program` (adressfreie Funktionen beider Programme, 765 Fälle
    gegen XP00, 0 Abw.), darin auch DOS-Hüllen (`engine::DosFiles` mit Layout je Programm),
    `rib_unpack` (`1A97` = `2E84`, bisher unzugeordnet) und Großblock-I/O. Klebecode XP00
-   `1076` (Dateien, `path_make`, `xalloc`, `fatal_exit`): 42 Fälle, 0 Abw. Offen:
-   Systemstart `1076:0002`, `xp00_load_cfg`, Modul `1311`, Runner-Ablauf wie `BIFI.BAT`.
+   `1076` (Dateien, `path_make`, `xalloc`, `fatal_exit`, Tonhüllen, `version_check` `107E`,
+   `cmdline_option` `0DF9`), `str_upper` `1D22:021C`, `dos_handlers_install` `1CB1:026E` (gemeinsam
+   mit XP01 `2FB8:0270`, Rückgabewert der frühen Ausgänge = Flags wie im Original): 83 Fälle,
+   0 Abw. PSM-Anbindung
+   und MUS/DMA-Treiber, Sprites/Schrift und Zeichenfläche gemeinsam (`Program` mit
+   `ProgramLayout`), gegen XP00 141/63/412/200 Fälle, 0 Abw. Eingabemodul gemeinsam: XP00 `1888`
+   = XP01 `2819` ab `00C0` (befehlsgleich; DGROUP −216h/−90Ch, CS −C0h/−F0h, auch gespeicherte
+   Code- und DGROUP-Adressen), `test_m2819 --xp00` 296 Fälle, 0 Abw. `cursor_style` `1076:05FE`
+   (nur XP00), Systemstart `Xp00::sys_start` (`1076:0002`), Runner `--xp00` mit
+   Turbo-C-Startzustand aus DOSBox-X; Speicher nach dem Start gleich dem Original (DOSBox-X-
+   Abbild, Ausnahmen in xp00.md). 2026-11-26: `xp00_load_cfg` (`105C:00E4`), FGROUP XP00
+   (`1076:1136/1496` eigene Fassungen: kein NULL-Eintrag, Einträge > 8; `161E` gemeinsam),
+   `snd_play_sfx` (`1076:07C9`); gemeinsam mit XP01 jetzt auch P2L (`1E5C` = `147F`),
+   `screen_reset`/`clip_reset_full`/Text zentriert (`1B7E:04E2…059C` = `1248:039F…0459`),
+   `rect_lerp`/`span_image_blit` (`1DE4` = `1215`), `scale_block` (`27C7` = `1840`);
+   programmeigene `fatal_exit`/`path_make`/`xalloc`/`pal_set`/`pal_load` sind in `Program`
+   virtuell. Intro-Hilfen `1311:0002…02C1` und `1248:09CD` portiert (`engine/xp00_m1311.cpp`,
+   32 Fälle, 0 Abw.). `tests/re/run_all.sh` führt die `--xp00`-Varianten mit aus. Nur von der
+   nie aufgerufenen Entwicklerfunktion `1311:0E38` benutzt (nicht portiert): `1454`,
+   `19D4:00D4/0142/018C`, `1248:092D`. Offen: `main_menu` `0342`, `intro_sequence` `059D`,
+   `jukebox` `0789`/`jukebox_run` `0BB5`, Rest von `xp00_main` (`/?`, `/JUKEBOX`, SAVEGAME.SAV,
+   P2L), Runner-Ablauf wie `BIFI.BAT`.
+7. Später (Nutzerrückmeldung 2026-11-25, Demo `--engine-room 4`): Maus im Fenster wirkt sehr
+   schnell. Zu prüfen: Standard `--mouse-scale 4` (Mickeys je Fensterpixel, `src/main.cpp`)
+   gegen das Verhalten in DOSBox-X (Mickey-Verhältnis INT 33h, Fenstervergrößerung).
