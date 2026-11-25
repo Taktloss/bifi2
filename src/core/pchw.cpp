@@ -452,6 +452,8 @@ std::uint8_t PcHw::in(std::uint16_t port)
         return pit2.in(port);
     if (sb.owns(port))
         return sb.in(port);
+    if (port >= 0x200 && port < 0x400)
+        return 0xFF; // open bus (no card there)
     char msg[48];
     std::snprintf(msg, sizeof msg, "PcHw: IN %04Xh not emulated", port);
     throw std::logic_error(msg);
@@ -467,6 +469,8 @@ void PcHw::out(std::uint16_t port, std::uint8_t v)
         return pit2.out(port, v);
     if (sb.owns(port))
         return sb.out(port, v);
+    if (port >= 0x200 && port < 0x400)
+        return; // open bus
     char msg[48];
     std::snprintf(msg, sizeof msg, "PcHw: OUT %04Xh, %02Xh not emulated", port, v);
     throw std::logic_error(msg);

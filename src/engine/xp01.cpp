@@ -314,6 +314,10 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         std::snprintf(key, sizeof key, "2975:%04X", off);
         p[key] = [this, off](const auto& a) { return snd_stub(off, a); };
     }
+    p["2975:0469"] = [this](const auto& a) {
+        return static_cast<std::uint32_t>(psm_dma_init(fp(a, 0), a.at(2), a.at(3), a.at(4), a.at(5)));
+    };
+    p["2975:050B"] = [this](const auto&) { psm_dma_shutdown(); return 0u; };
     p["SERVICE:0000"] = [this](const auto& a) { // service chain with registers AX BX CX DX ES DI
         DrvRegs r;
         r.ax = a.at(0);

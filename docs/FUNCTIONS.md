@@ -552,9 +552,9 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `2975:02D4` | `psm_mus_shutdown` | `void __cdecl16far psm_mus_shutdown(void)` | portiert |
 | `2975:0358` | `psm_dtc_init` | `int __cdecl16far psm_dtc_init(void *module, ...)` | Stubs DTC 2975:0302 |
 | `2975:03A9` | `psm_dtc_shutdown` | `void __cdecl16far psm_dtc_shutdown(void)` |  |
-| `2975:0469` | `psm_dma_init` | `int __cdecl16far psm_dma_init(void *module, ...)` | Stubs DMA 2975:03D2 |
+| `2975:0469` | `psm_dma_init` | `int __cdecl16far psm_dma_init(void *module, ...)` | Stubs DMA 2975:03D2; portiert |
 | `2975:04BA` | `psm_dma_init2` |  | UNVERIFIED |
-| `2975:050B` | `psm_dma_shutdown` | `void __cdecl16far psm_dma_shutdown(void)` |  |
+| `2975:050B` | `psm_dma_shutdown` | `void __cdecl16far psm_dma_shutdown(void)` | portiert |
 
 ### Modul 12AF: NOD-Relokation, Tiefenskalierung, Palettentabellen (Assembler)
 

@@ -181,6 +181,21 @@ void Xp01::drv_far_call(FarPtr fn, DrvRegs& r)
             break;
         }
     }
+    if (module_is(mem, fn.seg, "DMA\0")) {
+        switch (fn.off) {
+        case 0x1D2C:
+            dma_service(fn.seg, r);
+            return;
+        case 0x2158: // default end-of-output callback: retf
+            return;
+        case 0x0D14: case 0x0D19: case 0x0D1E: case 0x0D23: case 0x0D3B:
+        case 0x0D40: case 0x0D45: case 0x0D4A: case 0x0D4F:
+            dma_isr(fn.seg, fn.off);
+            return;
+        default:
+            break;
+        }
+    }
     char buf[64];
     std::snprintf(buf, sizeof buf, "driver call %04X:%04X not ported", fn.seg, fn.off);
     throw std::logic_error(buf);
@@ -195,6 +210,8 @@ std::uint32_t Xp01::snd_stub(std::uint16_t off, const std::vector<std::uint16_t>
         return 0;
     if (module_is(mem, fn.seg, "MUS\0"))
         return mus_entry(fn.seg, fn.off, args);
+    if (module_is(mem, fn.seg, "DMA\0"))
+        return dma_entry(fn.seg, fn.off, args);
     char buf[64];
     std::snprintf(buf, sizeof buf, "driver entry %04X:%04X not ported", fn.seg, fn.off);
     throw std::logic_error(buf);

@@ -469,11 +469,15 @@ class Xp01Diff:
                         return ("jump", SCRATCH, TRAMPOLINE)
         return 0
 
-    def enable_pchw(self):
+    def enable_pchw(self, legacy_pit_cs=()):
         """Emulated sound hardware (pchw.py, same model as src/core/pchw.h) for the PIC, DMA,
         PIT channel 2/port 61h and the SB16 ports. Hardware interrupts are taken by the
-        emulated CPU between instructions while IF is set (global code hook – slow, opt-in)."""
+        emulated CPU between instructions while IF is set (global code hook – slow, opt-in).
+        legacy_pit_cs: code segments (e.g. the MUS module) whose PIT-2/61h accesses keep the
+        fixed measurement (PIT_MEASURE) – the port replaces the MUS measuring loop by the
+        DOSBox-X value and does not touch these ports there."""
         from pchw import PcHw
+        self.legacy_pit_cs = set(legacy_pit_cs)
         self.hw = PcHw(lambda lin, n: bytes(self.emu.uc.mem_read(lin, n)))
         self.emu.uc.hook_add(UC_HOOK_CODE, self._irq_hook)
         # BIOS tick 0040:006C: without a timer interrupt, every 16th read of it is one tick
@@ -500,6 +504,7 @@ class Xp01Diff:
         if vec is None:
             return
         pic.acknowledge(vec)
+        self.devlog_add(6, vec, 0, 0)
         ss, sp = uc.reg_read(UC_X86_REG_SS), (uc.reg_read(UC_X86_REG_SP) - 6) & 0xFFFF
         cs, ip = uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP)
         uc.mem_write(ss * 16 + sp, struct.pack("<HHH", ip, cs, flags & 0xFFFF))
@@ -512,9 +517,16 @@ class Xp01Diff:
     def devlog_add(self, kind, a, b, c):
         self.devlog += struct.pack("<4H", kind, a & 0xFFFF, b & 0xFFFF, c & 0xFFFF)
 
+    def _hw_port(self, uc, port):
+        if self.hw is None or not self.hw.owns(port):
+            return False
+        return not (port in (0x42, 0x43, 0x61) and uc.reg_read(UC_X86_REG_CS) in self.legacy_pit_cs)
+
     def _in(self, uc, port, size, user):
-        if self.hw is not None and self.hw.owns(port):
-            return self.hw.inp(port)
+        if self._hw_port(uc, port):
+            v = self.hw.inp(port)
+            self.devlog_add(5, port, v, 0)
+            return v
         if port == 0x60:
             return self.scancode
         if port in OPL_PORTS or port == 0x61:  # OPL status (wait loops), speaker control
@@ -533,7 +545,8 @@ class Xp01Diff:
         raise RuntimeError("IN %04Xh" % port)
 
     def _out(self, uc, port, size, value, user):
-        if self.hw is not None and self.hw.owns(port):
+        if self._hw_port(uc, port):
+            self.devlog_add(4, port, value & 0xFF, 0)
             return self.hw.out(port, value & 0xFF)
         if port == 0x3C8:
             self.dac_w = (value & 0xFF) * 3
@@ -597,6 +610,10 @@ class Xp01Diff:
         open(src, "wb").write(before + bytes(self.dac))
         self.dos.reset()
         self.devlog = bytearray()
+        if self.hw is not None:  # fresh hardware per call sequence (the probe starts anew too)
+            from pchw import PcHw
+            self.hw = PcHw(lambda lin, n: bytes(self.emu.uc.mem_read(lin, n)))
+            self.bios_reads = 0
         r_orig = []
         cmd = [PROBE, "call", src, dst]
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]

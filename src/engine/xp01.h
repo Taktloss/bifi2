@@ -17,6 +17,7 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
+#include "core/pchw.h"
 #include "core/vtime.h"
 #include "gfx/dirty.h"
 #include "gfx/sprite.h"
@@ -711,6 +712,29 @@ public:
     // Differential tests: driver API calls are logged instead of executed (kind 2 = 11BE,
     // 3 = 10EE).
     std::function<void(std::uint16_t kind, FarPtr p, std::uint16_t ax)> hw_tdrv_log;
+    // ---- PSMDRV module 3 "DMA 1.02" (SB16 stereo, src/engine/psm_dma.cpp) ----
+    std::uint16_t psm_dma_init(FarPtr module, std::uint16_t port, std::uint16_t a7, std::uint16_t dma,
+                               std::uint16_t voices);                     // 2975:0469
+    void psm_dma_shutdown();                                              // 2975:050B
+    std::uint32_t dma_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args);
+    void dma_service(std::uint16_t c, DrvRegs& r);                        // DMA3 1D2C
+    void dma_isr(std::uint16_t c, std::uint16_t off);                     // DMA3 0D14…0D4F
+    // Emulated hardware of the drivers (core/pchw.h); IRQs go through irq_dispatch to the
+    // handler in the interrupt vector table.
+    core::PcHw* pchw = nullptr;
+    void attach_pchw(core::PcHw* hw);
+    std::uint8_t io_in(std::uint16_t port);
+    void io_out(std::uint16_t port, std::uint8_t v);
+    void io_if(bool on);   // sti / cli
+    bool io_if_state() const;
+    void irq_dispatch(std::uint8_t vector);
+    // BIOS tick 0040:006C as read by a driver wait loop (port: virtual time passes; tests: the
+    // test bench rule – every 16th read is one tick later).
+    std::uint16_t bios_tick_read();
+    unsigned bios_tick_reads_ = 0;
+    // Differential tests: I/O and interrupts (kind 4 = OUT port, value; 5 = IN port, value;
+    // 6 = interrupt vector).
+    std::function<void(std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c)> hw_devlog;
 
     // ---- 173C / 1751: panel (verbs, inventory, status line) ----
     void panels_load();                                                   // 173C:0007

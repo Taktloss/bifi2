@@ -242,6 +242,13 @@ int probe_call(int argc, char** argv)
     x.hw_tdrv_log = [&devlog](std::uint16_t kind, bifi::core::FarPtr p, std::uint16_t ax) {
         devlog.insert(devlog.end(), {kind, p.seg, p.off, ax});
     };
+    // Emulated sound hardware (fresh per run, like Xp01Diff.enable_pchw per call sequence):
+    // port accesses and interrupts go to the device log.
+    bifi::core::PcHw pchw(mem);
+    x.attach_pchw(&pchw);
+    x.hw_devlog = [&devlog](std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c) {
+        devlog.insert(devlog.end(), {kind, a, b, c});
+    };
     // Click countdown (scratch 9F00:0F18, also in xp01diff.py): when not 0, each watchdog call
     // decrements it; reaching 0 sets the left-press bit in DS:0474 (as the mouse callback does).
     x.hw_watchdog = [&x] {
@@ -300,6 +307,7 @@ int probe_call(int argc, char** argv)
         x.mouse.mx = static_cast<std::int16_t>(x.w(mhw, 2));
         x.mouse.my = static_cast<std::int16_t>(x.w(mhw, 4));
         x.mouse.buttons = x.w(mhw, 6);
+        pchw.pic.set_if(true); // each call starts with IF set (as Emu.call_far)
         try {
             std::printf("%08x\n", it->second(args));
             if (name != "POKE:0000") { // a POKE may just have written the scratch values

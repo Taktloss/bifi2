@@ -400,7 +400,7 @@ class PcHw:
 
     def owns(self, port):
         return (port < 0x10 or 0x81 <= port <= 0x87 or port in (0x20, 0x21, 0xA0, 0xA1, 0x42, 0x43, 0x61)
-                or self.sb.owns(port))
+                or (0x200 <= port < 0x400 and not 0x388 <= port <= 0x38B))  # OPL: own log
 
     def inp(self, port):
         if port < 0x10 or 0x81 <= port <= 0x87:
@@ -411,6 +411,8 @@ class PcHw:
             return self.pit2.inp(port)
         if self.sb.owns(port):
             return self.sb.inp(port)
+        if 0x200 <= port < 0x400:
+            return 0xFF  # open bus
         raise RuntimeError("PcHw: IN %04Xh" % port)
 
     def out(self, port, v):
@@ -422,6 +424,8 @@ class PcHw:
             return self.pit2.out(port, v)
         if self.sb.owns(port):
             return self.sb.out(port, v)
+        if 0x200 <= port < 0x400:
+            return None  # open bus
         raise RuntimeError("PcHw: OUT %04Xh, %02X" % (port, v))
 
 

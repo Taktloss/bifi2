@@ -88,6 +88,23 @@ quittieren (`in 2xEh`), EOI an PIC (bei IRQ ≥ 8 auch Slave); dann nach `CS:1A3
 `CS:1A37` = Überlast, siehe [sound.md](sound.md#ausgabe-der-dma-module)); 0 → Ende
 der Direktausgabe (Rückruf `CS:1A3C`); > 0 → nächster Teilblock der Direktausgabe.
 
+## Portstand
+- **Portiert** (`engine/psm_dma.cpp`, `// orig: DMA3 XXXX`): Initialisierung `0FBE` samt
+  IRQ-Suche `0D73`, DSP-Reset `1058–10ED`, IRQ einhängen/aushängen `0F29/0F73`,
+  `0A2F`, `0BD3/0C4F`, `0BFF`, `0C99`, Abschluss `1240`, Dienstknoten `1D2C`, ISRs der
+  IRQ-Suche `0D14…0D4F`, Standardrückruf `2158`; 2975-Seite `psm_dma_init` (`2975:0469`)
+  und `psm_dma_shutdown` (`2975:050B`). Hardware: [pchw.md](pchw.md).
+- Nachgebildete Eigenheiten: Die IRQ-Suche setzt nur CL = 5, CH bleibt aus der
+  Warteschleife FFh (Schleifenzähler FF05h). `0BFF` vergleicht stets den Zustand von
+  Stimme 0 (`CS:1B26`) statt der gezählten Stimme.
+- Differenztest `tests/re/test_dma_vs_original.py`: 25 Fälle, 0 Abweichungen (Speicher,
+  Rückgaben, jeder Portzugriff und jede Unterbrechung). Abgedeckt: verschiedene
+  Ladeadressen (auch Puffer jenseits einer 64-KiB-Seite), DMA-Kanal 0/3/4, Stimmen 0…FFFFh,
+  Port 0/210h/22Ch/1F0h (kein DSP: offener Bus), zweifaches Einrichten, Abschluss ohne
+  Einrichtung, MUS vor DMA mit Dienstkette, Abschluss bei laufender Ausgabe (per POKE).
+- Offen (Schritt 3): Mischer `1D83/1FBA/06CE`, IRQ-Handler `0A49`, Einsprünge 17/18/21/22/24,
+  Rückruf `27C8` (MUS nach DMA eingerichtet ruft ihn), Direktausgabe.
+
 ## Folgerungen für den Port (Plan)
 Nach der Entscheidung „1:1 auf dem Modulspeicher, Differenztest mit Speicher und
 Portzugriffen“ braucht der Port nachgebildete Hardware, die sich wie die echte verhält:

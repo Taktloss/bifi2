@@ -115,6 +115,7 @@ add_library(bifi_engine STATIC
   src/engine/m2715.cpp
   src/engine/m2975.cpp
   src/engine/psm_mus.cpp
+  src/engine/psm_dma.cpp
   src/engine/runner.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
