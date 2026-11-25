@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Differenztest XP01 1E5C (RESOURCE\\PSMP2L.DAT: öffnen, Samples, PLX, Musikstücke, schließen)
-mit der echten Datei; enthält 1000:02F2 (Huge-Zeiger-Addition) über p2l_get_song/p2l_read_at."""
+mit der echten Datei; enthält 1000:02F2 (Huge-Zeiger-Addition) über p2l_get_song/p2l_read_at.
+Mit --xp00 gegen XP00 147F (gleicher Code, Funktionen 5 Byte tiefer, DGROUP-Offsets −ABEh,
+argv DS:006D, Huge-Addition 1000:02CE)."""
 import struct
 import sys
 
@@ -14,13 +16,18 @@ def lw(v):
 
 
 def main():
-    d = Xp01Diff()
+    xp00 = "--xp00" in sys.argv
+    if xp00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
-    ds = e.seg(0x350A)
+    ds = e.seg(d.prog.dgroup)
     argv = e.alloc(64)
     e.write(argv, 16, b"C:\\BIFI2\\\0")
     e.write(argv, 0, struct.pack("<HH", 16, argv))
-    e.write(ds, 0x61, struct.pack("<HH", 0, argv))
+    e.write(ds, 0x6D if xp00 else 0x61, struct.pack("<HH", 0, argv))
     buf = e.alloc(0x10000)
 
     def seq(music, samples, calls, label):

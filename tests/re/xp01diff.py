@@ -33,11 +33,10 @@ PROBE = os.environ.get("BIFI_PROBE") or os.path.join(ROOT, "build/bifi_probe")  
 GAME = os.path.join(ROOT, "re/private/run/c")
 DATA = os.path.join(ROOT, "Bi-Fi 2 - Action in Hollywood")
 MEM = 0x110000
-_SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
-# Emulator stack (9000h), port scratch segment D000h (core::kScratchSeg; the original keeps
-# those temporaries on its stack); 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
-# (not reproduced by the port, see src/engine/m2ea0.cpp).
-SKIP = [(0x90000, 0xA0000), (0xD0000, 0xD1000), (_SPR + 0xC2, _SPR + 0xD4)]
+# Left out of the comparison (Prog.skip): emulator stack (9000h), port scratch segment D000h
+# (core::kScratchSeg; the original keeps those temporaries on its stack); sprite module
+# CS:00C2..00D3 = internal clip temporaries of the sprite drawer (not reproduced by the port,
+# see src/engine/m2ea0.cpp).
 OPL_PORTS = (0x388, 0x38A, 0x220, 0x222, 0x228)
 PIT_MEASURE = 456  # PIT ticks of the MUS measuring loop (as in src/engine/psm_mus.cpp)
 
@@ -266,7 +265,7 @@ def bios_int9(emu, scancode, word):
 # near functions (called with a near return address)
 NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005",
         "2746:00A4", "2746:00F6", "2746:0188", "2746:01FE",
-        "1076:1029"}  # XP00
+        "1076:1029", "1076:107E", "105C:00E4"}  # XP00
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 PSP = 0x0814
 FIRST_MCB = 0x07C9   # as core::DosMcb::kFirstMcb
@@ -388,16 +387,57 @@ class DosMcb:
 class Prog:
     """Was der Prüfstand je Programm wissen muss (XP01, XP00)."""
 
-    def __init__(self, name, dgroup, heap, arena, fatal, probe):
+    def __init__(self, name, dgroup, heap, arena, fatal, probe, psm, timer, ticks, sprite, surf=None,
+                 inp=(0x2819, 0, 0, 0, 0), p2l=(0x1E5C, 0), fx=(0x1B7E, 0), img=(0x1DE4, 0)):
         self.name = name            # Datei re/private/unpacked/<name>.unp.exe
         self.dgroup = dgroup        # Ghidra-Segment DGROUP
         self.heap = heap            # Speicherverwaltung: (Ghidra-Segment, DS:psp, DS:arena, DS:arena_end)
         self.arena = arena          # Arenastart nach dem Turbo-C-Start (Stapelende)
         self.fatal = fatal          # fatal_exit (Ghidra-Adresse)
         self.probe = probe          # Befehl von bifi_probe
+        self.psm = psm              # PSM-Anbindung (Ghidra-Segment, XP01 2975 = XP00 1AB4)
+        self.timer = timer          # Timerkern (XP01 29C8 = XP00 1B07, gleiche Offsets)
+        self.ticks = ticks          # DS: 1/100-s-Zähler des Zählerblocks (+0Eh)
+        self.sprite = sprite        # Sprites/Schrift: (Ghidra-Segment, Verschiebung gegen XP01 2EA0)
+        self.surf = surf            # Zeichenfläche: (Ghidra-Segment, {XP01-Offset: eigener}) oder None
+        # Eingabemodul: (Ghidra-Segment, Abzug DGROUP 0394…04A0, DGROUP 1980…19BC, CS < 09A1,
+        # CS ab 09E0) gegen XP01 2819 (docs/modules/xp00.md)
+        self.inp = inp
+        self.p2l = p2l              # P2L: (Ghidra-Segment, Abzug gegen XP01 1E5C)
+        self.fx = fx                # gemeinsame Effekt-Hilfen: (Ghidra-Segment, Abzug gegen XP01 1B7E)
+        self.img = img              # Bildhilfen 004E/00A0: (Ghidra-Segment, Abzug gegen XP01 1DE4)
+        spr = (sprite[0] - 0x1000 + 0x0824) * 16 + sprite[1]
+        # Clip-Hilfsvariablen CS:00C2…00D3 des Sprite-Moduls (im Port nicht nachgebildet)
+        self.skip = [(0x90000, 0xA0000), (0xD0000, 0xD1000), (spr + 0xC2, spr + 0xD4)]
+
+    def addr(self, a):
+        """XP01-Adresse eines gemeinsamen Moduls (2975, 29C8) für dieses Programm umsetzen."""
+        seg, off = a.split(":")
+        if seg == "2B72" and self.surf:
+            return "%04X:%04X" % (self.surf[0], self.surf[1][int(off, 16)])  # KeyError: fehlt hier
+        if seg == "2819":
+            return "%04X:%04X" % (self.inp[0], self.in_cs(int(off, 16)))
+        if seg == "1E5C":
+            return "%04X:%04X" % (self.p2l[0], int(off, 16) - self.p2l[1])
+        if seg == "1DE4" and self.img[1]:  # nur 004E/00A0 gemeinsam
+            return "%04X:%04X" % (self.img[0], int(off, 16) - self.img[1])
+        if seg == "1B7E" and self.fx[1]:  # nur 04E2…059C gemeinsam
+            return "%04X:%04X" % (self.fx[0], int(off, 16) - self.fx[1])
+        if seg == "2EA0":
+            return "%04X:%04X" % (self.sprite[0], (int(off, 16) + self.sprite[1]) & 0xFFFF)
+        return {"2975": "%04X" % self.psm, "29C8": "%04X" % self.timer}.get(seg, seg) + ":" + off
+
+    def in_ds(self, o):
+        """XP01-DGROUP-Offset des Eingabemoduls für dieses Programm."""
+        return o - (self.inp[2] if o >= 0x1900 else self.inp[1])
+
+    def in_cs(self, o):
+        """XP01-CS-Offset des Eingabemoduls für dieses Programm."""
+        return o - (self.inp[3] if o < 0x09A1 else self.inp[4])
 
 
-XP01 = Prog("xp01", 0x350A, (0x307D, 0x6F, 0x7D, 0x81), ARENA, "1104:084E", "call")
+XP01 = Prog("xp01", 0x350A, (0x307D, 0x6F, 0x7D, 0x81), ARENA, "1104:084E", "call", 0x2975, 0x29C8, 0x1CF6,
+            (0x2EA0, 0))
 
 
 class Heap:
@@ -475,7 +515,11 @@ class Xp01Diff:
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
         # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
         self.stubs = {}
-        if prog is XP01:  # XP00: own stubs in xp00diff.py once its functions need them
+        if prog is not XP01:  # XP00: watchdog lets 1/100 s pass (no mouse/event script yet)
+            self.stub(prog.addr("29C8:1965"), self._watchdog_ticks)
+            self.stub("11E8:02A7", lambda: 0)  # video_enable/video_disable as below
+            self.stub("11E8:02B7", lambda: 0)
+        if prog is XP01:
             self.stub("29C8:1965", self._watchdog)
             # video_enable/video_disable (INT 10h/12h, BL=36h): screen on/off, no memory effect
             self.stub("10D7:02AB", lambda: 0)
@@ -505,6 +549,7 @@ class Xp01Diff:
         uc.emu_start(seg * 16 + off, SENTINEL[0] * 16 + SENTINEL[1], count=10_000_000)
 
     def stub(self, addr, fn):
+        addr = self.prog.addr(addr)
         sg, of = (int(x, 16) for x in addr.split(":"))
         lin = self.emu.seg(sg) * 16 + of
         self.stubs[lin] = fn
@@ -523,6 +568,12 @@ class Xp01Diff:
         uc.reg_write(UC_X86_REG_CS, ret_cs)
         uc.reg_write(UC_X86_REG_IP, ret_ip)
 
+    def _watchdog_ticks(self):
+        ds = self.emu.dgroup
+        t = self.prog.ticks
+        v = struct.unpack("<H", bytes(self.emu.uc.mem_read(ds * 16 + t, 2)))[0]
+        self.emu.write(ds, t, struct.pack("<H", (v + 1) & 0xFFFF))
+
     def _watchdog(self):
         ds = self.emu.dgroup
         v = struct.unpack("<H", bytes(self.emu.uc.mem_read(ds * 16 + 0x1CF6, 2)))[0]
@@ -531,8 +582,8 @@ class Xp01Diff:
         if n:  # click countdown: reaching 0 sets the left-press bit DS:0474 |= 10h
             self.emu.write(SCRATCH, CLICK_COUNT, struct.pack("<H", n - 1))
             if n == 1:
-                m = struct.unpack("<H", self.emu.read(ds, 0x0474, 2))[0]
-                self.emu.write(ds, 0x0474, struct.pack("<H", m | 0x10))
+                m = struct.unpack("<H", self.emu.read(ds, self.prog.in_ds(0x0474), 2))[0]
+                self.emu.write(ds, self.prog.in_ds(0x0474), struct.pack("<H", m | 0x10))
         i = struct.unpack("<H", self.emu.read(SCRATCH, EVENT_INDEX, 2))[0]
         if i < 16:  # event script: the current entry counts down, then moves/clicks and advances
             e = EVENT_SCRIPT + 8 * i
@@ -541,9 +592,9 @@ class Xp01Diff:
                 self.emu.write(SCRATCH, e, struct.pack("<H", delay - 1))
                 if delay == 1:
                     if bits & 0x8000:
-                        self.emu.write(ds, 0x0486, struct.pack("<hh", dx, dy))
-                        mv = struct.unpack("<H", self.emu.read(ds, 0x0396, 2))[0]
-                        self.emu.write(ds, 0x0396, struct.pack("<H", mv | 3))  # moved: zone test
+                        self.emu.write(ds, self.prog.in_ds(0x0486), struct.pack("<hh", dx, dy))
+                        mv = struct.unpack("<H", self.emu.read(ds, self.prog.in_ds(0x0396), 2))[0]
+                        self.emu.write(ds, self.prog.in_ds(0x0396), struct.pack("<H", mv | 3))  # moved: zone test
                     elif not bits & 0x1000:
                         p, mx, my, btn = struct.unpack("<HhhH", self.emu.read(SCRATCH, MOUSE_HW, 8))
                         mx = (mx + dx + 0x8000) % 0x10000 - 0x8000
@@ -555,16 +606,16 @@ class Xp01Diff:
                     elif bits & 0x4000:
                         self.emu.write(SCRATCH, MOUSE_HW + 6, struct.pack("<H", bits & 3))
                     else:
-                        m = struct.unpack("<H", self.emu.read(ds, 0x0474, 2))[0]
-                        self.emu.write(ds, 0x0474, struct.pack("<H", m | (bits & 0x1FFF)))
+                        m = struct.unpack("<H", self.emu.read(ds, self.prog.in_ds(0x0474), 2))[0]
+                        self.emu.write(ds, self.prog.in_ds(0x0474), struct.pack("<H", m | (bits & 0x1FFF)))
                     self.emu.write(SCRATCH, EVENT_INDEX, struct.pack("<H", i + 1))
                     code = b""
                     if bits & 0x1000:  # push ds; push 0; pop ds; pushf; call far [0024h]; pop ds
                         code += b"\x1E\x6A\x00\x1F\x9C\xFF\x1E\x24\x00\x1F"
                     if bits & 0x2000:  # timer slot 0 of the input module, as the timer interrupt would
-                        seg = self.emu.seg(0x2819)
+                        seg = self.emu.seg(self.prog.inp[0])
                         code += (b"\x1E\xB8" + struct.pack("<H", ds) + b"\x8E\xD8\x6A\x01\x9A" +
-                                 struct.pack("<HH", 0x0D10, seg) + b"\x83\xC4\x02\x1F")
+                                 struct.pack("<HH", self.prog.in_cs(0x0D10), seg) + b"\x83\xC4\x02\x1F")
                     if code:
                         self.emu.write(SCRATCH, TRAMPOLINE, code + b"\xCB")
                         lin = SCRATCH * 16 + TRAMPOLINE  # Unicorn keeps translated code cached
@@ -704,6 +755,8 @@ class Xp01Diff:
         r_orig = []
         cmd = [PROBE, self.prog.probe, src, dst]
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]
+        # shared modules are named by their XP01 address (2975, 29C8); other programs translate
+        calls = [(self.prog.addr(c[0]),) + tuple(c[1:]) if c[0][0] in "0123456789" else c for c in calls]
         for i, c in enumerate(calls):
             addr, args = c[0], c[1]
             seg, off = (int(x, 16) for x in addr.split(":")) if addr[0] in "0123456789" else (0, 0)
@@ -721,7 +774,7 @@ class Xp01Diff:
                 from unicorn.x86_const import UC_X86_REG_DI
                 regs = dict(zip((UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
                                  UC_X86_REG_ES, UC_X86_REG_DI), [a & 0xFFFF for a in args]))
-                ax, _ = self.emu.call_far(self.emu.seg(0x2975), 0x0006, [], regs=regs)
+                ax, _ = self.emu.call_far(self.emu.seg(self.prog.psm), 0x0006, [], regs=regs)
                 dx = self.emu.uc.reg_read(UC_X86_REG_CX)  # result: CX:AX
             elif addr == "HWTIME:0000":  # device time += ticks (lo, hi); IRQs at the block ends
                 sb = self.hw.sb
@@ -732,7 +785,7 @@ class Xp01Diff:
                 sb.run_until(target)
                 ax, dx = 0, 0
             elif addr == "MUSTICK:0000":  # MUS timer routine (CS = module segment from stub 021C)
-                mseg = struct.unpack("<H", self.emu.read(self.emu.seg(0x2975), 0x021F, 2))[0]
+                mseg = struct.unpack("<H", self.emu.read(self.emu.seg(self.prog.psm), 0x021F, 2))[0]
                 ax, dx = self.emu.call_far(mseg, 0x0A71, [])
             elif addr == "KEY:0000":  # keyboard IRQ: scancode, BIOS word
                 self.scancode = args[0] & 0xFF
@@ -778,7 +831,7 @@ class Xp01Diff:
         r_port = r_port[:len(r_orig)]
         masks = [m if r_orig[i] != -1 else FATAL_MASK for i, m in enumerate(masks[:len(r_orig)])]
         diff = []
-        skip = SKIP + list(self.skip_extra)
+        skip = self.prog.skip + list(self.skip_extra)
         for a in range(0, MEM, 4096):
             if any(lo <= a and a + 4096 <= hi for lo, hi in skip):
                 continue

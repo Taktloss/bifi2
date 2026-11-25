@@ -3,20 +3,33 @@
 
 Maus über das INT-33h-Modell des Prüfstands (MOUSE-Aufrufe), Tastatur über echte IRQ-1-
 Aufrufe (KEY: Scancode + BIOS-Wort, BIOS-Stub F000:0100). Zeigerformen, Bilder und
-Hintergrundpuffer werden im Testspeicher aufgebaut."""
+Hintergrundpuffer werden im Testspeicher aufgebaut.
+
+Mit --xp00 gegen XP00 1888 (= 2819 ab 00C0; Adressen über Prog.addr/in_ds). Dort fehlen
+cursor_set_pos 0000, key_translate 09A1 und zone_remove_checked 09B0; die Schritte mit den
+XP01-Modulen 2C3C/1B7E entfallen."""
 import random
 import struct
 import sys
 
 from xp01diff import Xp01Diff, SCRATCH, MOUSE_HW
 
+XP00 = "--xp00" in sys.argv
+if XP00:
+    sys.argv.remove("--xp00")
+
 
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 21)
-    d = Xp01Diff()
+    if XP00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     ds = e.dgroup
+    X = d.prog.in_ds  # XP01 DGROUP offset of the input module → this program
     # BIOS data area keyboard ring, mouse vector + hardware
     e.write(0x40, 0x1A, struct.pack("<HH", 0x1E, 0x1E))
     e.write(0x40, 0x80, struct.pack("<HH", 0x1E, 0x3E))
@@ -49,13 +62,14 @@ def main():
     src = e.alloc(0x40)
     bg = e.alloc(0x400), e.alloc(0x400)
     zones = e.alloc(0x200)
-    e.write(ds, 0x454, struct.pack("<HH", 0, game))
-    e.write(ds, 0x45A, struct.pack("<HHHH", 0, bg[0], 0, bg[1]))
-    e.write(ds, 0x3D4, shape(0))            # built-in 0
-    e.write(ds, 0x3D4 + 0x40, shape(0x20))  # built-in 40h (wait shape)
+    e.write(ds, X(0x454), struct.pack("<HH", 0, game))
+    e.write(ds, X(0x45A), struct.pack("<HHHH", 0, bg[0], 0, bg[1]))
+    e.write(ds, X(0x3D4), shape(0))            # built-in 0
+    e.write(ds, X(0x3D4 + 0x40), shape(0x20))  # built-in 40h (wait shape)
     back = e.alloc(64000 + 16)  # engine buffer: descriptor {w, h, far pixels} + pixels
     e.write(back, 0, struct.pack("<HHHH", 320, 200, 8, back) + bytes(rng.randrange(256) for _ in range(64000)))
-    e.write(ds, 0x1D24, struct.pack("<HH", 0, back))
+    if not XP00:
+        e.write(ds, 0x1D24, struct.pack("<HH", 0, back))
     keymap = e.alloc(16)
     e.write(keymap, 0, bytes([0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x39, 0x1C, 0x2A, 0x36]))
     for i in range(16):  # zones {next, flags, shapes, x, y, w, h, code}
@@ -101,13 +115,13 @@ def main():
                 calls.append(("2819:0B2A", [rng.randrange(0, 320), rng.randrange(0, 200),
                                             rng.randrange(1, 80), rng.randrange(1, 60)], 0xFFFF))
             elif op < 0.76:
-                calls.append(("POKE:0000", [ds, 0x3C6, rng.choice([0, 0x40, 0x80, 0xA0, 0xC0, 0xE0, 0x100])]))
+                calls.append(("POKE:0000", [ds, X(0x3C6), rng.choice([0, 0x40, 0x80, 0xA0, 0xC0, 0xE0, 0x100])]))
                 if rng.random() < 0.3:
                     calls.append(("2819:1297", [], 0))
             elif op < 0.79:
                 s = shape(rng.choice(flagset))
                 e.write(src, 0, s)
-                dst = rng.choice([0x3D4, 0x3D4 + 0x40]) if rng.random() < 0.5 else None
+                dst = rng.choice([X(0x3D4), X(0x3D4 + 0x40)]) if rng.random() < 0.5 else None
                 calls.append(("2819:0BE0", [0, src] + ([dst, ds] if dst else [rng.randrange(8) * 32, game]), 0))
             elif op < 0.83:
                 calls.append((rng.choice(["2819:098D", "2819:0987", "2819:0843", "2819:07E9"]), [], 0xFFFF))
@@ -127,6 +141,11 @@ def main():
                 calls.append(("2819:0847", [], 0))
             else:
                 calls.append(("2819:0D10", [rng.choice([1, 3, 20, 60])], 0))
+        if XP00:  # functions XP00 does not have (same random sequence as for XP01)
+            calls = [c for c in calls if c[0] not in ("2819:0000", "2819:09A1", "2819:09B0")
+                     and not c[0].startswith(("2C3C:", "1B7E:"))]
+            if not calls:
+                continue
         d.check_seq(calls, "%d" % k)
     sys.exit(d.report())
 

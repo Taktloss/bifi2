@@ -3,7 +3,8 @@
 Anbindung 2975 (psm_dma_init/psm_dma_shutdown) und Dienstkette. Der Modulcode läuft im
 Emulator auf der nachgebildeten Hardware (tests/re/pchw.py), der Port auf core/pchw.
 Verglichen werden Speicher, Rückgaben und das Gerätelog (jeder Portzugriff, jede
-Unterbrechung). Doku: docs/modules/dma.md, docs/modules/pchw.md."""
+Unterbrechung). Mit --xp00 gegen XP00 (1AB4, Tonhüllen 1076). Doku: docs/modules/dma.md,
+docs/modules/pchw.md."""
 import os
 import random
 import struct
@@ -17,8 +18,25 @@ import plx  # noqa: E402
 DMA = {i: "2975:%04X" % (0x03DC + 5 * i) for i in range(25)}  # Stubs der DMA-Einsprünge
 BLOCK = 6927  # PIT-Takte je Puffer-IRQ: 128 Stereo-Werte bei 22050 Hz
 
+# XP00 (--xp00): sound wrappers 1076 and the flags DS:0098/009E/009C (XP01 − 214h)
+XP00_FN = {"1104:069C": "1076:065A", "1104:0798": "1076:0756", "1104:07E9": "1076:07A7",
+           "1104:080B": "1076:07C9", "1104:0837": "1076:07F5"}
+XP00_DS = {0x2AC: 0x98, 0x2B2: 0x9E, 0x2B0: 0x9C}
+XP00 = "--xp00" in sys.argv
+if XP00:
+    sys.argv.remove("--xp00")
+
+
+def S(addr):
+    return XP00_FN[addr] if XP00 else addr
+
+
 def main():
-    d = Xp01Diff()
+    if XP00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     d.stub("29C8:1958", lambda: 1)  # timer_is_installed
     d.stub("29C8:184F", lambda: 7)  # timer_calibrate (Messwert DOSBox-X)
@@ -124,7 +142,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
         e.write(dseg, 0, dma)
         e.write(museg, 0, mus)
         for o, v in ((0x2AC, 1), (0x2B2, 1), (0x2B0, 1)):  # Musik an, Treiber da, digital an
-            e.write(ds, o, struct.pack("<H", v))
+            e.write(ds, XP00_DS[o] if XP00 else o, struct.pack("<H", v))
         if sfx is not None:
             e.write(sseg, 0, sm8[sfx])
         if song is not None:
@@ -174,11 +192,18 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
             calls += [(DMA[18], [0], 0xFFFF), tick(2), sfx()]
         calls += [tick() for _ in range(40)] + shut
         d.check_seq(calls, "Geräusche gemischt %d" % k)
+    # 7b. über die Hüllen snd_play_sfx/snd_stop_sfx (1104:080B/0837 bzw. 1076:07C9/07F5), auch NULL
+    for k in range(3):
+        setup(sfx=rng.choice(short))
+        calls = list(start) + [(S("1104:080B"), [0, sseg, 0x1234, k], 0), tick(),
+                               (S("1104:080B"), [0, 0, 0, 1], 0), tick(), (S("1104:080B"), [0, sseg, 0, 0], 0)]
+        calls += [tick() for _ in range(10)] + [(S("1104:0837"), [], 0), tick(2)] + shut
+        d.check_seq(calls, "Geräusch über Hülle %d" % k)
     # 8. Musik mit Sample-Teil: Stückstart, MUS-Takte mit Rückruf 27C8, Mischen, Blende, Ende
     for k in range(6):
         song = k * 2 % len(heads)
         setup(song=song, sfx=rng.choice(short))
-        calls = list(start) + [("1104:069C", [0, hseg, 0], 0)]
+        calls = list(start) + [(S("1104:069C"), [0, hseg, 0], 0)]
         for t in range(rng.randrange(40, 120)):
             calls.append(("MUSTICK:0000", [], 0))
             if t % 3 == 2:
@@ -186,8 +211,8 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
             if t == 30 and k % 2:
                 calls.append(sfx())
             if t == 60 and k % 3 == 0:
-                calls.append(("1104:0798", [8], 0))  # Blende
-        calls += [("1104:07E9", [], 0)] + [tick() for _ in range(6)] + shut
+                calls.append((S("1104:0798"), [8], 0))  # Blende
+        calls += [(S("1104:07E9"), [], 0)] + [tick() for _ in range(6)] + shut
         d.check_seq(calls, "Stück %d mit Samples" % song)
     # 9. Stückende (Vorspulen bis kurz davor: Ereignisse ohne Auslösung, Endebefehl 20h 00h),
     #    Blende einzelner Samples (MUS-Einsprung 2), fehlendes Sample, Stück ohne Samples
@@ -202,7 +227,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
         if k == 3:  # Sample 1 fehlt in der Tabelle
             calls.append(("POKE:0000", [hseg, 0x18, 0]))
             calls.append(("POKE:0000", [hseg, 0x1A, 0]))
-        calls.append(("1104:069C", [0, hseg, 0], 0))
+        calls.append((S("1104:069C"), [0, hseg, 0], 0))
         if k != 4:
             calls.append((mus_stub(14), [max(1, n - rng.choice([2, 4, 8, 16])), 0], 0))
         for t in range(150):
@@ -216,7 +241,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
         calls += [tick() for _ in range(6)] + shut
         d.check_seq(calls, "Ende Stück %d, Fall %d" % (song, k))
     setup(song=0)
-    calls = list(start) + [("1104:069C", [0, pseg, 0], 0)]  # PLX ohne Sample-Teil
+    calls = list(start) + [(S("1104:069C"), [0, pseg, 0], 0)]  # PLX ohne Sample-Teil
     calls += [("MUSTICK:0000", [], 0) for _ in range(20)] + [tick(2)] + shut
     d.check_seq(calls, "Stück ohne Samples")
 
@@ -240,7 +265,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
             calls += [("POKE:0000", [sseg, 4, 0xFF00]), ("POKE:0000", [sseg, 0x0A, lin & 0xFFFF]),
                       ("POKE:0000", [sseg, 0x0C, lin >> 16])]
         if k == 5:
-            calls.append(("1104:069C", [0, hseg, 0], 0))
+            calls.append((S("1104:069C"), [0, hseg, 0], 0))
             calls += [("MUSTICK:0000", [], 0) for _ in range(10)]
         calls.append(sfx(rng.choice([0, 2])))
         for t in range(50):
@@ -264,7 +289,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
     d.check_seq(calls, "Periode > FFh")
     setup(song=3)
     calls = list(start) + [("POKE:0000", [hseg, 0x18 + 2 * i, 0]) for i in range(14)]
-    calls += [("1104:069C", [0, hseg, 0], 0)]
+    calls += [(S("1104:069C"), [0, hseg, 0], 0)]
     for t in range(90):
         calls.append(("MUSTICK:0000", [], 0))
         if t % 3 == 2:

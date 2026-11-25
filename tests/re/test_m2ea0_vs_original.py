@@ -3,7 +3,7 @@
 dem ganzen Speicher: Bilder aus den Raumdaten, Ziele mit verschiedenen Zeilenlängen und
 Offsets (auch mit Umlauf am Segmentende). Danach synthetische Rohbilder (Typ 0/≥2) mit
 großen Maßen (Breite/Zeilen über 255, Bytezähler des Originals), Quelle nahe am Segmentende
-und weit beschnittenen Positionen."""
+und weit beschnittenen Positionen. Mit --xp00 gegen XP00 14EB."""
 import random
 import sys
 
@@ -12,10 +12,17 @@ from test_sprite_vs_original import room_sprites
 
 
 def main():
+    xp00 = "--xp00" in sys.argv  # gegen XP00 14EB (= 2EA0 − 2, vom Prüfstand umgesetzt)
+    if xp00:
+        sys.argv.remove("--xp00")
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 7)
     sprites = [s for s in room_sprites() if len(s) >= 8 and len(s) < 0x8000]
-    d = Xp01Diff()
+    if xp00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     target = e.alloc(0x10000)
     spr = e.alloc(0x10000)

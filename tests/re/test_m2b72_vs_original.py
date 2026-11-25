@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Differenztest XP01 2B72 (Zeichenfläche) auf dem ganzen Speicher: Zustand im Codesegment
-(CS:02EE/02F2/02F4), Ziel Puffer im Speicher oder Bildschirm A000."""
+(CS:02EE/02F2/02F4), Ziel Puffer im Speicher oder Bildschirm A000. Mit --xp00 gegen XP00 19D4."""
 import random
 import sys
 
@@ -8,9 +8,16 @@ from xp01diff import Xp01Diff
 
 
 def main():
+    xp00 = "--xp00" in sys.argv  # gegen XP00 19D4 (nur 0008/0048/0082/010A/0224 vorhanden)
+    if xp00:
+        sys.argv.remove("--xp00")
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
-    d = Xp01Diff()
+    if xp00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     buf = e.alloc(0x10000)
     img = e.alloc(0x3000)
@@ -35,13 +42,15 @@ def main():
             x = rng.randrange(0, sw - w)
             y = rng.randrange(0, sh - h)
             c = rng.randrange(256)
-            op = rng.choice(["0008", "0048", "0082", "00D2", "010A", "0140", "0170", "019A", "01BA",
-                             "026A"])
+            op = rng.choice(["0008", "0048", "0082", "010A"] if xp00 else
+                            ["0008", "0048", "0082", "00D2", "010A", "0140", "0170", "019A", "01BA", "026A"])
             if op == "0008":
                 a = [x, y, w, h, 0, out]
             elif op == "0048":
                 a = [x, y, 0, img] if x + iw <= sw and y + ih <= sh else [x, y, w, h, c]
                 op = op if len(a) == 4 else "00D2"
+                if xp00 and len(a) != 4:
+                    continue
             elif op == "0082":
                 sx, sy = rng.randrange(0, iw - 1), rng.randrange(0, ih - 1)
                 a = [x, y, 0, img, sx, sy, min(w, iw - sx), min(h, ih - sy)]

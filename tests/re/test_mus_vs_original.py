@@ -2,7 +2,7 @@
 """Differenztest MUS-Modul (PSMDRV.DAT Modul 5) und Anbindung 2975 (psm_mus_init, Dienstkette):
 der Modulcode läuft im Emulator, der Port arbeitet auf demselben Modulspeicher. Verglichen
 werden Speicher, Rückgaben und das Gerätelog (OPL-Schreibzugriffe, Timer-Treiber-API).
-Doku: docs/modules/sound.md. Daten: re/private/extract (lokal, nicht im Repo)."""
+Mit --xp00 gegen XP00 (Anbindung 1AB4, Timerkern 1B07). Doku: docs/modules/sound.md. Daten: re/private/extract (lokal, nicht im Repo)."""
 import os
 import random
 import struct
@@ -23,8 +23,15 @@ MASK = {0: 0xFFFF, 1: 0, 2: 0xFFFF, 3: 0xFFFF, 4: 0xFFFF, 5: 0xFFFF, 6: FULL, 7:
 
 
 def main():
+    xp00 = "--xp00" in sys.argv
+    if xp00:
+        sys.argv.remove("--xp00")
     rng = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 5)
-    d = Xp01Diff()
+    if xp00:  # same module against XP00 (1AB4/1B07, translated by the harness)
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     uc = e.uc
     # Timer-Treiber des Originals (29C8) wie im Port: nicht ausgeführt, nur protokolliert

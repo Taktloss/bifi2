@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Differenztest XP01 1DE4 (Bildeffekte) auf dem ganzen Speicher: Graustufen, Mosaik,
-verschränkte Bänder, Rechteck-Hilfen, Interpolation."""
+verschränkte Bänder, Rechteck-Hilfen, Interpolation. Mit --xp00 nur die in XP00 vorhandenen
+1215:004C (Interpolation) und 1215:009E (Spannenbild) = XP01 1DE4:004E/00A0."""
 import random
 import sys
 
@@ -8,9 +9,16 @@ from xp01diff import Xp01Diff
 
 
 def main():
+    xp00 = "--xp00" in sys.argv
+    if xp00:
+        sys.argv.remove("--xp00")
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 150
     rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 9)
-    d = Xp01Diff()
+    if xp00:
+        from xp00diff import Xp00Diff
+        d = Xp00Diff()
+    else:
+        d = Xp01Diff()
     e = d.emu
     a, b = e.alloc(0x10000), e.alloc(0x10000)
     pal = e.alloc(0x300)
@@ -23,7 +31,7 @@ def main():
         e.write(pal, 0, bytes(rng.randrange(64) if rng.random() < 0.95 else rng.randrange(256)
                               for _ in range(0x300)))
         e.write(desc, 0, bytes([iw & 255, iw >> 8, ih & 255, ih >> 8, 4, 0, a & 255, a >> 8]))
-        op = rng.choice(["004E", "00A0", "00D7", "0123", "0158", "01B7", "0258", "0289", "02EA"])
+        op = rng.choice(["004E", "00A0"] if xp00 else ["004E", "00A0", "00D7", "0123", "0158", "01B7", "0258", "0289", "02EA"])
         w = rng.randrange(1, min(iw, 60) + 1)
         h = rng.randrange(1, min(ih, 50) + 1)
         x, y = rng.randrange(0, iw - w + 1), rng.randrange(0, ih - h + 1)
