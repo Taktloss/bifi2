@@ -81,6 +81,16 @@ cmake --build build && tests/re/run_all.sh
 | `test_lift_vs_original.py` | `2715:0007/0079/0087`, `19B6:1820` | `engine/m2715.cpp` | Aufzugsknöpfe mit gültigen/ungültigen Zielen; 201 Fälle, 0 Abweichungen. `room36_main` über den Engine-Lauf geprüft (Fahrt E → 3) |
 | `test_p2l_vs_original.py` | `1E5C`, `1000:02F2` | `engine/m1e5c.cpp`, `m1000.cpp` | Samples, Musikstücke, Abbruchpfade |
 
+### Raumtests und Abdeckung
+Raummodule laufen über `tests/re/roomtest.py` (Raum laden, Zeiger setzen, zufällige Folgen aus
+Aktionen, Dialog- und ANI-Ereignissen). Die Zweigabdeckung misst `tests/re/cov.py` auf einer
+Liste von `tools/re/listing.py`, Aufruf aus `tests/re`:
+
+```
+python3 ../../tools/re/listing.py 2624:0000 400 > /tmp/l.txt
+BIFI_PROBE=../../build/bifi_probe python3 cov.py /tmp/l.txt:2624:0007:0542 test_room25_vs_original 1 500
+```
+
 ### Allgemeiner Prüfstand für Engine-Funktionen (`tests/re/xp01diff.py`)
 Original (Unicorn) und Port (`bifi_probe call …`) laufen auf **demselben Speicherabbild**
 (XP01 geladen wie DOSBox); nach jedem Aufruf bzw. jeder Aufruffolge wird der **gesamte
