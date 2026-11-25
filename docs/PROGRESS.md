@@ -259,6 +259,7 @@
   - Raum 9 (`22C1`): Aktionen/Dialog 508 Fälle, 0 Abw.; Palettenflackern im Betreten-Handler nur per Codelesen (UNVERIFIED).
   - Raum 1 (`207A`, Zwischenszene): 406 Fälle, 0 Abw.
   - Abspann `1D84:0008` (`docs/modules/outro.md`): 8 Fälle mit echten Daten, 0 Abw.; `palette_fade_out` im 1B7E-Test.
+  - Spielstand/Optionen `1EE6` (alle 8 Funktionen, Raum 91 = `savegame_restore`): 200 Fälle, 0 Abw.
   - Labyrinth `2746` (Zellen 40–90 außer 41/46): 401 Fälle, 0 Abw.
   - Zelle 41 (`2776`): 404 Fälle, 0 Abw.; Zelle 46 (`27A9`): 301 Fälle, 0 Abw.
   - Räume 2 (`209A`) und 3 (`20A7`): je 202 Fälle, 0 Abw.; Fahrstuhlszenen 6, 13, 39 (`2187`, `23FA`, `272B`): ANI je ~300 Fälle, 0 Abw.
@@ -275,8 +276,8 @@
 - Nutzer-Rückmeldung: Der Abbruch „far call … 1FE3:083A“ war der fehlende Gehe-Handler. Er ist jetzt portiert.
 
 ### Nächste Schritte
-1. Raum 91 (`1EE6:0523`, Spielstand laden).
-2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
+1. Alle Raumhandler der Raumtabelle sind portiert außer `1060:04BF` (Räume 0, 37, 38 → `xp01_main`).
+2. `xp01_main` (1060:000A) mit `04BF/054A/05A3` (ruft `savegame_load_all`/`cfg_write`, portiert), Optionsmenü `1C5E` (ruft `savegame_save`/`savegame_goto_loaded`/`mouse_speed_apply`) (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).
 4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
 5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

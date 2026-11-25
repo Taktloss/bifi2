@@ -52,6 +52,7 @@ class Dos:
 
     def reset(self):
         self.files = {}
+        self.vfiles = {}  # files written during this sequence (port: user directory of the probe)
         self.dta = (0x0814, 0x80)
         self.err = 0
 
@@ -107,17 +108,24 @@ class Dos:
             free = [h for h in range(5, 20) if h not in self.files]
             if not free:
                 fail(4)
-            elif ah == 0x3D and not os.path.isfile(path):
+            elif ah == 0x3D and path not in self.vfiles and not os.path.isfile(path):
                 fail(2)
             else:
-                data = bytearray(open(path, "rb").read()) if ah == 0x3D else bytearray()
-                self.files[free[0]] = [path, data, 0]
+                if ah == 0x3C:
+                    data = bytearray()
+                elif path in self.vfiles:
+                    data = bytearray(self.vfiles[path])
+                else:
+                    data = bytearray(open(path, "rb").read())
+                self.files[free[0]] = [path, data, 0, ah == 0x3C]
                 out[UC_X86_REG_AX] = free[0]
         elif ah == 0x3E:
             if bx not in self.files:
                 fail(6)
             else:
-                del self.files[bx]
+                f = self.files.pop(bx)
+                if f[3]:  # written: kept for later opens in this sequence
+                    self.vfiles[f[0]] = bytes(f[1])
         elif ah == 0x3F:
             if bx not in self.files:
                 fail(6)
@@ -127,6 +135,21 @@ class Dos:
                 emu.uc.mem_write(ds * 16 + dx, chunk)
                 f[2] += len(chunk)
                 out[UC_X86_REG_AX] = len(chunk)
+        elif ah == 0x40:  # write CX bytes from DS:DX (CX = 0: truncate), as core/dos.cpp
+            if bx not in self.files:
+                fail(6)
+            else:
+                f = self.files[bx]
+                if cx == 0:
+                    del f[1][f[2]:]
+                else:
+                    chunk = bytes(emu.uc.mem_read(ds * 16 + dx, cx))
+                    if len(f[1]) < f[2] + cx:
+                        f[1].extend(bytes(f[2] + cx - len(f[1])))
+                    f[1][f[2]:f[2] + cx] = chunk
+                    f[2] += cx
+                f[3] = True
+                out[UC_X86_REG_AX] = cx
         elif ah == 0x42:
             if bx not in self.files:
                 fail(6)
@@ -140,13 +163,14 @@ class Dos:
                 out[UC_X86_REG_AX], out[UC_X86_REG_DX] = f[2] & 0xFFFF, f[2] >> 16
         elif ah == 0x4E:
             path = self._path(emu, ds, dx)
-            if not os.path.isfile(path):
+            if path not in self.vfiles and not os.path.isfile(path):
                 fail(18)
             else:
                 seg, off = self.dta
                 ent = bytearray(43)
                 ent[0x15] = 0x20
-                struct.pack_into("<I", ent, 0x1A, os.path.getsize(path))
+                size = len(self.vfiles[path]) if path in self.vfiles else os.path.getsize(path)
+                struct.pack_into("<I", ent, 0x1A, size)
                 name = os.path.basename(path).upper().encode()[:12]
                 ent[0x1E:0x1E + len(name)] = name
                 emu.uc.mem_write(seg * 16 + off, bytes(ent))

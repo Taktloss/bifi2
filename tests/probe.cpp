@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <unistd.h>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -204,12 +205,21 @@ int probe_call(int argc, char** argv)
         f.read(reinterpret_cast<char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
         f.read(reinterpret_cast<char*>(dac.data()), dac.size()); // VGA DAC after the memory
     }
+    struct TempDir {
+        std::filesystem::path path;
+        TempDir& operator=(std::filesystem::path p) { path = std::move(p); return *this; }
+        ~TempDir() { std::error_code ec; if (!path.empty()) std::filesystem::remove_all(path, ec); }
+    } user_dir;
     std::unique_ptr<bifi::core::Vfs> vfs;
     std::unique_ptr<bifi::core::Dos> dos;
     if (const char* data = std::getenv("BIFI_DATA")) {
         auto pak = std::make_shared<const bifi::data::PakArchive>(
             bifi::data::PakArchive::open(std::filesystem::path(data) / "BIFI.PAK"));
-        vfs = std::make_unique<bifi::core::Vfs>(pak, std::filesystem::temp_directory_path() / "bifi_probe_user");
+        // Own, empty user directory per run (files the game writes; the test bench keeps them
+        // only for one call sequence as well), removed at exit.
+        user_dir = std::filesystem::temp_directory_path() / ("bifi_probe_user_" + std::to_string(::getpid()));
+        std::filesystem::remove_all(user_dir.path);
+        vfs = std::make_unique<bifi::core::Vfs>(pak, user_dir.path);
         dos = std::make_unique<bifi::core::Dos>(mem, *vfs);
     }
     bifi::engine::Xp01 x(mem, dos.get());

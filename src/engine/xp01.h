@@ -406,6 +406,17 @@ public:
     void maze_room_main();                                                // 2746:0226
     void room79_dialog_event(std::uint16_t type, std::uint16_t a);        // 2746:02DE
 
+    // ---- 1EE6: savegame and options file (docs/formats/savegame.md) ----
+    FarPtr savegame_buffer() const;                                       // far segment 3374:0000
+    std::uint32_t cfg_checksum(FarPtr cfg);                               // 1EE6:000E (near)
+    void savegame_load_all();                                             // 1EE6:0079
+    void savegame_write();                                                // 1EE6:023F (near)
+    void cfg_write();                                                     // 1EE6:0371
+    void savegame_save();                                                 // 1EE6:0444
+    void savegame_goto_loaded();                                          // 1EE6:050F
+    void savegame_restore();                                              // 1EE6:0523 (room 91)
+    void mouse_speed_apply();                                             // 1EE6:05D3
+
     // ---- 2776 / 27A9: maze cells 41 and 46 (docs/modules/rooms/room41.md) ----
     std::uint16_t room41_act(std::uint16_t addr);                         // 2776:0002, 0012
     void room41_main();                                                   // 2776:0022

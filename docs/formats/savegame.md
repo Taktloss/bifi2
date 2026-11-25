@@ -19,8 +19,8 @@ Puffer = Far-Segment `3374:0000` (wird vor dem Laden genullt).
 | 000 | 8 Byte | `"BiFiSAV\0"` (Wörter 6942 6946 4153 0056) |
 | 008 | uint16 | `DS:17E4` (UNVERIFIED Bedeutung, auch in CFG) |
 | 00A | uint32 | Seed = BIOS-Ticks beim Speichern |
-| 00E | int32 | Summe: `rnd_range(1, 0xFFFE)` (nach `rnd_seed(Seed)`) + Σ vorzeichenbehaftete Wörter 014…D13 |
-| 012 | uint16 | XOR: zweites `rnd_range(1, 0xFFFE)` ^ alle Wörter 014…D13 |
+| 00E | int32 | Summe: `rnd_range(1, 0xFFFE)` (nach `rnd_seed(Seed)`) + Σ vorzeichenbehaftete Wörter 014…D1C (685h Wörter, s. u.) |
+| 012 | uint16 | XOR: zweites `rnd_range(1, 0xFFFE)` ^ alle Wörter 014…D1C |
 | 014 | 0x4E | `DS:2B98…2BE5` Spielvariablen |
 | 062 | 0xB80 | `DS:2018…2B97` Raumzustände (92 × 32 Byte, Raum n bei `2018 + 32n`) |
 | BE2 | 8 | `DS:2010…2017` Raumverlauf (Zähler + Raumnummern) |
@@ -30,6 +30,11 @@ Puffer = Far-Segment `3374:0000` (wird vor dem Laden genullt).
 
 Prüfung beim Laden: Kennung, Summe und XOR müssen stimmen, sonst Abbruch mit Meldung
 `DS:17E6`. Die Summe nutzt `cwd` (Vorzeichenerweiterung) je Wort.
+**Original-Eigenheit:** Beide Schleifen (`1EE6:02F1`, `01CB`) laufen über 685h Wörter ab +14h,
+also bis +D1Dh – 9 Byte über das Dateiende (D15h) hinaus in den Speicher hinter dem Puffer
+`3374:0D15…0D1D`. Datei und Prüfsumme passen also nur zusammen, solange diese 9 Byte zwischen
+Speichern und Laden gleich bleiben (der Puffer wird vor dem Laden nur über D15h Byte genullt).
+Der Port liest dieselben Bytes (Differenztest mit verändertem Speicher dahinter: beide brechen ab).
 Vor dem Speichern (`1EE6:0444`) wird der aktuelle Raum (`DS:200E`) per `1F48:0611`
 gesichert und auf den Verlauf gelegt; nach dem Laden (`1EE6:0523`) wird der oberste
 Verlaufseintrag zum Zielraum (`DS:200C`), `DS:200A = -1`.
@@ -37,6 +42,10 @@ Ablauf beim Laden aus dem Optionsmenü: `savegame_goto_loaded` (`1EE6:050F`) set
 `DS:200C = 0x5B` (91); der Eintrag 91 der Raumtabelle hat `savegame_restore`
 (`1EE6:0523`) als Raumhandler, d. h. das Laden läuft als „Pseudoraum“ über die
 Hauptschleife.
+
+Port: `src/engine/m1ee6.cpp` (alle Funktionen des Moduls), Test `tests/re/test_savegame_vs_original.py`.
+`savegame_write` (`023F`) und `cfg_checksum` (`000E`) sind near; `savegame_save` setzt `DS:180E`
+und `DS:1810` (Spielstand vorhanden) und schreibt sofort. `cfg_write` nur bei `DS:1F2E ≠ 0`.
 
 ## SAVEGAME.CFG (0x1D = 29 Byte)
 | Offset | Typ | Inhalt |

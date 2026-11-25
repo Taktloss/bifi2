@@ -457,6 +457,14 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2746:01FE"] = [this](const auto&) { maze_init(); return 0u; };
     p["2746:0226"] = [this](const auto&) { maze_room_main(); return 0u; };
     p["2746:02DE"] = [this](const auto& a) { room79_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["1EE6:000E"] = [this](const auto& a) { return cfg_checksum(fp(a, 0)); };
+    p["1EE6:0079"] = [this](const auto&) { savegame_load_all(); return 0u; };
+    p["1EE6:023F"] = [this](const auto&) { savegame_write(); return 0u; };
+    p["1EE6:0371"] = [this](const auto&) { cfg_write(); return 0u; };
+    p["1EE6:0444"] = [this](const auto&) { savegame_save(); return 0u; };
+    p["1EE6:050F"] = [this](const auto&) { savegame_goto_loaded(); return 0u; };
+    p["1EE6:0523"] = [this](const auto&) { savegame_restore(); return 0u; };
+    p["1EE6:05D3"] = [this](const auto&) { mouse_speed_apply(); return 0u; };
     p["1B7E:0A70"] = [this](const auto&) { palette_fade_out(); return 0u; };
     p["1D84:0008"] = [this](const auto&) { outro_play(); return 0u; };
     p["2776:0002"] = [this](const auto&) { return static_cast<std::uint32_t>(room41_act(0x0002)); };

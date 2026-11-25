@@ -78,6 +78,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room41_vs_original.py` | `2776:0002`, `0012`, `01C0` | `engine/m2776.cpp` | Labyrinthzelle 41 (Wächter) über `roomtest.py`; 404 Fälle, 0 Abweichungen; alles außer `room41_main` abgedeckt |
 | `test_room46_vs_original.py` | `27A9:0005`, `004A`, `0192` | `engine/m2776.cpp` | Labyrinthzelle 46 (Gitter) über `roomtest.py`; 301 Fälle, 0 Abweichungen; alles außer `room46_main` abgedeckt |
 | `test_outro_vs_original.py` | `1D84:0008` | `engine/m1d84.cpp` | Abspann mit echten Daten (Raum 1 geladen/entladen, PSMP2L offen); Ende über Druckbit `DS:0474` oder Klick-Countdown `SCRATCH:0F18`; 8 Fälle, 0 Abweichungen; alles außer der unerreichbaren Begrenzung `t > 100h` abgedeckt |
+| `test_savegame_vs_original.py` | `1EE6:000E…05D3` | `engine/m1ee6.cpp` | Spielstand/Optionen: speichern, verändern, laden (Datei-Overlay des Prüfstands), verfälschter Speicher hinter dem Puffer → `fatal_exit`, Mausgeschwindigkeit, Prüfsumme; 200 Fälle, 0 Abweichungen. Nicht erreicht: DOS-Fehler beim Schreiben, SAV mit falscher Größe |
 | `test_room22_vs_original.py` | `256B:000A…0289`, `02A5`, `0379` | `engine/m256b.cpp` | Raum 22 über `roomtest.py`; 503 Fälle, 0 Abweichungen. Abdeckung: alles außer `room22_main` |
 | `test_room25_vs_original.py` | `2624:0007…013C`, `0157`, `0281`, `032D` | `engine/m2624.cpp` | Raum 25 über `roomtest.py`; 504 Fälle, 0 Abweichungen. Abdeckung: alles außer `room25_main` und den Zweigen Typ 8 mit Treffer (`03B5`, `03CC`) und Typ 9 ohne Änderung (`041A`) |
 | `test_room26_vs_original.py` | `267B:0003…006A`, `015B`, `01FE`, `1284:0001…029A` | `engine/m267b.cpp`, `engine/m1284.cpp` | Raum 26 und Rolltext über `roomtest.py` (`roll_build` einmal, Rückruf Phase 0/1, `roll_seek`/`roll_draw`); 402 Fälle, 0 Abweichungen. Abdeckung: alles außer `room26_main`, Pausenmarke `*` und leere Texttabelle |
@@ -114,6 +115,9 @@ Warte-Stubs in beiden (gleich in `tests/probe.cpp`): Watchdog `29C8:1965` = `DS:
 (`xp01diff.CLICK_COUNT`): ungleich 0 → jeder Watchdog-Aufruf zählt herunter, bei 0 wird
 `DS:0474 |= 10h` (Druckbit links, sonst vom Maus-Rückruf) – Eingabe mitten in einer Warteschleife.
 Ein `fatal_exit` innerhalb eines Aufrufs wird als solcher gemeldet (nicht als Befehlsgrenze).
+**Geschriebene Dateien**: INT 21h/3Ch/40h/3Eh legen Dateien in einem Overlay ab, das für die
+übrigen Aufrufe derselben Folge gilt (Öffnen, Suchen); das Prüfprogramm schreibt in ein eigenes,
+leeres Benutzerverzeichnis je Lauf (`/tmp/bifi_probe_user_<pid>`, wird gelöscht).
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne
