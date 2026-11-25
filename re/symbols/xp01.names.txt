@@ -444,13 +444,14 @@
 2975:0060  psm_link_module        # near; Modulkopf prüfen (5 Wörter + "NS"), relozieren, Stubs patchen
 2975:00F6  psm_unlink_stubs       # near; Stubs wieder auf 2975:0110
 2975:0110  psm_stub_null          long __cdecl16far psm_stub_null(void)  # 0
-2975:017C  psm_snd_init           int __cdecl16far psm_snd_init(void *module, ...)  # UNVERIFIED Parameter
+2975:0006  psm_service            # Dienstkette: BX = 0 eintragen, 1 austragen, sonst an den Kopf-Handler; Ende 2975:005F (retf)
+2975:0194  psm_snd_init           int __cdecl16far psm_snd_init(void *module, ...)  # UNVERIFIED Parameter; davor (017C) Importtabelle der Stubs
 2975:01E5  psm_snd_shutdown       void __cdecl16far psm_snd_shutdown(void)
-2975:0267  psm_mus_init           int __cdecl16far psm_mus_init(void *module, ...)
+2975:0283  psm_mus_init           int __cdecl16far psm_mus_init(void *module, int port)  # davor (0267) Importtabelle; CS:0210 = DS nach dem Einbinden (= 2975-Segment)
 2975:02D4  psm_mus_shutdown       void __cdecl16far psm_mus_shutdown(void)
-2975:0348  psm_dtc_init           int __cdecl16far psm_dtc_init(void *module, ...)  # Stubs DTC 2975:0302
+2975:0358  psm_dtc_init           int __cdecl16far psm_dtc_init(void *module, ...)  # Stubs DTC 2975:0302
 2975:03A9  psm_dtc_shutdown       void __cdecl16far psm_dtc_shutdown(void)
-2975:0459  psm_dma_init           int __cdecl16far psm_dma_init(void *module, ...)  # Stubs DMA 2975:03D2
+2975:0469  psm_dma_init           int __cdecl16far psm_dma_init(void *module, ...)  # Stubs DMA 2975:03D2
 2975:04BA  psm_dma_init2          # UNVERIFIED
 2975:050B  psm_dma_shutdown       void __cdecl16far psm_dma_shutdown(void)
 

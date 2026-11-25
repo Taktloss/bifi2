@@ -679,13 +679,37 @@ public:
     void snd_stop_music();                                                // 1104:07E9
     void snd_play_sfx(FarPtr sfx, std::uint16_t a2, std::uint16_t arg);   // 1104:080B (a2 unused)
     void snd_stop_sfx();                                                  // 1104:0837
-    // Driver stub 2975:<off> (sound driver modules from PSMDRV.DAT; port: platform sound).
-    // Without a loaded module every stub jumps to 2975:0110 "xor ax,ax; cdq; retf" (DX:AX 0).
-    std::function<std::uint32_t(std::uint16_t off, const std::vector<std::uint16_t>& args)> hw_sound;
-    std::uint32_t snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args)
-    {
-        return hw_sound ? hw_sound(off, args) : 0;
-    }
+    // Driver stub 2975:<off>: "jmp far" into a linked module (PSMDRV.DAT), otherwise
+    // 2975:0110 "xor ax,ax; cdq; retf" (DX:AX 0).
+    std::uint32_t snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args);
+
+    // ---- 2975: PSM driver linkage (docs/modules/sound.md) ----
+    // Registers of the register-based driver interfaces (service chain, callbacks).
+    struct DrvRegs {
+        std::uint16_t ax = 0, bx = 0, cx = 0, dx = 0, si = 0, di = 0, es = 0;
+    };
+    bool psm_link_module(FarPtr module, std::uint16_t stubs, std::uint16_t& ds_after); // 2975:0060
+    void psm_unlink_stubs(std::uint16_t stubs);                           // 2975:00F6
+    std::uint16_t psm_mus_init(FarPtr module, std::uint16_t port);        // 2975:0283
+    void psm_mus_shutdown();                                              // 2975:02D4
+    void psm_service(DrvRegs& r);                                         // 2975:0006
+    // Far call into a driver (callback, chain handler, timer routine): the module is identified
+    // by its header at seg:0000 (modules are aligned to a paragraph when linked).
+    void drv_far_call(FarPtr fn, DrvRegs& r);
+    // ---- PSMDRV module 5 "MUS 1.00" (src/engine/psm_mus.cpp), c = module segment ----
+    std::uint32_t mus_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args);
+    void mus_timer(std::uint16_t c);                                      // MUS 0A71
+    void mus_service(std::uint16_t c, DrvRegs& r);                        // MUS 0F21
+    // Hardware: OPL write (index port, register, value); the wait loops have no counterpart.
+    std::function<void(std::uint16_t port, std::uint8_t reg, std::uint8_t val)> hw_opl_write;
+    // ---- 29C8: driver API of the timer core, as used by the PSM drivers ----
+    std::uint16_t timer_is_installed();                                   // 29C8:1958
+    std::uint16_t timer_calibrate();                                      // 29C8:184F
+    void tdrv_set_stack(FarPtr stack);                                    // 29C8:11BE
+    void tdrv_set_periodic_stack(FarPtr cb, std::uint16_t ticks);         // 29C8:10EE
+    // Differential tests: driver API calls are logged instead of executed (kind 2 = 11BE,
+    // 3 = 10EE).
+    std::function<void(std::uint16_t kind, FarPtr p, std::uint16_t ax)> hw_tdrv_log;
 
     // ---- 173C / 1751: panel (verbs, inventory, status line) ----
     void panels_load();                                                   // 173C:0007

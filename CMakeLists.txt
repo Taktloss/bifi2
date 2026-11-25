@@ -111,10 +111,12 @@ add_library(bifi_engine STATIC
   src/engine/m26eb.cpp
   src/engine/m24f9.cpp
   src/engine/m2715.cpp
+  src/engine/m2975.cpp
+  src/engine/psm_mus.cpp
   src/engine/runner.cpp
 )
 target_include_directories(bifi_engine PUBLIC src)
-target_link_libraries(bifi_engine PUBLIC bifi_core bifi_gfx)
+target_link_libraries(bifi_engine PUBLIC bifi_core bifi_gfx nuked_opl3)
 bifi_warnings(bifi_engine)
 
 add_library(bifi_gfx STATIC

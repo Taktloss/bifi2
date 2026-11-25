@@ -234,6 +234,14 @@ int probe_call(int argc, char** argv)
     // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
     // pass (DS:1CF6 += 1); the retrace wait returns at once.
     x.test_stubs = true;
+    // Device log as in tests/re/xp01diff.py: 8-byte entries <kind, a, b, c>.
+    std::vector<std::uint16_t> devlog;
+    x.hw_opl_write = [&devlog](std::uint16_t port, std::uint8_t reg, std::uint8_t val) {
+        devlog.insert(devlog.end(), {1, port, reg, val});
+    };
+    x.hw_tdrv_log = [&devlog](std::uint16_t kind, bifi::core::FarPtr p, std::uint16_t ax) {
+        devlog.insert(devlog.end(), {kind, p.seg, p.off, ax});
+    };
     // Click countdown (scratch 9F00:0F18, also in xp01diff.py): when not 0, each watchdog call
     // decrements it; reaching 0 sets the left-press bit in DS:0474 (as the mouse callback does).
     x.hw_watchdog = [&x] {
@@ -312,6 +320,10 @@ int probe_call(int argc, char** argv)
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
     o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());
+    for (std::uint16_t v : devlog) {
+        const char le[2] = {static_cast<char>(v), static_cast<char>(v >> 8)};
+        o.write(le, 2);
+    }
     return 0;
 }
 

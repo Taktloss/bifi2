@@ -37,6 +37,8 @@ _SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
 # Emulator stack/scratch; 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
 # (not reproduced by the port, see src/engine/m2ea0.cpp).
 SKIP = [(0x90000, 0xA0000), (_SPR + 0xC2, _SPR + 0xD4)]
+OPL_PORTS = (0x388, 0x38A, 0x220, 0x222, 0x228)
+PIT_MEASURE = 456  # PIT ticks of the MUS measuring loop (as in src/engine/psm_mus.cpp)
 
 
 def _s16(v):
@@ -359,6 +361,12 @@ class Xp01Diff:
         self.dac = bytearray(768)
         self.dac_w = self.dac_r = 0
         self.retrace = 0
+        # Device log (compared with the probe's, appended after memory and DAC): 8-byte entries
+        # <kind, a, b, c>; kind 1 = OPL write (index port, register, value), 2/3 = timer driver
+        # API calls (tests stub 29C8:11BE/10EE and append them via devlog_add).
+        self.devlog = bytearray()
+        self.opl_index = {}
+        self.pit2_reads = 0
         self.emu.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
@@ -460,9 +468,18 @@ class Xp01Diff:
                         return ("jump", SCRATCH, TRAMPOLINE)
         return 0
 
+    def devlog_add(self, kind, a, b, c):
+        self.devlog += struct.pack("<4H", kind, a & 0xFFFF, b & 0xFFFF, c & 0xFFFF)
+
     def _in(self, uc, port, size, user):
         if port == 0x60:
             return self.scancode
+        if port in OPL_PORTS or port == 0x61:  # OPL status (wait loops), speaker control
+            return 0
+        if port == 0x42:  # PIT channel 2 after the MUS measuring loop: PIT_MEASURE ticks
+            v = (0x10000 - PIT_MEASURE) & 0xFFFF
+            self.pit2_reads += 1
+            return v & 0xFF if self.pit2_reads % 2 else v >> 8
         if port == 0x3DA:
             self.retrace ^= 8
             return self.retrace
@@ -481,6 +498,12 @@ class Xp01Diff:
             self.dac[self.dac_w % 768] = value & 0x3F
             self.dac_w = (self.dac_w + 1) % 768
         elif port == 0x20 and value == 0x20:  # EOI
+            pass
+        elif port in OPL_PORTS:
+            self.opl_index[port] = value & 0xFF
+        elif port - 1 in OPL_PORTS:
+            self.devlog_add(1, port - 1, self.opl_index.get(port - 1, 0), value & 0xFF)
+        elif port in (0x61, 0x42, 0x43):  # PIT channel 2 / speaker gate (MUS measuring loop)
             pass
         else:
             raise RuntimeError("OUT %04Xh, %02X" % (port, value))
@@ -528,6 +551,7 @@ class Xp01Diff:
         dst = os.path.join(self.tmp, "out.bin")
         open(src, "wb").write(before + bytes(self.dac))
         self.dos.reset()
+        self.devlog = bytearray()
         r_orig = []
         cmd = [PROBE, "call", src, dst]
         masks = [c[2] if len(c) > 2 else 0xFFFF for c in calls]
@@ -544,6 +568,15 @@ class Xp01Diff:
                 my = (my + _s16(args[1]) + 0x8000) % 0x10000 - 0x8000
                 self.emu.write(SCRATCH, MOUSE_HW, struct.pack("<HhhH", p, mx, my, args[2] & 0xFFFF))
                 ax, dx = 0, 0
+            elif addr == "SERVICE:0000":  # PSM service chain 2975:0006, args AX BX CX DX ES DI
+                from unicorn.x86_const import UC_X86_REG_DI
+                regs = dict(zip((UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
+                                 UC_X86_REG_ES, UC_X86_REG_DI), [a & 0xFFFF for a in args]))
+                ax, _ = self.emu.call_far(self.emu.seg(0x2975), 0x0006, [], regs=regs)
+                dx = self.emu.uc.reg_read(UC_X86_REG_CX)  # result: CX:AX
+            elif addr == "MUSTICK:0000":  # MUS timer routine (CS = module segment from stub 021C)
+                mseg = struct.unpack("<H", self.emu.read(self.emu.seg(0x2975), 0x021F, 2))[0]
+                ax, dx = self.emu.call_far(mseg, 0x0A71, [])
             elif addr == "KEY:0000":  # keyboard IRQ: scancode, BIOS word
                 self.scancode = args[0] & 0xFF
                 self.emu.write(SCRATCH, KEY_WORD, struct.pack("<H", args[1] & 0xFFFF))
@@ -568,7 +601,7 @@ class Xp01Diff:
                 masks[i] = FATAL_MASK
                 break
             r_orig.append((dx << 16) | ax)
-        after = self.emu.snapshot(MEM) + bytes(self.dac)
+        after = self.emu.snapshot(MEM) + bytes(self.dac) + bytes(self.devlog)
         env = dict(os.environ, BIFI_DATA=DATA)
         out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
         self.cases += 1
@@ -595,13 +628,22 @@ class Xp01Diff:
                 diff += [i for i in range(a, a + 4096)
                          if after[i] != mine[i] and not any(lo <= i < hi for lo, hi in SKIP)]
         mine_dac = mine[MEM:MEM + 768].ljust(768, b"\0")
-        if after[MEM:] != mine_dac:
+        log_bad = False
+        if after[MEM + 768:] != mine[MEM + 768:]:
+            a, m = after[MEM + 768:], mine[MEM + 768:]
+            i = next((k for k in range(0, min(len(a), len(m)), 8) if a[k:k + 8] != m[k:k + 8]), min(len(a), len(m)))
+            print("%s %s: Gerätelog weicht ab ab Eintrag %d (Original %d, Port %d Einträge): %s / %s" % (
+                calls[0][0], label, i // 8, len(a) // 8, len(m) // 8,
+                struct.unpack("<4H", a[i:i + 8]) if i < len(a) else "-",
+                struct.unpack("<4H", m[i:i + 8]) if i < len(m) else "-"))
+            log_bad = True
+        if after[MEM:MEM + 768] != mine_dac:
             bad = [i for i in range(768) if after[MEM + i] != mine_dac[i]]
             print("%s %s: DAC weicht ab ab Eintrag %d" % (calls[0][0], label, bad[0] // 3))
             diff.append(MEM + bad[0])
         bad_ret = [i for i in range(len(r_orig))
                    if (r_orig[i] ^ r_port[i]) & masks[i] or (r_orig[i] == -1) != (r_port[i] == -1)]
-        ok = not diff and not bad_ret
+        ok = not diff and not bad_ret and not log_bad
         if diff:
             print("%s %s: %d Speicherabweichungen, erste bei %05X (Original %02X, Port %02X)" % (
                 calls[0][0], label, len(diff), diff[0], after[diff[0]], mine[diff[0]]))

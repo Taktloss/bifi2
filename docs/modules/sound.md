@@ -21,9 +21,9 @@ Für den Port: Nuked OPL3 mit denselben Registerfolgen ansteuern; Wartezeiten en
 ### Einsprünge (Stub `2975:021C + 5·i` → Modul-Offset)
 | i | Offset | Aufrufer in XP01 | Wirkung (Stand) |
 |---|---|---|---|
-| 0 | 0F9E | – | Initialisierung (UNVERIFIED) |
-| 1 | 10BD | – | UNVERIFIED |
-| 2 | 10FC | – | UNVERIFIED |
+| 0 | 0F9E | `psm_mus_init` | Initialisierung (siehe unten) |
+| 1 | 10BD | `psm_mus_shutdown` | Abschluss |
+| 2 | 10FC | – | Kanalpegel (siehe unten) |
 | 3 | 0282 | – | Tempo-Faktor `CS:0266` setzen (0x10…0x1000, 0x100 = normal), liefert alten |
 | 4 | 02BA | – | Tonhöhen-Faktor `CS:0268` setzen (0x10…0x1000, 0x100 = normal), rechnet laufende Frequenzen neu (`0E8E`), liefert alten |
 | 5 | 02F9 | `snd_play_music` | Stück wählen (far Zeiger, Kennung „PLX“ geprüft in `0E3B`) |
@@ -149,16 +149,40 @@ UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
   k = 0: alle 9 Kanalpegel = v und Rückruf Funktion 6 mit CX = v, AX = FFFFh; k < 0: Rückruf
   Funktion 6 mit AX = ¬k, CX = v; v > 100h → Rückgabe des aktuellen Werts (bei k = 0: Kanal 0).
 
-Für den Port: `0586`/`0588`/`0264` hängen von der (emulierten) Hardware ab. Sie werden einmal
-in DOSBox-X gemessen und als feste Werte gesetzt (Abweichung, sobald gemessen hier eintragen).
+Gemessen (DOSBox-X, XP01 mit SB16-Konfiguration, `re/private/obs/musinit`): `0264 = 7`,
+`0580 = 388h`, `0582 = 8`, `0586 = 3`, `0588 = 15` (also *t* zwischen 442 und 471),
+Rückruf `027A` = DMA-Modul `27C8`, `2975:0210` = Laufzeitsegment von 2975 selbst.
+Port: `timer_calibrate` liefert 7, die Messschleife entfällt und rechnet mit *t* = 456
+(beliebiger Wert aus dem gemessenen Bereich; gespeichert werden nur `0586`/`0588`, die im Port
+keine Wirkung haben).
+
+## Eigenheiten des MUS-Moduls (nachgebildet, per Differenztest bestätigt)
+- **Spurende bei gehaltener Note beendet das Stück:** Endet eine Spur (`00` oder Fehlerereignis),
+  während in `B0h+k` Key-On gesetzt ist, schreibt `0868` über `07DF` den Wert ohne Key-On; der
+  Vergleich „neuer < alter Wert“ hinterlässt den Übertrag, und `0B24` (`jae`) wertet ihn als
+  Stückende: die übrigen Kanäle der Zeile werden nicht mehr gelesen, Wiederholung bzw. Ende
+  folgen sofort. In den 12 Stücken des Spiels kommt das nicht vor.
+- Einsprung 2 mit *v* > 100h liest den Kanalpegel an `058C + (k − 1)` (Index nicht verdoppelt,
+  also ein unausgerichtetes Wort).
+- Einsprung 14 (Vorspulen) ohne Initialisierung oder ohne Stück lässt `CS:027E = 1` stehen;
+  danach landen alle Registerwerte nur noch im Schatten.
+- Ohne laufende Blende und mit Blendstufe ≠ 0 schreibt jeder Timer-Aufruf die Trägerpegel aus
+  Kanalpegel und Notenpegel neu (`0C5E`), ohne die Blendstufe zu berücksichtigen.
+- `psm_link_module` lässt DS auf dem 2975-Segment, wenn Importe kopiert wurden; `psm_mus_init`
+  speichert das als „eingebunden“-Kennung in `CS:0210`.
+
+## Port-Stand
+MUS vollständig portiert (`src/engine/psm_mus.cpp`, `src/engine/m2975.cpp`), Test
+`tests/re/test_mus_vs_original.py`. Offen: Treiber-API des Timers (`tdrv_set_periodic_stack`
+auf dem virtuellen PIT), Ausgabe über Nuked OPL3, Laden in `sys_init`, DMA-Module.
 
 ## Port-Plan (Stand 2026-11-25)
-1. Prüfstand: OPL-Schreibzugriffe (388h/389h) als Liste mitschreiben und vergleichen,
+1. (erledigt) Prüfstand: OPL-Schreibzugriffe (388h/389h) als Liste mitschreiben und vergleichen,
    PIT-Kanal 2 und Port 61h für die Messschleife nachbilden; MUS über die Original-Routinen
    (`psm_mus_init`, `psm_link_module`) in den Speicher des Prüfstands laden.
 2. XP01-Seite: `2975` (Einbinden/Stubs, Dienstkette `0006`), Treiber-API des Timers
    (`29C8:1059/10EE/11BE/15CC`) auf dem virtuellen PIT.
-3. MUS-Modul vollständig (Einsprünge 0–14, Timer-Handler `0A71`, Ereignisse `0890`,
+3. (erledigt) MUS-Modul vollständig (Einsprünge 0–14, Timer-Handler `0A71`, Ereignisse `0890`,
    Registerschreiben `07DF/07EC/0817`) → OPL-Senke mit Zeitstempel (virtuelle PIT-Zeit).
 4. Ausgabe: SDL3-Audiostrom, Nuked OPL3 im Takt der virtuellen Zeit.
 5. DMA-Modul 3 (Samples, MDH, Mischer), danach Module 1/2/4; DTC-Erkennung durch die

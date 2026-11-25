@@ -79,6 +79,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room46_vs_original.py` | `27A9:0005`, `004A`, `0192` | `engine/m2776.cpp` | Labyrinthzelle 46 (Gitter) über `roomtest.py`; 301 Fälle, 0 Abweichungen; alles außer `room46_main` abgedeckt |
 | `test_outro_vs_original.py` | `1D84:0008` | `engine/m1d84.cpp` | Abspann mit echten Daten (Raum 1 geladen/entladen, PSMP2L offen); Ende über Druckbit `DS:0474` oder Klick-Countdown `SCRATCH:0F18`; 8 Fälle, 0 Abweichungen; alles außer der unerreichbaren Begrenzung `t > 100h` abgedeckt |
 | `test_m1060_main_vs_original.py` | `1060:04BF`, `054A`, `05A3`, `300F:0026`, `302C:000E/0036`, `2FF3:0150` | `engine/m1060.cpp`, `engine/m300f.cpp`, `engine/m2ff3.cpp` | Raumauswahl der Hauptschleife (zufällige `200C/200E/200A`, ohne den CX-Fall), Zahlwandlung, `dos_write_line`; 920 Fälle, 0 Abweichungen |
+| `test_mus_vs_original.py` | MUS-Modul (PSMDRV 5, alle 15 Einsprünge, `0A71`, `0F21`), `2975:0006/0060/00F6/0283/02D4` | `engine/psm_mus.cpp`, `engine/m2975.cpp` | Einbinden an verschiedenen Offsets, echte Stücke mit zufälligen Steueraufrufen und bis 1500 Takten, Stückende nach Vorspulen, OPL3-Umschaltung, Tonhöhen-/Tempo-Extreme, künstliche Stücke (Spurende bei gehaltener Note, Fehlerereignisse), Dienstkette; 141 Fälle, 0 Abweichungen (53 493 OPL-Schreibzugriffe); Abdeckung 1222/1243 Befehle (Rest: Daten, unerreichbar, DMA-Rückruf `8006`, Timer fehlt/Kalibrierung ≥ 100h) |
 | `test_options_vs_original.py` | `1C5E:0009…0C27`, `1B7E:0570`, `059C` | `engine/m1c5e.cpp`, `engine/m1b7e.cpp` | Optionsmenü in Raum 4/5/7: zufällige Einstellungen und Tonstatus, Klickfolgen über das Ereignisskript (Punkte weiterschalten, Abfragen Speichern/Laden/Beenden mit Ja/Nein); 41 Fälle, 0 Abweichungen; Abdeckung 97/122. Nicht erreicht: Tastenpfade (100h/105h, s. options.md), Musikzweige ohne Stück. Antworten werden einen Tick nach dem Drücken losgelassen (Stapelreste, siehe [modules/options.md](modules/options.md)) |
 | `test_savegame_vs_original.py` | `1EE6:000E…05D3` | `engine/m1ee6.cpp` | Spielstand/Optionen: speichern, verändern, laden (Datei-Overlay des Prüfstands), verfälschter Speicher hinter dem Puffer → `fatal_exit`, Mausgeschwindigkeit, Prüfsumme; 200 Fälle, 0 Abweichungen. Nicht erreicht: DOS-Fehler beim Schreiben, SAV mit falscher Größe |
 | `test_room22_vs_original.py` | `256B:000A…0289`, `02A5`, `0379` | `engine/m256b.cpp` | Raum 22 über `roomtest.py`; 503 Fälle, 0 Abweichungen. Abdeckung: alles außer `room22_main` |
@@ -128,6 +129,12 @@ Zeigerabfrage, Zonenprüfung und Tastenzustand nicht, da der Prüfstand keinen T
 Die Maushardware (`SCRATCH:0F00`) liest das Prüfprogramm vor und schreibt sie nach jedem
 Schritt (POKE wirkt also auch darauf).
 Ein `fatal_exit` innerhalb eines Aufrufs wird als solcher gemeldet (nicht als Befehlsgrenze).
+**Gerätelog**: OPL-Schreibzugriffe (Indexport 388h/38Ah/220h/222h/228h, dann Datenport) und
+protokollierte Aufrufe der Timer-Treiber-API (Tests stubben `29C8:11BE/10EE`) werden als
+8-Byte-Einträge `<Art, a, b, c>` gesammelt und mit dem Log des Prüfprogramms verglichen (hinter
+Speicher und DAC). PIT-Kanal 2 liefert der MUS-Messschleife 456 Takte (`PIT_MEASURE`, wie im
+Port). Pseudoaufrufe `SERVICE:0000` (Dienstkette `2975:0006` mit AX BX CX DX ES DI, Ergebnis
+CX:AX) und `MUSTICK:0000` (Timer-Routine `MUS 0A71` des eingebundenen Moduls).
 **Geschriebene Dateien**: INT 21h/3Ch/40h/3Eh legen Dateien in einem Overlay ab, das für die
 übrigen Aufrufe derselben Folge gilt (Öffnen, Suchen); das Prüfprogramm schreibt in ein eigenes,
 leeres Benutzerverzeichnis je Lauf (`/tmp/bifi_probe_user_<pid>`, wird gelöscht).

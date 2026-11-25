@@ -306,6 +306,30 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:07E9"] = [this](const auto&) { snd_stop_music(); return 0u; };
     p["1104:080B"] = [this](const auto& a) { snd_play_sfx(fp(a, 0), a.at(2), a.at(3)); return 0u; };
     p["1104:0837"] = [this](const auto&) { snd_stop_sfx(); return 0u; };
+    p["2975:0283"] = [this](const auto& a) { return static_cast<std::uint32_t>(psm_mus_init(fp(a, 0), a.at(2))); };
+    p["2975:02D4"] = [this](const auto&) { psm_mus_shutdown(); return 0u; };
+    for (std::uint16_t i = 0; i < 15; ++i) { // MUS stubs (jmp far into the linked module)
+        char key[16];
+        const auto off = static_cast<std::uint16_t>(0x021C + 5 * i);
+        std::snprintf(key, sizeof key, "2975:%04X", off);
+        p[key] = [this, off](const auto& a) { return snd_stub(off, a); };
+    }
+    p["SERVICE:0000"] = [this](const auto& a) { // service chain with registers AX BX CX DX ES DI
+        DrvRegs r;
+        r.ax = a.at(0);
+        r.bx = a.at(1);
+        r.cx = a.at(2);
+        r.dx = a.at(3);
+        r.es = a.at(4);
+        r.di = a.at(5);
+        psm_service(r);
+        return static_cast<std::uint32_t>(r.ax | r.cx << 16);
+    };
+    // MUS timer routine, called like the timer core does (CS = module segment from the stub)
+    p["MUSTICK:0000"] = [this](const auto&) {
+        mus_timer(mem.u16(core::ghidra_seg(0x2975), 0x021F));
+        return 0u;
+    };
     auto u32 = [](std::uint32_t v) { return v; };
     p["1E17:002D"] = [this, u32](const auto& a) { return u32(text_expand(fp(a, 0), fp(a, 2), fp(a, 4), a.at(6))); };
     p["1E17:00B5"] = [this, u32](const auto& a) { return u32(text_copy_to_cr(fp(a, 0), fp(a, 2), a.at(4))); };
