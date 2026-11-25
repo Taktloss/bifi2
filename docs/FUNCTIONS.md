@@ -1062,7 +1062,7 @@ DTC ab 0302, DMA ab 03D2 (Kennungen im Stubkopf belegt). Nicht verknüpfte Stubs
 | `1B7E:0624` | `text_list_height` | `int __cdecl16far text_list_height(char **list, int lineh)` | leere Zeile zählt lineh/2 |
 | `1B7E:0666` | `text_draw_formatted` |  | (x, y, char far *s, int breite, int *ox, *oy, *ow, *oh): 1. Zeichen Format: C/c zentriert, F/f Blocksatz (Leerzeichen verteilen; Breite < 0 = von rechts), u/zu breit = linksbündig; liefert Rechteck |
 | `1B7E:09B9` | `text_block_draw` |  | in XP01 nicht aufgerufen; (x, y, char far **zeilen, int breite, int zeilenhöhe, int dirty): Block mittig, Zeilen mit text_draw_formatted, Seite des Blocksatzes wechselt je Zeile; dirty 1/2 = dirty_mark/dirty_mark3 |
-| `1B7E:0A70` | `palette_fade_out` | `void __cdecl16far palette_fade_out(void)` | in XP01 nicht aufgerufen; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz |
+| `1B7E:0A70` | `palette_fade_out` | `void __cdecl16far palette_fade_out(void)` | aufgerufen vom Abspann `1D84:0008`; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz |
 | `1B7E:0AF1` | `input_reset_all` | `void __cdecl16far input_reset_all(void)` | in XP01 nicht aufgerufen; Tastaturpuffer, Eingabe zurück, Cursor zeigen |
 | `1B7E:0B01` | `input_wait_any` | `void __cdecl16far input_wait_any(void)` | in XP01 nicht aufgerufen; bis ein Ereignis (DS:19A6 != 0) |
 | `1B7E:0B13` | `alloc_track_set` | `void * __cdecl16far alloc_track_set(void **list)` | in XP01 nicht aufgerufen; Liste der verfolgten Blöcke setzen (geleert), liefert alte |

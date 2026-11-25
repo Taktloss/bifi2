@@ -65,6 +65,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room23_vs_original.py` | `25A5:0006`, `0055`, `0254` | `engine/m25a5.cpp` | Raum 23: Aktionen, Dialogereignisse; 306 Fälle, 0 Abweichungen. Abdeckung: alles außer `room23_main` (Schleife, nur Engine-Lauf) |
 | `roomtest.py` | – | – | Gemeinsamer Rahmen der Raumtests ab Raum 20: Raum laden, Zeiger setzen, zufällige Variablen, Aktionen/Dialog-/ANI-Ereignisse |
 | `test_room24_vs_original.py` | `25EB:000F…008A`, `0226`, `0243` | `engine/m25eb.cpp` | Raum 24: Aktionen, Dialog- und ANI-Ereignisse; 305 Fälle, 0 Abweichungen. Abdeckung: alles außer `room24_main` (Schleife, nur Engine-Lauf) |
+| `test_room01_vs_original.py` | `207A:0008`, `01AA` | `engine/m207a.cpp` | Raum 1 über `roomtest.py` (Rückruf per `extra`); 406 Fälle, 0 Abweichungen, vollständige Abdeckung; `room01_main` ungetestet |
 | `test_room07_vs_original.py` | `21B0:000F…0208`, `0662`, `06B4` | `engine/m21b0.cpp` | Raum 7 über `roomtest.py`; 807 Fälle, 0 Abweichungen. Abdeckung: alles außer `room07_main` und drei Nebenzweigen von Typ 9 (`082E`, `0844`, `08E2`) |
 | `test_room08_vs_original.py` | `2258:0252`, `035E`, `19B6:1826` | `engine/m2258.cpp` | Raum 8 über `roomtest.py` (Sequenztabellen per `extra`); 607 Fälle, 0 Abweichungen, `0252…0666` vollständig abgedeckt; `room08_main` ungetestet |
 | `test_room09_vs_original.py` | `22C1:0007…0152`, `060B` | `engine/m22c1.cpp` | Raum 9 über `roomtest.py`; 508 Fälle, 0 Abweichungen. Abdeckung: alles außer `room09_main` (Palettenflackern ungetestet) |
