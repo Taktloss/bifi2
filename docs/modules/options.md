@@ -79,10 +79,13 @@ Zeiger auf die Mitte der jeweils anderen Antwort. Ende: Rahmen neu, Bereich mark
   Der Port bildet das **nicht** nach (Stapel nicht emuliert): nach der Abfrage gilt die
   Kennung 0 (keine Zone). Im Spiel dauert das Fenster höchstens einen Timer-Slot (20 ms).
 
-- `UNVERIFIED:` Tastenpfade (100h beendet, 105h setzt den Zeiger). Im Prüfstand ist nach dem
-  Raumladen der Spieltasten-Handler `2819:050A` aktiv; er füllt den Ring `CS:06D0` nicht, das
-  Menü sieht also keine Taste. Ob und wie Esc/Tab im laufenden Spiel ankommen, ist am Original
-  (DOSBox-X) zu prüfen.
+- Tastenpfade am Original bestätigt (DOSBox-X, `re/private/obs/optkey`, XP01 direkt gestartet):
+  Tab setzt den Zeiger auf die Mitte des nächsten Punkts (Zeiger-y `DS:0488` 64h → 79h → 16h,
+  also „Spiel beenden“ → „Zum Spiel“ → „Musik ein“), Esc beendet das Menü und das Spiel läuft
+  weiter. Der Port (`bifi2 --engine`, Eingabeskript Tab/Tab/Esc) zeigt dieselbe Folge. Im
+  Prüfstand kommen die Tasten nicht an, weil dort nach dem Raumladen der Spieltasten-Handler
+  `2819:050A` aktiv ist, der den Ring `CS:06D0` nicht füllt; der Differenztest prüft die
+  Tastenpfade deshalb nicht.
 
 Port: lokale Zonen und Grafikzustand im Scratch `9F00:0500…05E5` (sonst nur von
 `game_init_resources` beim Start benutzt). Zeiger auf diese Zonen (Zonenliste, `DS:19B8`)
