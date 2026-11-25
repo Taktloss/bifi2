@@ -35,7 +35,7 @@ def main():
             continue
         text = m.group(2).strip()
         t = None
-        c = re.search(r"lcall 0x([0-9a-f]+), 0x([0-9a-f]+)", text)
+        c = re.search(r"lcall 0x([0-9a-f]+), (?:0x)?([0-9a-f]+)", text)
         if c:
             t = (int(c.group(1), 16) + 0x1000, int(c.group(2), 16))
         c = re.search(r"(?:^|\s)call 0x([0-9a-f]+)$", text)

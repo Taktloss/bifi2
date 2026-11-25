@@ -258,6 +258,7 @@
   - Raum 25 (`2624`, 504 Fälle) und Raum 22 (`256B`, 503 Fälle) komplett, je 0 Abw.; beide laufen im Engine-Lauf.
   - Raum 9 (`22C1`): Aktionen/Dialog 508 Fälle, 0 Abw.; Palettenflackern im Betreten-Handler nur per Codelesen (UNVERIFIED).
   - Raum 1 (`207A`, Zwischenszene): 406 Fälle, 0 Abw.; der Abspann `1D84:0008` am Spielende fehlt noch.
+  - Räume 2 (`209A`) und 3 (`20A7`): je 202 Fälle, 0 Abw.
   - Raum 10 (`2340`): 606 Fälle, 0 Abw.; Raum 11 (`2379`): 608 Fälle, 0 Abw.; Raum 12 (`23CD`): 505 Fälle, 0 Abw.
   - Raum 8 (`2258`, ohne Aktionen): ANI/Dialog 607 Fälle, 0 Abw.; `cursor_disable` portiert.
   - Raum 7 (`21B0`): Aktionen/ANI/Dialog 807 Fälle, 0 Abw.; Ablauf im Betreten-Handler nur per Codelesen (UNVERIFIED).
@@ -273,7 +274,7 @@
 ### Nächste Schritte
 1. Weitere Raummodule nach dem Muster von `m20bc.cpp`, je mit Differenztest:
    - Abspann `1D84:0008` (mit `palette_fade_out` `1B7E:0A70`, `video_enable/disable`).
-   - Zwischensequenzen 2 (`209A`), 3 (`20A7`), 6 (`2187`), 13 (`23FA`), 39 (`272B`), 91; Labyrinth `2746`, Räume 41 (`2776`), 46 (`27A9`).
+   - Zwischensequenzen 6 (`2187`), 13 (`23FA`), 39 (`272B`), 91; Labyrinth `2746`, Räume 41 (`2776`), 46 (`27A9`).
    - Flur `24F9`, Labyrinth `2746`.
 2. `xp01_main` (1060:000A) mit `04BF/054A/05A3`, `savegame_load_all` (1EE6:0079), Optionsmenü `1C5E` (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
 3. Ton (PSM-Treiber/OPL).

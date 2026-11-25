@@ -376,6 +376,12 @@ public:
     void room01_main();                                                   // 207A:0020
     void room01_dialog_event(std::uint16_t type, std::uint16_t a, std::uint16_t slot); // 207A:01AA
 
+    // ---- 209A / 20A7: rooms 2 and 3 (docs/modules/rooms/room02.md) ----
+    void room02_main();                                                   // 209A:0001
+    void room02_ani_event(std::uint16_t value);                           // 209A:0097
+    void room03_main();                                                   // 20A7:000A
+    void room03_ani_event(std::uint16_t value);                           // 20A7:0106
+
     // ---- 21B0: room 7 (docs/modules/rooms/room07.md) ----
     std::uint16_t room07_act(std::uint16_t addr);                         // 21B0:000F…0208
     void room07_main();                                                   // 21B0:0223
