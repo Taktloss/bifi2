@@ -9,7 +9,7 @@ from xp01diff import Prog, Xp01Diff
 
 # Arenastart nach dem Turbo-C-Start, aus XP00 1000:007B…00AC: SS + SP/16 + _stklen/16 + 1 mit
 # SS = 0F26h + 0824h, SP = 0200h (EXE-Kopf), _stklen DS:0094 = 2000h → 196Bh.
-# UNVERIFIED: im DOSBox-X-Lauf noch nicht nachgesehen.
+# Bestätigt im DOSBox-X-Lauf (2026-11-25, re/private/obs/xp00heap): DS:0089 = 196Bh, DS:007B = 0814h.
 ARENA00 = 0x0F26 + 0x0824 + 0x20 + 0x200 + 1
 XP00 = Prog("xp00", 0x1DD7, (0x1D4F, 0x7B, 0x89, 0x8D), ARENA00, "1076:080C", "call00")
 
