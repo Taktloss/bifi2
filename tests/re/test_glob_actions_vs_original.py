@@ -46,7 +46,7 @@ def main():
             continue
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         e.write(clip, 0, bytes(rng.randrange(256) for _ in range(16)))

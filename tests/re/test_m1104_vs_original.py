@@ -61,13 +61,13 @@ def main():
     fg = e.alloc(0x60 + 91 * 12 + 16)
     cstr(e, s, 0, b"RESOURCE\\BFROOM.DAT")
     for idxs in ([1, 4], [0, 37, 90], [5], [2, 3]):
-        d.heap.init(0x3060, 0x6800)  # fresh heap for each group (loads are never freed here)
+        d.heap.init(0x6800)  # fresh heap for each group (loads are never freed here)
         calls = [("1104:11A9", [0, s, 0, fg], FULL)]
         calls += [("1104:1556", [0, fg, i, 0, 0, 0, 0], FULL) for i in idxs]
         calls += [("1104:16FC", [0, fg], 0)]
         d.check_seq(calls, "BFROOM %s" % idxs)
     # memory group of room 4: relocate, sizes, unpack part 5 (RDO)
-    d.heap.init(0x3060, 0x6800)
+    d.heap.init(0x6800)
     calls = [("1104:11A9", [0, s, 0, fg], FULL), ("1104:1556", [0, fg, 4, 0, big, 0x8000, 1], FULL),
              ("1104:16FC", [0, fg], 0)]
     d.check_seq(calls, "Raum 4 laden")

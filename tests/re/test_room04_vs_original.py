@@ -32,7 +32,7 @@ def main():
     e.write(ds, 0x02AC, struct.pack("<H", 1))
     e.write(ds, 0x02B0, struct.pack("<H", 1))
     clip = e.alloc(16)
-    d.heap.init(0x3060, HEAP_END)
+    d.heap.init(HEAP_END)
     setup(d, rng)
     e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
     ok = d.check_seq([("2819:0C80", [], 0xFFFF), ("1060:02CF", [], 0), ("173C:0007", [], 0),

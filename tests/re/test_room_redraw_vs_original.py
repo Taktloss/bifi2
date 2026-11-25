@@ -25,7 +25,7 @@ def main():
     rooms = [int(a) for a in sys.argv[1:]] or [r for r in range(1, 91) if types[r] != 4 or r in (40, 55, 90)]
     for r in rooms:
         e.restore(snap)
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         calls = [("1060:02CF", [], 0), ("POKE:0000", [ds, 0x200E, 0], 0), ("POKE:0000", [ds, 0x200C, r], 0),
                  ("12D5:010A", [], 0),
                  ("2EA0:0E24", [0, 0, 320, 200, 320, 0, 0, back], 0),

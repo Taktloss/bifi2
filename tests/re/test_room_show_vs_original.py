@@ -14,7 +14,7 @@ from test_m1060_opts_vs_original import set_args
 from test_room_load_vs_original import room_types
 from test_panel_vs_original import setup
 
-HEAP_END = 0x7780  # test buffers (back buffer 64000 bytes) behind the room heap
+HEAP_END = 0x7A00  # test buffers (back buffer 64000 bytes) behind the room heap
 xp01diff.NEAR |= {"19B6:0042"}
 
 
@@ -41,7 +41,7 @@ def main():
     for r in rooms:
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         e.write(0xA000, 0, bytes(rng.randrange(256) for _ in range(64000)))

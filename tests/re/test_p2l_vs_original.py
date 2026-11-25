@@ -24,7 +24,7 @@ def main():
     buf = e.alloc(0x10000)
 
     def seq(music, samples, calls, label):
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         c = [("1E5C:0009", [music, samples], 0)] + calls + [("1E5C:0119", [], 0)]
         d.check_seq(c, label)
 

@@ -47,7 +47,7 @@ def main():
 
     def setup(seg=None, off=0):
         e.restore(snap)
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         e.write(0, 0x3C, struct.pack("<HH", 0x000E, 0x0070))  # IRQ-7-Vektor wie unter DOSBox-X
         e.write(seg or dseg, off, dma)
         e.write(museg, 0, mus)
@@ -119,7 +119,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
 
     def setup(song=None, sfx=None):
         e.restore(snap2)
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         e.write(0, 0x3C, struct.pack("<HH", 0x000E, 0x0070))
         e.write(dseg, 0, dma)
         e.write(museg, 0, mus)

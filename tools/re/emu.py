@@ -28,11 +28,11 @@ from mz import MZ  # noqa: E402
 
 LOAD_SEG = 0x1000
 STACK_SEG = 0x9000
-STACK_TOP = 0xEFF0  # linear 9EFF0: below the port's scratch segment 9F00 (mouse model, key word)
+STACK_TOP = 0xEFF0  # linear 9EFF0
 # RETF target with a HLT. Must lie outside the program image (0F00:0000 = linear F000h was
-# inside XP01 15DC:1000 and overwrote a code byte); 9F00:0FF0 is in the port's scratch segment,
-# which the comparison skips, above the emulator stack (STACK_TOP).
-SENTINEL = (0x9F00, 0x0FF0)
+# inside XP01 15DC:1000 and overwrote a code byte); D000:0FF0 is in the port's scratch segment,
+# which the comparison skips.
+SENTINEL = (0xD000, 0x0FF0)
 
 
 class Emu:
@@ -79,6 +79,9 @@ class Emu:
 
     def restore(self, data):
         self.uc.mem_write(0, bytes(data))
+        # Host writes do not invalidate translated code: self-modifying code of the original
+        # (e.g. XP01 307D:077C patches 0756) would otherwise run in its old translation.
+        self.uc.ctl_flush_tb()
 
     def write(self, seg, off, data):
         self.uc.mem_write(seg * 16 + off, bytes(data))

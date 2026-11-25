@@ -34,7 +34,7 @@ def main():
 
     def run(rooms, label):
         e.restore(snap)
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         calls = [("1060:02CF", [], 0)]
         prev = 0
         for r in rooms:

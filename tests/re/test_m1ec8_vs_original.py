@@ -18,7 +18,7 @@ def main():
     e.write(ds, 0x1F4A, bytes(48 * 4))
 
     def seq(digital, flags, calls, label):
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         e.write(ds, 0x02B0, struct.pack("<H", digital))
         e.write(ds, 0x1F38, struct.pack("<H", flags))
         e.write(ds, 0x1F4A, bytes(48 * 4))

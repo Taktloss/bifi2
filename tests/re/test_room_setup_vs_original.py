@@ -17,7 +17,7 @@ from test_room_load_vs_original import room_types
 from test_panel_vs_original import setup
 from test_walk_vs_original import graphs
 
-HEAP_END = 0x7780
+HEAP_END = 0x7A00
 xp01diff.NEAR |= {"19B6:0042"}
 
 
@@ -56,7 +56,7 @@ def main():
     for ri, r in enumerate(rooms):
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         e.write(0xA000, 0, bytes(rng.randrange(256) for _ in range(64000)))

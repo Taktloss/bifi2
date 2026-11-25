@@ -104,7 +104,7 @@ def main():
     for ri, r in enumerate(rooms):
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)  # font from the (new) heap, back buffer, sprite target
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         d.check_seq([("2819:0C80", [], 0xFFFF), ("1060:02CF", [], 0), ("173C:0007", [], 0), ("1751:000D", [], 0),

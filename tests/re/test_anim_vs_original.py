@@ -52,7 +52,7 @@ def main():
     rooms = [int(a) for a in sys.argv[1:]] or [r for r in range(1, 91) if types[r] != 4 or r in (40, 55, 90)]
     for r in rooms:
         e.restore(snap)
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         d.check_seq([("1060:02CF", [], 0), ("POKE:0000", [ds, 0x200E, 0], 0), ("POKE:0000", [ds, 0x200C, r], 0),
                      ("19B6:0004", [], 0),

@@ -25,7 +25,7 @@ def main():
     e.write(argv, 16, b"C:\\BIFI2\\XP01.EXE\0")
     e.write(argv, 0, struct.pack("<HH", 16, argv))
     e.write(ds, 0x61, struct.pack("<HH", 0, argv))
-    d.heap.init(0x3060, 0x6800)
+    d.heap.init(0x6800)
 
     def rbytes(n):
         return bytes(rng.randrange(256) for _ in range(n))

@@ -34,9 +34,10 @@ GAME = os.path.join(ROOT, "re/private/run/c")
 DATA = os.path.join(ROOT, "Bi-Fi 2 - Action in Hollywood")
 MEM = 0x110000
 _SPR = (0x2EA0 - 0x1000 + 0x0824) * 16
-# Emulator stack/scratch; 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
+# Emulator stack (9000h), port scratch segment D000h (core::kScratchSeg; the original keeps
+# those temporaries on its stack); 2EA0 CS:00C2..00D3 = internal clip temporaries of the sprite drawer
 # (not reproduced by the port, see src/engine/m2ea0.cpp).
-SKIP = [(0x90000, 0xA0000), (_SPR + 0xC2, _SPR + 0xD4)]
+SKIP = [(0x90000, 0xA0000), (0xD0000, 0xD1000), (_SPR + 0xC2, _SPR + 0xD4)]
 OPL_PORTS = (0x388, 0x38A, 0x220, 0x222, 0x228)
 PIT_MEASURE = 456  # PIT ticks of the MUS measuring loop (as in src/engine/psm_mus.cpp)
 
@@ -177,6 +178,26 @@ class Dos:
                 ent[0x1E:0x1E + len(name)] = name
                 emu.uc.mem_write(seg * 16 + off, bytes(ent))
                 out[UC_X86_REG_AX] = 0
+        elif ah == 0x48:
+            err, seg, blocks = DosMcb(emu).alloc(bx)
+            if err:
+                fail(err)
+                out[UC_X86_REG_BX] = blocks
+            else:
+                out[UC_X86_REG_AX] = seg
+        elif ah == 0x49:
+            err = DosMcb(emu).free(rd(UC_X86_REG_ES))
+            if err:
+                fail(err)
+        elif ah == 0x4A:
+            es = rd(UC_X86_REG_ES)
+            err, blocks = DosMcb(emu).resize(es, bx)
+            if err:
+                fail(err)
+                if err != 7:
+                    out[UC_X86_REG_BX] = blocks
+            else:
+                out[UC_X86_REG_AX] = es
         elif ah == 0x59:
             out[UC_X86_REG_AX], out[UC_X86_REG_BX], out[UC_X86_REG_CX] = self.err, 0, 0
         else:
@@ -187,7 +208,7 @@ class Dos:
         return True
 
 
-SCRATCH = 0x9F00
+SCRATCH = 0xD000
 MOUSE_HW = 0x0F00  # SCRATCH:0F00 {present, mickeys x, mickeys y, buttons} (see tests/probe.cpp)
 KEY_WORD = 0x0F10  # SCRATCH:0F10 BIOS key word for the INT 9 stub
 CLICK_COUNT = 0x0F18  # SCRATCH:0F18 click countdown of the watchdog stub (see tests/probe.cpp)
@@ -246,90 +267,154 @@ def bios_int9(emu, scancode, word):
 NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005",
         "2746:00A4", "2746:00F6", "2746:0188", "2746:01FE"}
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
-HEAP_START = 0x3060
+PSP = 0x0814
+FIRST_MCB = 0x07C9   # as core::DosMcb::kFirstMcb
+ARENA = 0x3232       # DS:007D after the Turbo C start-up (stack end), as in DOSBox-X
 TEST_BUFFERS = 0x6800
 
 
-class Heap:
-    """Dieselbe Speicherverwaltung wie core/heap.cpp (Zustand im Speicher, Kopf in 9F00:0000)."""
+class DosMcb:
+    """DOS 48h/49h/4Ah wie core/dosmcb.cpp (DOSBox-X-Semantik, MCB-Kette ab 07C9h)."""
 
     def __init__(self, emu):
         self.e = emu
 
-    def w(self, seg, off):
-        return struct.unpack("<H", self.e.read(seg, off, 2))[0]
+    def _w(self, m, o):
+        return struct.unpack("<H", self.e.read(m, o, 2))[0]
 
-    def sw(self, seg, off, v):
-        self.e.write(seg, off, struct.pack("<H", v & 0xFFFF))
+    def _sw(self, m, o, v):
+        self.e.write(m, o, struct.pack("<H", v & 0xFFFF))
 
-    def set(self, h, paras, nxt, used):
-        self.e.write(h, 0, struct.pack("<4H", 0x5048, paras, nxt, 1 if used else 0))
+    def typ(self, m): return self.e.read(m, 0, 1)
+    def own(self, m): return self._w(m, 1)
+    def size(self, m): return self._w(m, 3)
+    def set_typ(self, m, t): self.e.write(m, 0, t)
+    def set_own(self, m, v): self._sw(m, 1, v)
+    def set_size(self, m, v): self._sw(m, 3, v)
+    def valid(self, m): return self.typ(m) in (b"M", b"Z")
+    def last(self, m): return self.typ(m) == b"Z"
 
-    def init(self, first=HEAP_START, end=SCRATCH):
-        self.sw(SCRATCH, 0, 0); self.sw(SCRATCH, 2, first); self.sw(SCRATCH, 4, end)
+    def reset(self, program_paras, top):
+        prog = PSP - 1
+        for m, size in ((FIRST_MCB, prog - FIRST_MCB - 1), (prog, program_paras)):
+            self.set_typ(m, b"M"); self.set_own(m, PSP); self.set_size(m, size)
+            self.e.write(m, 8, b"XP01\0\0\0\0")
+        rest = PSP + program_paras
+        self.set_typ(rest, b"Z"); self.set_own(rest, 0); self.set_size(rest, top - rest - 1)
 
-    def alloc_paras(self, paras):
-        need = paras + 1
-        if need > 0xFFFF:
-            return 0, 0
-        prev, h = 0, self.w(SCRATCH, 0)
-        while h:
-            p, nxt, used = self.w(h, 2), self.w(h, 4), self.w(h, 6)
-            if not used and p >= need:
-                if p > need:
-                    rest = h + need
-                    self.set(rest, p - need, nxt, False)
-                    self.set(h, need, rest, True)
+    def _name(self, m):
+        name = self.e.read(PSP - 1, 8, 8).split(b"\0")[0]
+        self.e.write(m, 8, name.ljust(8, b"\0"))
+
+    def compress(self, first=0):
+        m = FIRST_MCB
+        while not self.last(m):
+            nxt = (m + self.size(m) + 1) & 0xFFFF
+            if not self.valid(nxt):
+                raise RuntimeError("DOS: MCB-Kette zerstört bei %04X" % m)
+            if m >= first and self.own(m) == 0 and self.own(nxt) == 0:
+                self.set_size(m, self.size(m) + self.size(nxt) + 1)
+                self.set_typ(m, self.typ(nxt))
+            else:
+                m = nxt
+
+    def alloc(self, blocks):
+        self.compress()
+        big, m = 0, FIRST_MCB
+        while True:
+            if self.own(m) == 0:
+                bs = self.size(m)
+                if bs < blocks:
+                    big = max(big, bs)
+                elif bs == blocks:
+                    self.set_own(m, PSP)
+                    return 0, m + 1, blocks
                 else:
-                    self.set(h, p, nxt, True)
-                return 0, h + 1
-            prev, h = h, nxt
-        pos = prev + self.w(prev, 2) if prev else self.w(SCRATCH, 2)
-        if pos + need > self.w(SCRATCH, 4):
-            return 0, 0
-        self.set(pos, need, 0, True)
-        if prev:
-            self.sw(prev, 4, pos)
-        else:
-            self.sw(SCRATCH, 0, pos)
-        return 0, pos + 1
+                    nxt = m + blocks + 1
+                    self.set_own(nxt, 0); self.set_typ(nxt, self.typ(m)); self.set_size(nxt, bs - blocks - 1)
+                    self.set_size(m, blocks); self.set_typ(m, b"M"); self.set_own(m, PSP); self._name(m)
+                    return 0, m + 1, blocks
+            if self.last(m):
+                return 8, 0, big
+            m = (m + self.size(m) + 1) & 0xFFFF
 
-    def alloc(self, size, fill=False):
-        off, seg = self.alloc_paras((size + 15) // 16)
-        if seg and fill:
-            self.e.write(seg, 0, bytes(size))
-        return off, seg
+    def free(self, seg):
+        m = (seg - 1) & 0xFFFF
+        if not self.valid(m):
+            return 9
+        self.set_own(m, 0)
+        return 0
 
-    def free(self, off, seg):
-        if off:
-            return 5
-        target, prev, h = seg - 1, 0, self.w(SCRATCH, 0)
-        while h:
-            if h == target:
-                if not self.w(h, 6):
-                    return 5
-                p, nxt = self.w(h, 2), self.w(h, 4)
-                self.set(h, p, nxt, False)
-                if nxt and not self.w(nxt, 6):
-                    self.set(h, p + self.w(nxt, 2), self.w(nxt, 4), False)
-                if prev and not self.w(prev, 6):
-                    self.set(prev, self.w(prev, 2) + self.w(h, 2), self.w(h, 4), False)
-                return 0
-            prev, h = h, self.w(h, 4)
-        return 5
+    def resize(self, seg, blocks):
+        m = (seg - 1) & 0xFFFF
+        if not self.valid(m):
+            return 7, blocks
+        self.compress(m)
+        total = self.size(m)
+        nxt = (seg + total) & 0xFFFF
+        if blocks <= total:
+            if blocks == total:
+                if self.own(m) == 0:
+                    self.set_own(m, PSP)
+                return 0, blocks
+            nn = seg + blocks
+            self.set_size(m, blocks)
+            self.set_typ(nn, self.typ(m))
+            if self.last(m):
+                self.set_typ(m, b"M")
+            self.set_size(nn, total - blocks - 1); self.set_own(nn, 0); self.set_own(m, PSP)
+            self.compress()
+            return 0, blocks
+        if not self.last(m) and self.own(nxt) == 0:
+            total += self.size(nxt) + 1
+        if blocks < total:
+            if not self.last(m):
+                self.set_typ(m, self.typ(nxt))
+            self.set_size(m, blocks)
+            rest = seg + blocks
+            self.set_size(rest, total - blocks - 1); self.set_typ(rest, self.typ(m)); self.set_own(rest, 0)
+            self.set_typ(m, b"M"); self.set_own(m, PSP)
+            return 0, blocks
+        if self.own(nxt) == 0 and not self.last(m):
+            self.set_typ(m, self.typ(nxt))
+        self.set_size(m, total)
+        if blocks == total:
+            self.set_own(m, PSP)
+            return 0, blocks
+        return 8, total
 
-    def max_free(self):
-        """Largest free block in bytes (core/heap.cpp Heap::max_free)."""
-        best, last, h = 0, 0, self.w(SCRATCH, 0)
-        while h:
-            if not self.w(h, 6):
-                best = max(best, self.w(h, 2) - 1)
-            last, h = h, self.w(h, 4)
-        pos = last + self.w(last, 2) if last else self.w(SCRATCH, 2)
-        end = self.w(SCRATCH, 4)
-        if end > pos + 1:
-            best = max(best, end - pos - 1)
-        return best * 16
+
+class Heap:
+    """Startzustand für den Originalverwalter 307D (läuft im Emulator, Port: core/heap.cpp)."""
+
+    def __init__(self, emu, dgroup_seg):
+        self.e = emu
+        self.ds = dgroup_seg
+
+    def init(self, end=TEST_BUFFERS, setup=True, dos_block=True):
+        """DOS-Kette wie nach dem Turbo-C-Start (Programm bis 3232h, frei bis `end`).
+        setup: heap_setup (307D:0036) wie im Original (Arena-Kopf 3232h, Programmblock bis 3233h);
+        dos_block: danach der 40h-Paragraphen-Block von 2FB8:0270 (wie in sys_init), der das
+        Wachsen der Arena verhindert."""
+        e = self.e
+        cs = e.seg(0x307D)
+        img = e.mz.image
+        base = 0x207D * 16
+        e.write(cs, 0, bytes(img[base:base + 0x36]))       # code-segment variables
+        e.write(cs, 0x756, bytes(img[base + 0x756:base + 0x758]))  # mem_alloc: setup pending
+        e.uc.ctl_flush_tb()  # the patched code may be translated already
+        mcb = DosMcb(e)
+        mcb.reset(ARENA - PSP, end)
+        w = lambda o, v: e.write(self.ds, o, struct.pack("<H", v & 0xFFFF))
+        w(0x6F, PSP); w(0x7D, ARENA); w(0x81, ARENA)
+        if not setup:
+            return
+        w(0x81, ARENA + 1)
+        e.write(cs, 0x32, struct.pack("<H", self.ds))
+        mcb.resize(PSP, ARENA + 1 - PSP)
+        e.write(ARENA, 0, struct.pack("<8H", 0, 0, 0, 0xFFFF, 0, 0x5A, 0, 0))
+        if dos_block:
+            mcb.alloc(0x40)
 
 
 class Xp01Diff:
@@ -341,17 +426,11 @@ class Xp01Diff:
         self.failures = 0
         self.cases = 0
         self.unfinished = 0
-        # Test buffers (emu.alloc) live above the heap: heap 3060h..6800h, buffers from 6800h.
-        self.heap = Heap(self.emu)
-        self.heap.init(HEAP_START, TEST_BUFFERS)
+        # Test buffers (emu.alloc) live above DOS memory (TEST_BUFFERS). The original's memory
+        # manager 307D runs in the emulator (DOS 48h/49h/4Ah: DosMcb), the port's is core/heap.cpp.
+        self.heap = Heap(self.emu, self.emu.dgroup)
+        self.heap.init(TEST_BUFFERS)
         self.emu.next_free = TEST_BUFFERS
-        # The original's allocator (307D) is replaced by the port's (see core/heap.h).
-        seg307d = self.emu.seg(0x307D)
-        self.hooks = {(seg307d, 0x0750): "alloc", (seg307d, 0x0790): "alloc_fill",
-                      (seg307d, 0x07D0): "alloc_huge_fill", (seg307d, 0x0720): "free",
-                      (seg307d, 0x0840): "free", (seg307d, 0x0870): "max_free"}
-        for (sg, of) in self.hooks:
-            self.emu.uc.hook_add(UC_HOOK_CODE, self._heap_hook, begin=sg * 16 + of, end=sg * 16 + of)
         # fatal_exit (1104:084E) ends the program: stop there (the port throws FatalExit).
         self.fatal = None
         fe = self.emu.seg(0x1104) * 16 + 0x084E
@@ -582,33 +661,6 @@ class Xp01Diff:
         ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
         self.fatal = struct.unpack("<H", bytes(uc.mem_read(ss * 16 + sp + 4, 2)))[0]
         uc.emu_stop()
-
-    def _heap_hook(self, uc, address, size, user):
-        cs, ip = uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_IP)
-        what = self.hooks.get((cs, ip))
-        if not what:
-            return
-        ss, sp = uc.reg_read(UC_X86_REG_SS), uc.reg_read(UC_X86_REG_SP)
-        a = struct.unpack("<4H", bytes(uc.mem_read(ss * 16 + sp + 4, 8)))
-        if what == "alloc":
-            off, seg = self.heap.alloc(a[0])
-        elif what == "alloc_fill":
-            off, seg = self.heap.alloc(a[0], fill=True)
-        elif what == "alloc_huge_fill":
-            off, seg = self.heap.alloc_paras((a[0] | a[1] << 16) // 16 + (1 if (a[0] & 15) else 0))
-            if seg:
-                self.emu.write(seg, 0, bytes(a[0] | a[1] << 16))
-        elif what == "max_free":
-            m = self.heap.max_free()
-            off, seg = m & 0xFFFF, m >> 16
-        else:
-            off, seg = self.heap.free(a[0], a[1]), 0
-        uc.reg_write(UC_X86_REG_AX, off)
-        uc.reg_write(UC_X86_REG_DX, seg)
-        ret_ip, ret_cs = struct.unpack("<HH", bytes(uc.mem_read(ss * 16 + sp, 4)))
-        uc.reg_write(UC_X86_REG_SP, sp + 4)
-        uc.reg_write(UC_X86_REG_CS, ret_cs)
-        uc.reg_write(UC_X86_REG_IP, ret_ip)
 
     def check(self, addr, args, label="", mask=0xFFFF):
         r = self.check_seq([(addr, args, mask)], label)

@@ -164,7 +164,7 @@ def main():
     loaded = {}
     for r in ROOMS:
         e.restore(base)
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         d.check_seq([("1060:02CF", [], 0), ("POKE:0000", [ds, 0x200E, 0], 0), ("POKE:0000", [ds, 0x200C, r], 0),
                      ("19B6:0004", [], 0), ("2C3C:1FC4", [], 0), ("16E3:01E1", [], 0)], "Raum %d laden" % r)
         loaded[r] = e.snapshot()

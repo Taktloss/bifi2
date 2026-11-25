@@ -28,7 +28,7 @@ def main():
         d.check("1104:1045", [0, s], name.decode())
     for name in (b"RESOURCE\\DIALOG.DAT", b"RESOURCE\\PANELS.DAT", b"RESOURCE\\PLAYER.DAT",
                  b"RESOURCE\\CMBMOU.DAT", b"RESOURCE\\PSMDRV.DAT", b"RESOURCE\\PRGVER.DAT"):
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         e.write(s, 0, name + b"\0")
         e.write(fi, 0, bytes(0x80))
         d.check("206F:0092", [0, fi, 0, s], name.decode(), FULL)

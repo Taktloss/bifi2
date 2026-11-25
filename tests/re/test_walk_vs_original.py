@@ -52,7 +52,7 @@ def main():
     for r in rooms:
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         ok = d.check_seq([("2819:0C80", [], 0xFFFF), ("1060:02CF", [], 0), ("173C:0007", [], 0),

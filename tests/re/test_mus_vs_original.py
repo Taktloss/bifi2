@@ -49,7 +49,7 @@ def main():
 
     def setup(off, song):
         e.restore(snap)
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         e.write(mseg, off, mod)
         e.write(sseg, 0, song)
 

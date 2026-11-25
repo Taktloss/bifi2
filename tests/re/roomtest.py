@@ -17,7 +17,7 @@ from xp01diff import Xp01Diff
 from test_m1060_opts_vs_original import set_args
 from test_panel_vs_original import setup
 
-HEAP_END = 0x7780
+HEAP_END = 0x7A00  # DOS memory for the original allocator 307D (arena, table block, regions)
 xp01diff.NEAR |= {"19B6:0042"}
 FIND = {"sprite": "16E3:047E", "object": "16E3:04EF", "show": "1F48:0784"}
 
@@ -35,7 +35,7 @@ def run(room, module, acts, ptrs=(), bytevars=None, words=None, items=(), dlg_va
     e.write(ds, 0x02AC, struct.pack("<H", 1))
     e.write(ds, 0x02B0, struct.pack("<H", 1))
     clip = e.alloc(16)
-    d.heap.init(0x3060, HEAP_END)
+    d.heap.init(HEAP_END)
     setup(d, rng)
     e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
     ok = d.check_seq([("2819:0C80", [], 0xFFFF), ("1060:02CF", [], 0), ("173C:0007", [], 0),

@@ -17,7 +17,7 @@ def main():
     for music, digital, args in ((1, 1, []), (0, 0, []), (1, 0, []), (0, 1, ["#MemStat"]),
                                  (1, 1, ["#DeBug"]), (1, 1, ["#MasterCheat", "#JumpCheat"])):
         e.restore(snap)
-        d.heap.init(0x3060, 0x6800)
+        d.heap.init(0x6800)
         set_args(e, ds, area, args)
         e.write(ds, 0x02AC, struct.pack("<H", music))
         e.write(ds, 0x02B0, struct.pack("<H", digital))

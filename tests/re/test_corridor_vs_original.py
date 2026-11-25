@@ -36,7 +36,7 @@ def main():
     for r in [18, 19, 30, 33, 35]:
         e.restore(snap)
         e.next_free = free
-        d.heap.init(0x3060, HEAP_END)
+        d.heap.init(HEAP_END)
         setup(d, rng)
         e.write(e.seg(0x303D), 2, struct.pack("<I", rng.getrandbits(32)))
         entry = e.read(e.seg(0x3181), r * 0x44 + 9, 1)[0]
