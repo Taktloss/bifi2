@@ -85,6 +85,9 @@ int probe_vpit(unsigned period, unsigned irqs)
 {
     bifi::core::VirtualPit pit;
     bifi::core::TimerCounters c{};
+    // The test sets the IRQ period directly (CS:0096). set_base_rate only reprograms when the
+    // rate differs from the target CS:009A (start value FFFFh), so go through 64h first.
+    pit.set_base_rate(0x64);
     pit.set_base_rate(static_cast<std::uint16_t>(period));
     pit.set_counters(&c);
     for (unsigned i = 0; i < irqs; ++i) {
@@ -349,6 +352,7 @@ int probe_call00(int argc, char** argv)
         f.read(reinterpret_cast<char*>(dac.data()), dac.size());
     }
     bifi::engine::Xp00 x(mem);
+    x.dac = dac;
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
         std::vector<std::uint16_t> args;
@@ -370,7 +374,7 @@ int probe_call00(int argc, char** argv)
     }
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
-    o.write(reinterpret_cast<const char*>(dac.data()), dac.size());
+    o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());
     return 0;
 }
 
