@@ -27,6 +27,10 @@ add_library(bifi_data STATIC
   src/data/manifest.cpp
   src/data/rib.cpp
 )
+# Nuked OPL3 (LGPL-2.1-or-later, unchanged, third_party/nuked-opl3/VERSION.txt)
+add_library(nuked_opl3 STATIC third_party/nuked-opl3/opl3.c)
+target_include_directories(nuked_opl3 PUBLIC third_party/nuked-opl3)
+
 add_library(bifi_core STATIC
   src/core/dosmem.cpp
   src/core/heap.cpp

@@ -35,6 +35,13 @@ Norbert Schmidt). Vollständiger Auftrag: `AUFTRAG.md`. Arbeitsstand: `docs/PROG
   Programmabbild aus dem Original geladen wie in DOSBox (PSP 0814h, Abbild ab 0824h,
   Relokationen angewendet); portierte Funktionen greifen über Original-Adressen/Offsets zu.
 
+## Entscheidungen Ton (vom Nutzer bestätigt, 2026-11-25)
+- PSM-Treiber (MUS, DMA aus PSMDRV.DAT) **1:1 auf dem Modulspeicher** portieren: Modul wie im
+  Original in den DOS-Speicher laden, Funktionen arbeiten auf den Original-Offsets im
+  Modulsegment; Differenztest gegen den Modulcode (Speicher + Portzugriffe).
+- Nuked OPL3 unverändert in `third_party/nuked-opl3/` (LGPL-2.1).
+- Nachgebildete Karte: **SB16 stereo** (DMA-Modul 3) als Standard, andere Kartentypen per Option.
+
 ## Adresskonvention
 `SSSS:OOOO` = Ghidra-Adresse im **entpackten** Programm (`re/private/unpacked/*.unp.exe`),
 Ladebasis 1000:0000. Image-Segment = Ghidra-Segment − 0x1000. Immer Programm dazu nennen
