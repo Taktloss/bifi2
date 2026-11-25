@@ -10,9 +10,11 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    - argc 1, `_psp`, DOS 5.0.
    - BIOS-Tastaturpuffer `0040:001A…0082`.
    - INT-33h-Vektor ≠ 0 (Maus vorhanden).
-   - **Abweichung:** argv liegt im PSP (`0814:00C0`, Tabelle `0814:00E0`) statt bei
-     `3031:1FF8`, weil diese Stelle im Heap-Modell des Ports liegt. Nur der Zeigerwert ist
-     anders.
+   - argv-Tabelle `3031:1FF8` wie im Original (Text `C:\BIFI2\XP01.EXE` bei `3031:2000`).
+   - Hardware-IRQ-Vektoren 0Ah–0Fh, 70h–77h und Turbo-C-conio-Zustand `DS:196A…1976` wie in
+     DOSBox ([sysinit.md](sysinit.md#abgleich-nach-sys_init-dosbox-x-2026-11-25)).
+   - Entwicklungshilfe: Mit `BIFI_DUMP_SYSINIT=datei` schreibt `--engine-room` den 1-MB-Speicher
+     direkt nach `sys_init` in die Datei (Abgleich mit DOSBox-X).
 3. Haken: Kartenerkennung (`--no-sound` = keine Karte), OPL-Schreibzugriffe an `Machine::opl_write`.
    Mit Ton: nachgebildete SB16 (`Machine::hw`, Port 220h, IRQ 7, DMA 1) an `Xp01::attach_pchw`,
    ihre IRQs laufen in `Machine::advance` zur virtuellen Zeit ([pchw.md](pchw.md#einbindung-ins-spiel)).

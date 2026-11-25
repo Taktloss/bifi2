@@ -19,7 +19,10 @@
 
 namespace bifi::core {
 
-constexpr std::uint16_t kHeapStartSeg = 0x3060; // after XP01's stack (SS 3032h:0200h)
+// First header paragraph as in the original (DOSBox-X, docs/modules/sysinit.md): the program
+// block ends at 3333h, then the 400h-byte table of 2FB8:0270 (MCB 3333h) and the game heap
+// (MCB 3374h) – its first allocation (back buffer) is 3376:0000.
+constexpr std::uint16_t kHeapStartSeg = 0x3375;
 
 class Heap {
 public:

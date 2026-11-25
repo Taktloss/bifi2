@@ -26,18 +26,17 @@ using core::FarPtr;
 void dos_startup(core::DosMemory& mem)
 {
     const std::uint16_t ds = core::ghidra_seg(0x350A);
-    // DOSBox: argv = 3031:1FF8 (Turbo C start-up stack). That area lies inside the port's heap
-    // model (core::kHeapStartSeg 3060h), so the port keeps argv in the otherwise unused upper
-    // half of the PSP. Only the pointer value differs. UNVERIFIED: real heap start of XP01.
-    const std::uint16_t ps = core::kPspSeg;
+    // argv as in DOSBox: table 3031:1FF8 = {3031:2000, NULL} at the top of the Turbo C start-up
+    // stack (below the heap, core::kHeapStartSeg). Text: the installer's target path (DOSBox
+    // run: "C:\XP01.EXE", game started from the drive root).
+    const std::uint16_t ss = 0x3031;
     const char* arg0 = "C:\\BIFI2\\XP01.EXE";
-    const std::uint16_t off = 0x00C0;
     for (std::uint16_t i = 0; i <= std::char_traits<char>::length(arg0); ++i)
-        mem.set8(ps, static_cast<std::uint16_t>(off + i), static_cast<std::uint8_t>(arg0[i]));
-    mem.set_ptr(ps, 0x00E0, {off, ps});
-    mem.set_ptr(ps, 0x00E4, {});
+        mem.set8(ss, static_cast<std::uint16_t>(0x2000 + i), static_cast<std::uint8_t>(arg0[i]));
+    mem.set_ptr(ss, 0x1FF8, {0x2000, ss});
+    mem.set_ptr(ss, 0x1FFC, {});
     mem.set16(ds, 0x5F, 1);
-    mem.set_ptr(ds, 0x61, {0x00E0, ps});
+    mem.set_ptr(ds, 0x61, {0x1FF8, ss});
     mem.set16(ds, 0x6F, core::kPspSeg);
     mem.set8(ds, 0x71, 5);
     mem.set8(ds, 0x72, 0);
@@ -47,6 +46,24 @@ void dos_startup(core::DosMemory& mem)
     mem.set16(0x40, 0x82, 0x3E);
     // mouse driver present (INT 33h vector ≠ 0)
     mem.set_ptr(0, 0xCC, {0x0000, 0xC800});
+    // Hardware IRQ vectors as in DOSBox-X (BIOS handlers; machine dependent, only "set" matters:
+    // DMA module 3 keeps the old IRQ vector in CS:0276 and tests it for ≠ 0 at 10EE/0F73).
+    // INT 08h/09h are set by the game itself (timer: VirtualPit).
+    static constexpr std::pair<std::uint8_t, FarPtr> kIrqVec[] = {
+        {0x0A, {0xFF55, 0xF000}}, {0x0B, {0xCE80, 0xF000}}, {0x0C, {0xCE80, 0xF000}},
+        {0x0D, {0xCE80, 0xF000}}, {0x0E, {0xCCE0, 0xF000}}, {0x0F, {0x000E, 0x0070}},
+        {0x70, {0xCC20, 0xF000}}, {0x71, {0xCC40, 0xF000}}, {0x72, {0xCE80, 0xF000}},
+        {0x73, {0xCE80, 0xF000}}, {0x74, {0xD020, 0xF000}}, {0x76, {0xCCA0, 0xF000}},
+        {0x77, {0xCCC0, 0xF000}}};
+    for (const auto& [v, p] : kIrqVec)
+        mem.set_ptr(0, static_cast<std::uint16_t>(v * 4), p);
+    // Turbo C conio video state (set before sys_init returns by XP01 1000:053B, BIOS INT 10h
+    // 0Fh/08h) as seen in DOSBox-X in text mode 3:
+    // window 0,0–79,24, attribute 07h, mode 3, 25×80, display B800:0000.
+    static constexpr std::uint8_t kVideo[] = {0x4F, 0x18, 0x07, 0x07, 0x03, 0x19, 0x50};
+    for (std::uint16_t i = 0; i < sizeof kVideo; ++i)
+        mem.set8(ds, static_cast<std::uint16_t>(0x196A + i), kVideo[i]);
+    mem.set16(ds, 0x1975, 0xB800);
 }
 
 // BIOS keyboard word (ASCII | scancode << 8) for a make code, US layout without modifiers
@@ -212,6 +229,12 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     // Development mode: start of xp01_main without options menu and saved state, then the
     // room loop below (see runner.md).
     x.sys_init();
+    if (const char* path = std::getenv("BIFI_DUMP_SYSINIT")) { // development aid: 1 MiB after sys_init
+        if (std::FILE* f = std::fopen(path, "wb")) {
+            std::fwrite(x.mem.span_linear(0, 0x100000).data(), 1, 0x100000, f);
+            std::fclose(f);
+        }
+    }
     x.game_init_resources();
     x.panels_load();
     {

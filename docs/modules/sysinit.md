@@ -54,11 +54,51 @@ Port: `Xp01::sys_init` (`src/engine/m1104.cpp`). Aufrufer: `xp01_main` (`1060:00
 - `DS:02AC = 1`, `DS:02B0 = 1` (mit SB16), `DS:03B2 = 0`, `DS:03B4 = 2`.
 - `DS:1D00` = Inhalt von PSMCFG4.DAT, `DS:19D0 = 176h`.
 
-Die zeigerfreien Werte nach `sys_init` im Port sind noch nicht vollständig gegen diese
-Beobachtung abgeglichen (offen, siehe PROGRESS).
+## Abgleich nach `sys_init` (DOSBox-X, 2026-11-25)
+Original mit Haltepunkt `0884:004C` (Rücksprung aus `sys_init` in `xp01_main`), 1 MB
+Speicher gesichert; Port mit `BIFI_DUMP_SYSINIT=datei` (Runner, `--engine-room`).
+Vergleich: DGROUP `DS:0000…302F`, Vektortabelle, MUS- und DMA-Modul. Ergebnis: Die
+verbleibenden Unterschiede sind Heap-Adressen oder nicht nachgebildeter DOS-/Turbo-C-Zustand.
+
+| Stelle | Original | Port | Grund |
+|---|---|---|---|
+| `DS:004F…005D` | gesicherte INT-0/4/5/6-Vektoren | 0 | Turbo-C-Start, Werte maschinenabhängig, nur bei Programmende benutzt |
+| `DS:0067…006E`, `0075…0087` | Turbo-C-Speichervariablen (`DS:007D = 3232h` Heap-Kopf, `DS:0081 = 3333h`, `DS:0085 = 9FFFh`) | 0 | Leser ist `heap_setup_internal` (`307D:0036`); im Port ersetzt durch `core::Heap` |
+| `DS:18BC = 1`, `DS:2FA8 = 2FB8:0362` | atexit-Eintrag von `2FB8:0270` | 0 | DOS-Handler entfallen (siehe oben) |
+| `DS:3028` | BP-Ablage der Turbo-C-INT-10h-Hülle (`1000:052C`) | 0 | Video-BIOS im Port ersetzt |
+| `DS:1CE8` | Timerzähler | anderer Stand | Zeitpunkt |
+| Zeiger auf Heap-Blöcke (`DS:02D6…`, `045C`, `19D4…`, Module) | | um den Versatz verschoben | Heap-Aufteilung, siehe unten |
+| Modul-Selbstbezüge (MUS `027C`, DMA `0016`, `1A3E`, `1A46`, `26BA`), DMA-Puffer `CS:0698` | | anders | Ladesegment |
+
+Nach dem Abgleich ergänzt der Runner (vorher Unterschiede):
+- Turbo-C-conio-Zustand `DS:196A…1976` (Fenster 0,0–79,24, Attribut 07h, Modus 3, 25×80, B800h),
+  geschrieben von `1000:053B`.
+- Hardware-IRQ-Vektoren 0Ah–0Fh, 70h–77h mit den DOSBox-Werten. Das DMA-Modul merkt sich den
+  alten IRQ-Vektor in `CS:0276` (Original `0070:000E`) und prüft ihn auf ≠ 0
+  (`10EE` Neuinitialisierung, `0F73` Abschluss stellt PIC-Masken nur dann zurück).
+- argv wieder an der Original-Stelle `3031:1FF8`.
+
+### Heap des Originals
+- Programmblock (MCB `0813`) endet bei `3333h`. `heap_setup_internal` setzt den Heap-Kopf
+  auf `DS:[007D] = 3232h` (direkt hinter dem Stapel `3031:0000…2000`).
+- Kleiner Bereich `3233h…3332h` (der Programmblock wurde dafür um 100h Paragraphen
+  vergrößert): `3232` Kopf (3 Paragraphen), `3235` Rückrufstapel `xalloc(7D0h)` (Daten
+  `3236:0000`, `29C8 CS:0108`), frei ab `32B3`; Spuren des freigegebenen DTC-Moduls (A6h
+  Paragraphen) bei `32DB`.
+- MCB `3333` (40h Paragraphen): Tabelle von `2FB8:0270` (400h Byte).
+- MCB `3374` (1800h Paragraphen): große Blöcke, Kopf je 1 Paragraph (`+0A` Kennung,
+  `+0C` Vorgängergröße, `+0E` Größe; Kennungen gesehen: 2Ah belegt, AAh frei, 45h erster,
+  55h Ende – Deutung UNVERIFIED):
+  `3375` Rückpuffer (FFFh), `4374` MUS (119h), `448D` DMA (2B3h), `4740` (3CAh),
+  `4B0A` (31h), frei `4B3B` (39h).
+- Freier DOS-Speicher danach: MCB `4B75`, 5489h Paragraphen bis `9FFFh`.
+
+Der Port beginnt seinen Heap deshalb bei `3375h` (`core::kHeapStartSeg`): Der Rückpuffer
+liegt wie im Original bei `3376:0000`. **Abweichung:** Den kleinen Bereich hinter dem Stapel
+bildet `core::Heap` nicht nach. Der Rückrufstapel liegt im Port hinter dem Rückpuffer, und
+alle späteren Blöcke liegen A6h Paragraphen höher (7Eh Stapel + 28h freier Rest des
+DTC-Platzes; MUS `441B` statt `4375`). Ende des Port-Heaps: `9F00h` (Scratch), Original `9FFFh`.
+UNVERIFIED: genaue Regel, wann der Originalverwalter den kleinen Bereich benutzt.
 
 ## Offene Punkte
-- UNVERIFIED: Heap-Anfang des Originals. argv liegt im Original bei `3031:1FF8` (linear
-  32308h). Das ist oberhalb des Heap-Anfangs des Ports (`core::kHeapStartSeg = 3060h`).
-  Vermutlich legt der Turbo-C-Start den Heap hinter einen größeren Stapel. Der Runner
-  legt argv deshalb in den PSP ([runner.md](runner.md)).
+- Heap-Verwalter des Originals (`307D`) nicht portiert (siehe oben).

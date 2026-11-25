@@ -277,12 +277,16 @@
 - Befunde:
   - Ohne Eingang (`200A = −1`) bekommt die Spielfigur keine Position.
   - Die Mausbeschleunigung wirkt auf den aufgelaufenen Mickey-Rest, deshalb laufen auch langsame Bewegungen etwa 4× schneller als mit Teiler 20.
-  - argv des Originals (`3031:1FF8`) liegt oberhalb des Heap-Anfangs des Ports (3060h). Der Heap-Anfang des Originals ist offen (UNVERIFIED), der Runner legt argv in den PSP.
 - Nutzer-Rückmeldung: Der Abbruch „far call … 1FE3:083A“ war der fehlende Gehe-Handler. Er ist jetzt portiert.
 
 ### Nächste Schritte
 1. Alle Raumhandler der Raumtabelle sind portiert (Räume 0, 37, 38 ohne Handler → `main_special_state`).
 2. Erledigt: `xp01_main` und Optionsmenü (`--engine`), Tastenweg am Original bestätigt.
 3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`; MUS in `sys_init` geladen, FM-Ausgabe über Nuked OPL3/SDL3 (hörbar, `--no-sound`, `--wav`). DMA-Modul 3 (SB16): nachgebildete Hardware (`core/pchw`), Einrichten/Abschluss, Mischer, Puffer-IRQ, Direktausgabe, Einsprünge 17/18/21/22/24 und MUS-Rückruf `27C8` portiert (63 Fälle, 0 Abw.). Schritt 4: `sys_init` lädt das DMA-Modul wie das Original (nur Kartentyp 4 portiert), die Karte läuft in `Machine::advance` zur virtuellen Zeit, ihre Blöcke werden zur FM-Ausgabe gemischt (`core::PcmOut`); Räume 1–12, 36 laufen 30 s fehlerfrei mit Musik-Samples. Offen: DMA-Module 1, 2, 4 (andere Kartentypen), Abgleich der Lautstärke mit echter Hardware (UNVERIFIED).
-4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
-5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.
+4. Erledigt (2026-11-25): Heap-Anfang des Originals und Zustand nach `sys_init` gegen DOSBox-X
+   abgeglichen ([sysinit.md](modules/sysinit.md#abgleich-nach-sys_init-dosbox-x-2026-11-25)).
+   Port-Heap beginnt jetzt bei `3375h` (Rückpuffer wie im Original `3376:0000`), argv wieder bei
+   `3031:1FF8`, IRQ-Vektoren und conio-Zustand vorbelegt (DMA `CS:0276` stimmt jetzt).
+   DGROUP, MUS- und DMA-Modul unterscheiden sich nur noch in Heap-Adressen und nicht
+   nachgebildetem DOS-/Turbo-C-Zustand. Offen: kleiner Heap-Bereich des Originalverwalters
+   hinter dem Stapel (Blöcke ab MUS liegen im Port A6h Paragraphen höher).
