@@ -390,6 +390,20 @@ public:
     void room39_main();                                                   // 272B:0009
     void room39_ani_event(std::uint16_t value);                           // 272B:0118
 
+    // ---- 2746: maze, cells 40–90 (docs/modules/rooms/maze.md) ----
+    std::uint8_t maze_t(std::uint16_t room);
+    void maze_set_t(std::uint16_t room, std::uint8_t v);
+    std::uint8_t maze_exit(std::uint16_t room, std::uint16_t dir);
+    std::uint16_t maze_act_look();                                        // 2746:0006
+    std::uint16_t maze_hint();                                            // 2746:0016
+    std::uint16_t maze_enter_prison();                                    // 2746:006E
+    std::uint16_t maze_relax_exit(std::uint16_t room, std::uint16_t dir, std::uint16_t dist); // 2746:00A4
+    void maze_flood(std::uint16_t room);                                  // 2746:00F6
+    void maze_compute_dirs();                                             // 2746:0188
+    void maze_init();                                                     // 2746:01FE
+    void maze_room_main();                                                // 2746:0226
+    void room79_dialog_event(std::uint16_t type, std::uint16_t a);        // 2746:02DE
+
     // ---- 21B0: room 7 (docs/modules/rooms/room07.md) ----
     std::uint16_t room07_act(std::uint16_t addr);                         // 21B0:000F…0208
     void room07_main();                                                   // 21B0:0223

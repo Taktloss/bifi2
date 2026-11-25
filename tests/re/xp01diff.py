@@ -209,7 +209,8 @@ def bios_int9(emu, scancode, word):
             emu.write(0x40, 0x1C, struct.pack("<H", nxt))
     emu.write(0x40, 0x17, bytes([sh & 0xFF]))
 # near functions (called with a near return address)
-NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005"}
+NEAR = {"1060:06C7", "1060:05BA", "1060:067C", "1060:02CF", "16E3:0005",
+        "2746:00A4", "2746:00F6", "2746:0188", "2746:01FE"}
 FATAL_MASK = -1  # compare 'ended with fatal_exit' exactly
 HEAP_START = 0x3060
 TEST_BUFFERS = 0x6800

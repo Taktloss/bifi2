@@ -448,6 +448,15 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["23FA:008F"] = [this](const auto& a) { room13_ani_event(a.at(2)); return 0u; };
     p["272B:0009"] = [this](const auto&) { room39_main(); return 0u; };
     p["272B:0118"] = [this](const auto& a) { room39_ani_event(a.at(2)); return 0u; };
+    p["2746:0006"] = [this](const auto&) { return static_cast<std::uint32_t>(maze_act_look()); };
+    p["2746:0016"] = [this](const auto&) { return static_cast<std::uint32_t>(maze_hint()); };
+    p["2746:006E"] = [this](const auto&) { return static_cast<std::uint32_t>(maze_enter_prison()); };
+    p["2746:00A4"] = [this](const auto& a) { return static_cast<std::uint32_t>(maze_relax_exit(a.at(0), a.at(1), a.at(2))); };
+    p["2746:00F6"] = [this](const auto& a) { maze_flood(a.at(0)); return 0u; };
+    p["2746:0188"] = [this](const auto&) { maze_compute_dirs(); return 0u; };
+    p["2746:01FE"] = [this](const auto&) { maze_init(); return 0u; };
+    p["2746:0226"] = [this](const auto&) { maze_room_main(); return 0u; };
+    p["2746:02DE"] = [this](const auto& a) { room79_dialog_event(a.at(0), a.at(1)); return 0u; };
     p["19B6:1826"] = [this](const auto&) { cursor_disable(); return 0u; };
     p["2258:0005"] = [this](const auto&) { room08_main(); return 0u; };
     p["2258:0252"] = [this](const auto& a) { room08_ani_event(a.at(2)); return 0u; };
