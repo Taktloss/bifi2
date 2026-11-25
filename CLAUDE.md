@@ -63,3 +63,9 @@ Ladebasis 1000:0000. Image-Segment = Ghidra-Segment − 0x1000. Immer Programm d
 - Spiel = `XP00.EXE` (Intro/Menü) + `XP01.EXE` (Engine) + `PSMCFG4.EXE` (Sound-Setup),
   Turbo C 2.0x, Large Model, 16-Bit Real Mode, VGA Mode 13h.
 - EXEs: PARSEC-Verschlüsselungshülle um LZEXE 0.91. Installer-Archiv `BIFI.PAK` = XOR-PKZIP.
+
+## Entscheidung XP00 (vom Nutzer bestätigt, 2026-11-25)
+- Eigene Klasse `Xp00` mit eigenem DOS-Abbild (XP00 geladen wie in DOSBox). Ablauf wie
+  `BIFI.BAT`: XP00 endet (errorlevel ≥ 1 → Ende), Speicher frisch, dann XP01.
+- Gemeinsame Algorithmen (`gfx/`, `core/`) wiederverwenden; Klebecode mit XP00-Adressen neu,
+  Kommentar `// orig: XP00 SSSS:OOOO`. Eigener Differenztest gegen XP00.
