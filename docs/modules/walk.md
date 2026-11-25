@@ -112,7 +112,7 @@ Je Raum mit NOD:
 Prüfstand-Korrektur dabei: Der Rücksprung-Wächter des Emulators lag bei `0F00:0000`
 (linear F000h), also mitten in XP01 `15DC:1000`. Sein HLT überschrieb ein Codebyte von
 `walk_to_node` (`xor ax, ax` wurde `xor si, sp`). Jetzt liegt er im Scratch-Segment
-(`9F00:0FF0`).
+(`D000:0FF0`).
 
 Ergebnis über alle Räume mit NOD: 3534 Fälle. Die 5 Abweichungen kamen aus `2EA0`: Eine Figur
 mit Bild −7 zeichnete ein Müllbild, und das Original zählt Breite und Zeilen nur als Byte (siehe

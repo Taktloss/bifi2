@@ -4,7 +4,7 @@ Aufgerufen am Ende von `room01_main` (`207A`, Schlussszene) nach `room_unload` u
 `snd_stub(0x044A, 0x50)`. Alle Nummern hexadezimal. Port: `src/engine/m1d84.cpp`
 (`palette_fade_out` in `src/engine/m1b7e.cpp`). Test: `tests/re/test_outro_vs_original.py`.
 
-Lokale Variablen (Port: Scratch `9F00:0E00…0EF7`, vorher nur von `sys_init` benutzt):
+Lokale Variablen (Port: Scratch `D000:0E00…0EF7`, vorher nur von `sys_init` benutzt):
 `bp-E4h` Palettenkopie (20h Farben aus `DS:1BC8`), `bp-84h` skalierte Palette, `bp-FCh`/`bp-114h`
 zwei `rect_lerp`-Blöcke (Position, Größe), `bp-20h` Oberflächenbeschreibung des Schlussbilds.
 

@@ -81,6 +81,10 @@ gleich großen oder kleineren.
 ### Originalfehler (nachgebildet)
 - `02D4`: Beim Zurückgeben einer Region in der Listenmitte wird `vorige.+4` auf die vorige
   Region selbst gesetzt statt auf die nächste.
+  Folge: Die Regionsliste ist zyklisch; die nächste Regionsvergrößerung (`051D`, Schleife
+  `0524…0584` über `+4`) läuft endlos (Differenztest: Original hängt genau dann; Port per Codelesen ebenso, im Test nicht ausgeführt).
+  Im Spiel setzt das mindestens drei Regionen voraus, also zerstückelten DOS-Speicher; in den
+  DOSBox-Beobachtungen gibt es nur eine Region (`3375`). UNVERIFIED, ob es im Spiel vorkommt.
 - `02E6`: Ist die Region der Listenkopf, wird `CS:000E = 0` (statt der nächsten Region); die
   übrigen Regionen sind danach für `051D` unerreichbar.
 - `0790`/`07D0` füllen 10 Byte über das Blockende hinaus (Bytes `+00…+09` des nächsten Kopfs).
@@ -110,3 +114,16 @@ Strategie „first fit“, ohne UMB. UNVERIFIED: Abweichungen zu MS-DOS (DOSBox-
   `3334h` (MCB `3333`), Tabelle aus 20h-Byte-Einträgen (`+0` 10h, `+2` Offset des nächsten,
   `+4` Segment; letzter Eintrag `+2 = +4 = 0`), `2FB8 CS:00E8/00EC` = Segment,
   `CS:00E6 = CS:00EA = 0`, `CS:011A = 400h`, atexit `2FB8:0362`, `CS:0114 = 1`.
+
+## Port
+- `core::Heap` (`src/core/heap.cpp`): 1:1-Portierung aller Einsprünge (`0036`, `0081`, `0085`,
+  `0092`, `00BE`, `0110`, `0300`, `0720`, `0750`, `0790`, `07D0`, `0840`, `0870`); Sprungmarken
+  des Originals als Kommentare (`L0149` …). Der Zustand liegt nur im DOS-Speicherabbild (CS-
+  Variablen im Modulsegment, Blockköpfe, DGROUP `007D/0081`), auch der selbstmodifizierte
+  Sprung `CS:0756`. Haken in `CS:0000/0004/0008` mit anderen als den Startwerten → Ausnahme
+  „nicht portiert“ (im Spiel nicht beobachtet).
+- `core::DosMcb` (`src/core/dosmcb.cpp`): INT 21h 48h/49h/4Ah wie oben.
+- Runner: Startzustand wie oben, `Xp01::dos_handlers_install` (Speicherteil von `2FB8:0270`).
+- Test: `tests/re/test_heap_vs_original.py` (Originalcode im Emulator gegen Port, ganzer
+  Speicher), Unit-Test „heap 307D: start-up layout as observed in DOSBox-X“ (`tests/test_core.cpp`).
+- Nicht erreichbar (Codelesen): `01A8/01AB` (Aushängen mit CF), `08CA…08D4`.

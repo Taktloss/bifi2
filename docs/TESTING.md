@@ -23,7 +23,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_rng_vs_original.py` | `303D:0024` rnd_range | `core/rng.cpp` | 20 000 Aufrufe inkl. Grenzfälle |
 | `test_dirty_vs_original.py` | `2C3C` Dirty-Blöcke | `gfx/dirty.cpp` | Zufallsfolgen aller 15 Operationen |
 | `test_surface_vs_original.py` | `2B72` Zeichenfläche | `gfx/surface.cpp` | Rechtecke, Linien, Bilder, Ausschnitte |
-| `test_heap_vs_original.py` | – (Prüfstand selbst) | `core/heap.cpp` gegen Python-Nachbau | 300 Zufallsfolgen |
+| `test_heap_vs_original.py` | `307D:0081/0720/0750/0790/07D0/0840/0870` | `core/heap.cpp`, `core/dosmcb.cpp` | Zufallsfolgen mit/ohne Einrichtung, DOS-Block, zerstückelter DOS-Speicher (Regionen), Freigabereihenfolgen von Regionen, Freilisten; 1753 Fälle, 0 Abw. (Folgen mit zyklischer Regionsliste, Originalfehler `02D4`, enden vorzeitig) |
 | `test_m10d7_306f_vs_original.py` | `10D7`, `306F` | `engine/m10d7.cpp`, `m306f.cpp` | Relokation, Kopien, Vergleiche |
 | `test_m2ff3_vs_original.py` | `2FF3`, `3017` | `engine/m2ff3.cpp` | Dateien öffnen/lesen/positionieren, Fehler |
 | `test_m1104_vs_original.py` | `1104`, `3044`, `2E84` | `engine/m1104.cpp`, `m3044.cpp` | Pfade, FGROUP, Räume laden, entpacken |
@@ -109,8 +109,14 @@ Original (Unicorn) und Port (`bifi_probe call …`) laufen auf **demselben Speic
 (XP01 geladen wie DOSBox); nach jedem Aufruf bzw. jeder Aufruffolge wird der **gesamte
 Speicher** verglichen (ohne Emulator-Stapel/Arbeitsbereich 9000h–9FFFh), dazu die
 Rückgabewerte. DOS-Dateidienste: im Emulator ein INT-21h-Nachbau mit gleicher Semantik wie
-`core/dos.cpp`. Speicheranforderungen (`307D`) gehen in beiden an denselben deterministischen
-Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt ab 6800h.
+`core/dos.cpp`. Speicheranforderungen: im Emulator läuft der Originalcode von `307D`, im Port
+`core::Heap` (1:1-Portierung); DOS 48h/49h/4Ah im Emulator über `xp01diff.DosMcb` (gleich
+`core/dosmcb.cpp`, DOSBox-X-Semantik). `Heap.init(ende, setup, dos_block)` stellt die
+`307D`-CS-Variablen aus dem Abbild wieder her (auch den selbstmodifizierten Sprung
+`CS:0756`), setzt die MCB-Kette zurück und richtet wahlweise den Heap wie `_setenvp` ein und
+legt den 40h-Block von `2FB8:0270` an. Testpuffer liegen getrennt ab 6800h.
+`Emu.restore` leert den Übersetzungspuffer von Unicorn (`ctl_flush_tb`), sonst läuft nach
+dem Zurücksetzen selbstmodifizierter Code veraltet weiter.
 `fatal_exit` (`1104:084E`) beendet im Emulator den Lauf (Haltepunkt), im Port wirft es
 `FatalExit`; near-Funktionen (Liste `NEAR`) bekommen eine near-Rücksprungadresse
 `seg:FFFEh`, an der die Emulation anhält. Der Pseudoaufruf `POKE:0000 (seg, off, wert)`

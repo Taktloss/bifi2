@@ -285,8 +285,15 @@
 3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`; MUS in `sys_init` geladen, FM-Ausgabe über Nuked OPL3/SDL3 (hörbar, `--no-sound`, `--wav`). DMA-Modul 3 (SB16): nachgebildete Hardware (`core/pchw`), Einrichten/Abschluss, Mischer, Puffer-IRQ, Direktausgabe, Einsprünge 17/18/21/22/24 und MUS-Rückruf `27C8` portiert (63 Fälle, 0 Abw.). Schritt 4: `sys_init` lädt das DMA-Modul wie das Original (nur Kartentyp 4 portiert), die Karte läuft in `Machine::advance` zur virtuellen Zeit, ihre Blöcke werden zur FM-Ausgabe gemischt (`core::PcmOut`); Räume 1–12, 36 laufen 30 s fehlerfrei mit Musik-Samples. Offen: DMA-Module 1, 2, 4 (andere Kartentypen), Abgleich der Lautstärke mit echter Hardware (UNVERIFIED).
 4. Erledigt (2026-11-25): Heap-Anfang des Originals und Zustand nach `sys_init` gegen DOSBox-X
    abgeglichen ([sysinit.md](modules/sysinit.md#abgleich-nach-sys_init-dosbox-x-2026-11-25)).
-   Port-Heap beginnt jetzt bei `3375h` (Rückpuffer wie im Original `3376:0000`), argv wieder bei
+   Rückpuffer wie im Original bei `3376:0000`, argv wieder bei
    `3031:1FF8`, IRQ-Vektoren und conio-Zustand vorbelegt (DMA `CS:0276` stimmt jetzt).
-   DGROUP, MUS- und DMA-Modul unterscheiden sich nur noch in Heap-Adressen und nicht
-   nachgebildetem DOS-/Turbo-C-Zustand. Offen: kleiner Heap-Bereich des Originalverwalters
-   hinter dem Stapel (Blöcke ab MUS liegen im Port A6h Paragraphen höher).
+   DGROUP, MUS- und DMA-Modul unterscheiden sich nur noch in nicht nachgebildetem
+   DOS-/Turbo-C-Zustand.
+5. Erledigt (2026-11-25): Speicherverwaltung `307D` 1:1 portiert (`core::Heap`), DOS-Speicher
+   48h/49h/4Ah nach DOSBox-X (`core::DosMcb`), Turbo-C-Startzustand und `_setenvp` im Runner,
+   Speicherteil von `2FB8:0270` ([heap.md](modules/heap.md)). Bereich `3232h…9FFFh` nach
+   `sys_init` jetzt gleich dem Original; Port-Arbeitsfläche nach `D000h` verlegt. Prüfstand:
+   `307D` läuft im Emulator als Originalcode (vorher eingehängter Port-Heap), Unicorn-
+   Übersetzungspuffer wird beim Zurücksetzen geleert; alle 78 Differenztests 0 Abweichungen,
+   Heap-Differenztest 1753 Fälle, 0 Abw. Befund: Originalfehler `02D4` macht die Regionsliste
+   zyklisch, danach hängt `051D` endlos (nur bei zerstückeltem DOS-Speicher, UNVERIFIED im Spiel).

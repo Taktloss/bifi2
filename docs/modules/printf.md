@@ -97,8 +97,8 @@ Weitere Regeln:
 - `strputn` macht `memcpy(*p, src, n)` (`3120:0003`), addiert n auf das Offsetwort von `*p` und
   schreibt eine Endnull.
 - Port:
-  - Die Wortargumente von `tc_sprintf` liegen in Scratch `9F00:0C00`.
-  - Der Ausgabeparameter liegt in `9F00:0BF8`.
+  - Die Wortargumente von `tc_sprintf` liegen in Scratch `D000:0C00`.
+  - Der Ausgabeparameter liegt in `D000:0BF8`.
   - Im Original liegt beides auf dem Stapel.
 
 ## Tests

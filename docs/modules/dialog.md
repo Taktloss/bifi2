@@ -124,7 +124,7 @@ Anzeigedauer (`dlg_next_bubble`, `069D`):
   - `UNVERIFIED:` ob der Fall im Spiel erreichbar ist.
 - **`1D22:0558`** ist `text_wrap_len` und wird von `menu_add_option` benutzt (früher als
   „ungenutzt“ notiert). Der Wortpuffer liegt im Original auf dem Stapel. Der Port nutzt
-  dafür Scratch `9F00:0A00`.
+  dafür Scratch `D000:0A00`.
 
 ## Tests
 `tests/re/test_dialog_vs_original.py` vergleicht den ganzen Speicher einschließlich

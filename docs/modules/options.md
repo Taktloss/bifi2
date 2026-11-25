@@ -87,6 +87,6 @@ Zeiger auf die Mitte der jeweils anderen Antwort. Ende: Rahmen neu, Bereich mark
   `2819:050A` aktiv ist, der den Ring `CS:06D0` nicht füllt; der Differenztest prüft die
   Tastenpfade deshalb nicht.
 
-Port: lokale Zonen und Grafikzustand im Scratch `9F00:0500…05E5` (sonst nur von
+Port: lokale Zonen und Grafikzustand im Scratch `D000:0500…05E5` (sonst nur von
 `game_init_resources` beim Start benutzt). Zeiger auf diese Zonen (Zonenliste, `DS:19B8`)
 unterscheiden sich daher vom Original (Stapel); nach dem Menü sind die Zonen wieder ausgehängt.

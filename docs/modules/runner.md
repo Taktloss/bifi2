@@ -10,7 +10,13 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    - argc 1, `_psp`, DOS 5.0.
    - BIOS-Tastaturpuffer `0040:001A…0082`.
    - INT-33h-Vektor ≠ 0 (Maus vorhanden).
-   - argv-Tabelle `3031:1FF8` wie im Original (Text `C:\BIFI2\XP01.EXE` bei `3031:2000`).
+   - argv-Tabelle `3031:1FF8` wie im Original. Programmpfad `C:\XP01.EXE` bei `3031:2000`
+     (wie in DOSBox-X gestartet; die 16 Byte bis zum MCB `3232` reichen nicht für längere Pfade).
+   - Turbo-C-Speicherstart ([heap.md](heap.md#startzustand-turbo-c-start-10000000-dosbox-x)):
+     Umgebungsblock `07CA` mit den vier DOSBox-Variablen (`PATH`, `COMSPEC`, `PROMPT`,
+     `BLASTER`), PSP:02 = `9FFFh`, PSP:2C = `07CAh`, `DS:0069/006B/006D/0075/007D/0081/0085`,
+     MCB-Kette (`core::DosMcb::reset`, Programmblock bis Stapelende), danach `_setenvp`:
+     `mem_alloc(DS:006D)` → `DS:0065` und Zeigertabelle (erste Anforderung, richtet den Heap ein).
    - Hardware-IRQ-Vektoren 0Ah–0Fh, 70h–77h und Turbo-C-conio-Zustand `DS:196A…1976` wie in
      DOSBox ([sysinit.md](sysinit.md#abgleich-nach-sys_init-dosbox-x-2026-11-25)).
    - Entwicklungshilfe: Mit `BIFI_DUMP_SYSINIT=datei` schreibt `--engine-room` den 1-MB-Speicher

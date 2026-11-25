@@ -90,20 +90,20 @@ INT 21h/59h-Infos in CS:011D..0122).
 
 (55h/5Ah/8Ah/A8h) bei Offset 0Ah, Größe bei 0Eh; Freilisten nach Größenklasse (CS:0010..);
 Fehler -> CS:[0000](), Zeigerprüfung über CS:[0004]. Allokationen werden mit dem Wort
-CS:0034 gefüllt (Startwert 0000; ob es geändert wird: UNVERIFIED).
+CS:0034 gefüllt (Startwert 0000; ob es geändert wird: UNVERIFIED). Vollständige Beschreibung: `docs/modules/heap.md`.
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `307D:0036` | `heap_setup_internal` |  | near; DOS 4Ah (Programmblock verkleinern), Kopf in DGROUP:0000.. |
-| `307D:0081` | `heap_init` | `void __cdecl16far heap_init(void)` |  |
+| `307D:0081` | `heap_init` | `void __cdecl16far heap_init(void)` | portiert |
 | `307D:0110` | `heap_release_internal` |  | near; Block freigeben/verschmelzen |
-| `307D:0300` | `heap_alloc_internal` |  | near; AX = Größe (Einheit UNVERIFIED, vermutlich Bytes) -> ES = Blockkopf |
-| `307D:0720` | `mem_free` | `int __cdecl16far mem_free(void *p)` | prüft Zeiger, gibt frei |
-| `307D:0750` | `mem_alloc` | `void * __cdecl16far mem_alloc(unsigned size)` | ohne Füllen; Ergebnis seg:0000 |
-| `307D:0790` | `mem_alloc_fill` | `void * __cdecl16far mem_alloc_fill(unsigned size)` | füllt mit CS:0034 |
-| `307D:07D0` | `mem_alloc_huge_fill` | `void * __cdecl16far mem_alloc_huge_fill(long size)` | > 64 KB möglich, füllt |
-| `307D:0840` | `mem_free2` | `int __cdecl16far mem_free2(void *p)` | wie mem_free (zweiter Einstieg, Unterschied UNVERIFIED) |
-| `307D:0870` | `mem_max_free` | `long __cdecl16far mem_max_free(void)` | größter freier DOS-Block in Bytes |
+| `307D:0300` | `heap_alloc_internal` |  | near; DX:AX = Größe in Byte -> AX = 0, ES = Blockkopf (sonst Fehlercode); portiert (`core/heap.cpp`) |
+| `307D:0720` | `mem_free` | `int __cdecl16far mem_free(void *p)` | prüft Zeiger, gibt frei; portiert |
+| `307D:0750` | `mem_alloc` | `void * __cdecl16far mem_alloc(unsigned size)` | ohne Füllen; Ergebnis seg:0000; portiert |
+| `307D:0790` | `mem_alloc_fill` | `void * __cdecl16far mem_alloc_fill(unsigned size)` | füllt mit CS:0034; portiert |
+| `307D:07D0` | `mem_alloc_huge_fill` | `void * __cdecl16far mem_alloc_huge_fill(long size)` | > 64 KB möglich, füllt; portiert |
+| `307D:0840` | `mem_free2` | `int __cdecl16far mem_free2(void *p)` | wie mem_free, Ergebnis 0 außer bei ungültigem Zeiger; portiert |
+| `307D:0870` | `mem_max_free` | `long __cdecl16far mem_max_free(void)` | größter freier DOS-Block in Bytes; portiert |
 | `307D:08D4` | `heap_nop` | `void __cdecl16far heap_nop(void)` | nur RETF; Standardziel der exit-Hooks |
 
 ### Module 310A..3177: Turbo-C-2.01-Laufzeit (Signaturabgleich re/symbols/xp01.libsig.txt)
