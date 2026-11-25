@@ -24,7 +24,7 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text);
 constexpr int kEntryDefault = 0x10000; // the room's first exit
 
 struct RunOptions {
-    int room = 1;            // development mode: room to enter
+    int room = 1;            // development mode: room to enter; 0 = real start (xp01_main)
     int entry = kEntryDefault; // DS:200A at the start: exit id through which the room is entered
     // Host mouse motion (window pixels) → mickeys. The game divides by 20 (DS:047A/047C) and
     // accelerates (input.md). UNVERIFIED: a mere default for a comfortable speed.

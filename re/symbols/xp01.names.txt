@@ -407,9 +407,9 @@
 # ---- Modul 1060: Hauptprogramm (C)
 1060:000A  xp01_main              void __cdecl16far xp01_main(void)  # Hauptschleife über Raumtabelle 3181
 1060:02CF  game_init_resources    # near; DIALOG/BFROOM/GLOBAL.ANI laden, Debugflags
-1060:04BF  main_special_state     # Sonderzustände der Raumtabelle (Art 1..5); UNVERIFIED
-1060:054A  main_room_repeat       # near
-1060:05A3  main_room_back         # near
+1060:04BF  main_special_state     void __cdecl16far main_special_state(void)  # Raum ohne Handler: nächsten Raum der Art 1-5 wählen (docs/modules/mainloop.md)
+1060:054A  main_room_repeat       # near; Ausgang DS:200A in den Ausgängen von DS:200E suchen -> DS:200C
+1060:05A3  main_room_back         # near; DS:200A = erster Ausgang von DS:200E
 1060:05BA  optname_decode         # near; Baustein decodieren (a=rückwärts, b=-1, c=Großbuchstabe)
 1060:067C  optname_check          # near; "#"+A+B in argv? -> Flag
 1060:06C7  debug_flags_from_cmdline int __cdecl16far debug_flags_from_cmdline(void)  # docs/modules/debugflags.md

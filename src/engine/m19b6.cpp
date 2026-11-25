@@ -871,8 +871,8 @@ std::int16_t Xp01::input_process()
                 ds.set16(0x200C, 0xFFFE);
             }
             break;
-        case 4: // 0DA7: timer_set_base_rate(−1), not ported yet
-            far_call({0x166D, core::ghidra_seg(0x29C8)}, {0xFFFF});
+        case 4: // 0DA7
+            timer_set_base_rate(0xFFFF);
             break;
         case 5:
             if (ds.u16(0x1F38) & 4)

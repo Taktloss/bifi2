@@ -133,6 +133,14 @@ public:
     std::uint16_t optname_check(std::uint16_t flag, FarPtr a, FarPtr b);  // 1060:067C (near)
     std::uint16_t debug_flags_from_cmdline();                             // 1060:06C7 (near)
     void game_init_resources();                                           // 1060:02CF (near)
+    void xp01_main();                                                     // 1060:000A
+    void main_special_state();                                            // 1060:04BF
+    void main_room_repeat(std::uint16_t cx);                              // 1060:054A (near)
+    void main_room_back();                                                // 1060:05A3 (near)
+    std::uint16_t timer_set_base_rate(std::uint16_t divisor);             // 29C8:166D
+    std::uint16_t parse_uint(FarPtr s);                                   // 300F:0026
+    FarPtr utoa_static(std::uint16_t v);                                  // 302C:000E
+    FarPtr itoa_static(std::int16_t v);                                   // 302C:0036
 
     // ---- 12D5: rooms (+ helpers 12AF, 1C59, 1F48, 3076) ----
     void room_load();                                                     // 12D5:010A
@@ -726,6 +734,7 @@ public:
     std::int16_t dos_create(FarPtr name, std::uint8_t attr);              // 2FF3:003A
     std::int16_t dos_close(std::uint16_t handle);                         // 2FF3:0071
     std::int16_t dos_read(std::uint16_t handle, FarPtr buf, std::uint16_t n);   // 2FF3:009F
+    std::int16_t dos_write_line(std::uint16_t handle, FarPtr s);          // 2FF3:0150
     std::int16_t dos_write(std::uint16_t handle, FarPtr buf, std::uint16_t n);  // 2FF3:00BE
     void dos_close_all();                                                 // 2FF3:00E1
     std::int32_t dos_seek(std::uint16_t handle, std::int32_t pos);        // 2FF3:01AA

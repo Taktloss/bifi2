@@ -20,7 +20,7 @@ INT 21h/59h-Infos in CS:011D..0122).
 | `2FF3:00E1` | `dos_close_all` | `void __cdecl16far dos_close_all(void)` | schließt alle gemerkten Handles |
 | `2FF3:0127` | `dos_error_default` |  | Standard-Fehlerroutine (near, über CS:0125) |
 | `2FF3:0143` | `dos_reset_error_handler` | `void __cdecl16far dos_reset_error_handler(void)` | CS:0125 := 0127 |
-| `2FF3:0150` | `dos_write_line` | `int __cdecl16far dos_write_line(int handle, char *s)` | schreibt s + CR LF |
+| `2FF3:0150` | `dos_write_line` | `int __cdecl16far dos_write_line(int handle, char *s)` | schreibt s + CR LF; portiert |
 | `2FF3:01AA` | `dos_seek` | `long __cdecl16far dos_seek(int handle, long pos)` | INT 21h/4200h (ab Dateianfang) |
 
 ### Modul 300F: Zahl aus Text (Assembler)
@@ -28,7 +28,7 @@ INT 21h/59h-Infos in CS:011D..0122).
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
 | `300F:001A` | `parse_reset_handlers` | `void __cdecl16far parse_reset_handlers(void)` | setzt Fehlerzeiger CS:0011/0013 auf RET (CS:0019) |
-| `300F:0026` | `parse_uint` | `unsigned __cdecl16far parse_uint(char *s)` | dezimal; CS:000A = Anzahl Ziffern, CS:000C/0E = Endzeiger; keine Ziffer -> CS:[0013](), Überlauf -> CS:[0011]() |
+| `300F:0026` | `parse_uint` | `unsigned __cdecl16far parse_uint(char *s)` | dezimal; CS:000A = Anzahl Ziffern, CS:000C/0E = Endzeiger; keine Ziffer -> CS:[0013](), Überlauf -> CS:[0011](); portiert |
 
 ### Modul 3017: Dateigröße
 
@@ -40,8 +40,8 @@ INT 21h/59h-Infos in CS:011D..0122).
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `302C:000E` | `utoa_static` | `char * __cdecl16far utoa_static(unsigned v)` | dezimal, Ergebnis in CS-Puffer (nicht reentrant) |
-| `302C:0036` | `itoa_static` | `char * __cdecl16far itoa_static(int v)` | wie utoa_static, mit '-' |
+| `302C:000E` | `utoa_static` | `char * __cdecl16far utoa_static(unsigned v)` | dezimal, Ergebnis in CS-Puffer (nicht reentrant); portiert |
+| `302C:0036` | `itoa_static` | `char * __cdecl16far itoa_static(int v)` | wie utoa_static, mit '-'; portiert |
 
 ### Modul 3035: Videomodus
 
@@ -150,7 +150,7 @@ Interrupt- und Treiber-Einstiege sind nur über CS-Zeiger erreichbar (Listing: t
 | `29C8:14BB` | `timer_catch_up` |  | near; aufgelaufene Takte CS:00CC/00CE auf Zählerblock und Slots verteilen |
 | `29C8:15CC` | `tdrv_exclusive_rate` |  | Treiber-API: AX = PIT-Teiler, ES:BX = Rückruf (exklusiv); AX=0 beendet |
 | `29C8:1664` | `timer_get_base_rate` | `int __cdecl16far timer_get_base_rate(void)` |  |
-| `29C8:166D` | `timer_set_base_rate` | `int __cdecl16far timer_set_base_rate(unsigned pit_divisor)` | < 100 ignoriert |
+| `29C8:166D` | `timer_set_base_rate` | `int __cdecl16far timer_set_base_rate(unsigned pit_divisor)` | < 100 ignoriert; portiert |
 | `29C8:1703` | `timer_get_counters` | `void * __cdecl16far timer_get_counters(void)` |  |
 | `29C8:170F` | `timer_set_counters` | `void * __cdecl16far timer_set_counters(void *block)` | Block: ms, 3x 1/120 s, 4x 1/100 s, 4x 1/10 s (Wörter) |
 | `29C8:1753` | `timer_get_flags` | `int __cdecl16far timer_get_flags(void)` | CS:0088 & 0F6Fh |
@@ -495,11 +495,11 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 
 | Adresse | Name | Prototyp | Bemerkung |
 |---|---|---|---|
-| `1060:000A` | `xp01_main` | `void __cdecl16far xp01_main(void)` | Hauptschleife über Raumtabelle 3181 |
+| `1060:000A` | `xp01_main` | `void __cdecl16far xp01_main(void)` | Hauptschleife über Raumtabelle 3181; portiert (docs/modules/mainloop.md) |
 | `1060:02CF` | `game_init_resources` |  | near; DIALOG/BFROOM/GLOBAL.ANI laden, Debugflags |
-| `1060:04BF` | `main_special_state` |  | Sonderzustände der Raumtabelle (Art 1..5); UNVERIFIED |
-| `1060:054A` | `main_room_repeat` |  | near |
-| `1060:05A3` | `main_room_back` |  | near |
+| `1060:04BF` | `main_special_state` | `void __cdecl16far main_special_state(void)` | Raum ohne Handler: nächsten Raum der Art 1–5 wählen; portiert, Differenztest (docs/modules/mainloop.md) |
+| `1060:054A` | `main_room_repeat` |  | near; Ausgang in den Ausgängen von DS:200E suchen; portiert |
+| `1060:05A3` | `main_room_back` |  | near; DS:200A = erster Ausgang von DS:200E; portiert |
 | `1060:05BA` | `optname_decode` |  | near; Baustein decodieren (a=rückwärts, b=-1, c=Großbuchstabe) |
 | `1060:067C` | `optname_check` |  | near; "#"+A+B in argv? -> Flag |
 | `1060:06C7` | `debug_flags_from_cmdline` | `int __cdecl16far debug_flags_from_cmdline(void)` | docs/modules/debugflags.md |

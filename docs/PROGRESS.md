@@ -259,6 +259,8 @@
   - Raum 9 (`22C1`): Aktionen/Dialog 508 Fälle, 0 Abw.; Palettenflackern im Betreten-Handler nur per Codelesen (UNVERIFIED).
   - Raum 1 (`207A`, Zwischenszene): 406 Fälle, 0 Abw.
   - Abspann `1D84:0008` (`docs/modules/outro.md`): 8 Fälle mit echten Daten, 0 Abw.; `palette_fade_out` im 1B7E-Test.
+  - `xp01_main` (`1060:000A`, `docs/modules/mainloop.md`) samt `04BF/054A/05A3`, `parse_uint`, `utoa/itoa_static`,
+    `dos_write_line`: Test 920 Fälle, 0 Abw.; `bifi2 --engine` startet wie das Original (Optionsmenü → Spiel).
   - Optionsmenü `1C5E` samt `1B7E:0570/059C` (`docs/modules/options.md`): 41 Fälle, 0 Abw.; Klickfolgen
     über das Ereignisskript des Prüfstands. Stapelreste nach der Abfrage nicht nachgebildet (dokumentiert).
   - Spielstand/Optionen `1EE6` (alle 8 Funktionen, Raum 91 = `savegame_restore`): 200 Fälle, 0 Abw.
@@ -278,8 +280,8 @@
 - Nutzer-Rückmeldung: Der Abbruch „far call … 1FE3:083A“ war der fehlende Gehe-Handler. Er ist jetzt portiert.
 
 ### Nächste Schritte
-1. Alle Raumhandler der Raumtabelle sind portiert außer `1060:04BF` (Räume 0, 37, 38 → `xp01_main`).
-2. `xp01_main` (1060:000A) mit `04BF/054A/05A3` (ruft `savegame_load_all`/`cfg_write`, portiert), Optionsmenü `1C5E` (ruft `savegame_save`/`savegame_goto_loaded`/`mouse_speed_apply`) (Spielstart, Neues Spiel). Danach ersetzt der echte Start den Runner-Ersatz.
+1. Alle Raumhandler der Raumtabelle sind portiert (Räume 0, 37, 38 ohne Handler → `main_special_state`).
+2. Erledigt: `xp01_main` und Optionsmenü (`--engine`). Offen: Tastenweg im Optionsmenü am Original prüfen.
 3. Ton (PSM-Treiber/OPL).
 4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
 5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

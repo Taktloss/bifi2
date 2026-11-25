@@ -193,7 +193,18 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     };
     x.hw_spin = x.hw_watchdog;
 
-    // orig: XP01 1060:000A xp01_main up to the options menu (ported subset, see runner.md)
+    if (opt.room <= 0) { // real start: options menu, then the main loop over the room table
+        try {
+            x.xp01_main();
+        } catch (const FatalExit& e) {
+            if (*e.what()) // fatal_exit(NULL) is the normal end of XP01
+                throw;
+        }
+        return;
+    }
+
+    // Development mode: start of xp01_main without options menu and saved state, then the
+    // room loop below (see runner.md).
     x.sys_init();
     x.game_init_resources();
     x.panels_load();

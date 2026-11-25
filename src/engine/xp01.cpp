@@ -98,6 +98,15 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1EC8:0187"] = [this](const auto&) { room_samples_free(); return 0u; };
     p["1EC8:01CC"] = [this](const auto&) { global_samples_load(); return 0u; };
     p["1060:02CF"] = [this](const auto&) { game_init_resources(); return 0u; };
+    p["1060:000A"] = [this](const auto&) { xp01_main(); return 0u; };
+    p["1060:04BF"] = [this](const auto&) { main_special_state(); return 0u; };
+    p["1060:054A"] = [this](const auto& a) { main_room_repeat(a.at(0)); return 0u; }; // near; test: CX as argument
+    p["1060:05A3"] = [this](const auto&) { main_room_back(); return 0u; };
+    p["29C8:166D"] = [this](const auto& a) { return static_cast<std::uint32_t>(timer_set_base_rate(a.at(0))); };
+    p["300F:0026"] = [this](const auto& a) { return static_cast<std::uint32_t>(parse_uint(fp(a, 0))); };
+    p["302C:000E"] = [this](const auto& a) { return ret(utoa_static(a.at(0))); };
+    p["302C:0036"] = [this](const auto& a) { return ret(itoa_static(static_cast<std::int16_t>(a.at(0)))); };
+    p["2FF3:0150"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(dos_write_line(a.at(0), fp(a, 1)))); };
     // test helper (no original function): word write between calls of a sequence
     p["POKE:0000"] = [this](const auto& a) { mem.set16(a.at(0), a.at(1), a.at(2)); return 0u; };
     p["12D5:010A"] = [this](const auto&) { room_load(); return 0u; };
@@ -664,6 +673,8 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1F48:08AA"] = [this, rp](const auto& a) { return rp(layer_group_hide(a.at(0))); };
     p["1F48:096E"] = [this, rp, sw](const auto& a) { return rp(layer_set_frame(a.at(0), sw(a, 1))); };
     p["2FF3:0005"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_open(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
+    p["2FF3:003A"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_create(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
+    p["2FF3:00BE"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_write(a.at(0), fp(a, 1), a.at(3))); };
     p["2FF3:0071"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_close(a.at(0))); };
     p["2FF3:009F"] = [this](const auto& a) { return static_cast<std::uint16_t>(dos_read(a.at(0), fp(a, 1), a.at(3))); };
     p["2FF3:01AA"] = [this](const auto& a) { return static_cast<std::uint32_t>(dos_seek(a.at(0), static_cast<std::int32_t>(dw(a, 1)))); };

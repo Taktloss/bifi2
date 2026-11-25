@@ -1,8 +1,8 @@
 # Engine-Lauf im Programm (Entwicklungsmodus `--engine-room N`)
 
 Code: `src/engine/runner.{h,cpp}`. **Kein Originalcode.** Der Runner verbindet die portierten
-XP01-Funktionen mit der Plattformschicht, bis `xp01_main` (`1060:000A`) und die Raummodule
-portiert sind.
+XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01_main`
+(`1060:000A`, [mainloop.md](mainloop.md)); `--engine-room N` ist der Entwicklungsmodus unten.
 
 ## Ablauf
 1. `XP01.EXE` aus BIFI.PAK entpacken und wie DOS laden (PSP 0814h, Relokationen).

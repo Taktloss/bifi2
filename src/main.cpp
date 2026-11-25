@@ -35,10 +35,11 @@ void error_box(const std::string& msg)
 
 void usage()
 {
-    std::printf("Aufruf: bifi2 [--data ORDNER] [--view-room N | --engine-room N]\n"
+    std::printf("Aufruf: bifi2 [--data ORDNER] [--view-room N | --engine | --engine-room N]\n"
                 "  --data ORDNER   Ordner mit den Original-Installationsdateien (BIFI.PAK)\n"
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
+                "  --engine        portierte Engine ab xp01_main (Optionsmenü, dann Spielstand)\n"
                 "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
                 "                  endet beim Raumwechsel oder an nicht portierten Stellen\n"
                 "  --entry ID      mit --engine-room: Eingang (Ausgangskennung, z. B. 0x6E;\n"
@@ -98,6 +99,7 @@ int main(int argc, char** argv)
     std::optional<std::filesystem::path> data_arg;
     int room = 1;
     int engine_room = 0;
+    bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
     int engine_entry = bifi::engine::kEntryDefault;
     double mouse_scale = 4;
     bool lenient = false;
@@ -121,6 +123,9 @@ int main(int argc, char** argv)
             shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
             room = std::atoi(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--engine")) {
+            engine_room = 0;
+            engine_full = true;
         } else if (!std::strcmp(argv[i], "--engine-room") && i + 1 < argc) {
             engine_room = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
@@ -182,7 +187,7 @@ int main(int argc, char** argv)
             return 2;
         }
     }
-    if (engine_room > 0) {
+    if (engine_room > 0 || engine_full) {
         logic = [&](bifi::core::Machine& m) {
             bifi::engine::RunOptions o;
             o.room = engine_room;

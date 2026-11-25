@@ -128,6 +128,44 @@ std::int16_t Xp01::dos_write(std::uint16_t handle, FarPtr buf, std::uint16_t n)
     return static_cast<std::int16_t>(r.ax);
 }
 
+// orig: XP01 2FF3:0150 dos_write_line(handle, s) – s (if not NULL/empty) then CR LF from
+// CS:014E. A short first write returns its count; an error in the CR LF write returns twice
+// the error value (add ax, cx with cx = ax, as in the original).
+std::int16_t Xp01::dos_write_line(std::uint16_t handle, FarPtr s)
+{
+    std::uint16_t first = 0, n = 0;
+    if (!s.null()) {
+        n = str_len(s);
+        if (n != 0) {
+            core::Regs r;
+            r.ax = 0x4000;
+            r.bx = handle;
+            r.cx = n;
+            r.ds = s.seg;
+            r.dx = s.off;
+            r = call21(dos, r);
+            if (r.cf)
+                return static_cast<std::int16_t>(dos_error(*this, r.ax));
+            first = r.ax;
+        }
+    }
+    if (first < n)
+        return static_cast<std::int16_t>(first);
+    core::Regs r;
+    r.ax = 0x4000;
+    r.bx = handle;
+    r.cx = 2;
+    r.ds = kSeg2FF3;
+    r.dx = 0x014E;
+    r = call21(dos, r);
+    std::uint16_t cx = first;
+    if (r.cf) {
+        r.ax = dos_error(*this, r.ax);
+        cx = r.ax;
+    }
+    return static_cast<std::int16_t>(r.ax + cx);
+}
+
 // orig: XP01 2FF3:00E1 dos_close_all
 void Xp01::dos_close_all()
 {
