@@ -382,6 +382,14 @@ public:
     void room03_main();                                                   // 20A7:000A
     void room03_ani_event(std::uint16_t value);                           // 20A7:0106
 
+    // ---- 2187 / 23FA / 272B: rooms 6, 13, 39 (docs/modules/rooms/room06.md) ----
+    void room06_main();                                                   // 2187:0005
+    void room06_ani_event(std::uint16_t value);                           // 2187:017A
+    void room13_main();                                                   // 23FA:0008
+    void room13_ani_event(std::uint16_t value);                           // 23FA:008F
+    void room39_main();                                                   // 272B:0009
+    void room39_ani_event(std::uint16_t value);                           // 272B:0118
+
     // ---- 21B0: room 7 (docs/modules/rooms/room07.md) ----
     std::uint16_t room07_act(std::uint16_t addr);                         // 21B0:000F…0208
     void room07_main();                                                   // 21B0:0223

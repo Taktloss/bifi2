@@ -442,6 +442,12 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["209A:0097"] = [this](const auto& a) { room02_ani_event(a.at(2)); return 0u; };
     p["20A7:000A"] = [this](const auto&) { room03_main(); return 0u; };
     p["20A7:0106"] = [this](const auto& a) { room03_ani_event(a.at(2)); return 0u; };
+    p["2187:0005"] = [this](const auto&) { room06_main(); return 0u; };
+    p["2187:017A"] = [this](const auto& a) { room06_ani_event(a.at(2)); return 0u; };
+    p["23FA:0008"] = [this](const auto&) { room13_main(); return 0u; };
+    p["23FA:008F"] = [this](const auto& a) { room13_ani_event(a.at(2)); return 0u; };
+    p["272B:0009"] = [this](const auto&) { room39_main(); return 0u; };
+    p["272B:0118"] = [this](const auto& a) { room39_ani_event(a.at(2)); return 0u; };
     p["19B6:1826"] = [this](const auto&) { cursor_disable(); return 0u; };
     p["2258:0005"] = [this](const auto&) { room08_main(); return 0u; };
     p["2258:0252"] = [this](const auto& a) { room08_ani_event(a.at(2)); return 0u; };
