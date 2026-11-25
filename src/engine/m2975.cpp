@@ -188,6 +188,12 @@ void Xp01::drv_far_call(FarPtr fn, DrvRegs& r)
             return;
         case 0x2158: // default end-of-output callback: retf
             return;
+        case 0x0A49:
+            dma_irq(fn.seg);
+            return;
+        case 0x27C8:
+            dma_music_callback(fn.seg, r);
+            return;
         case 0x0D14: case 0x0D19: case 0x0D1E: case 0x0D23: case 0x0D3B:
         case 0x0D40: case 0x0D45: case 0x0D4A: case 0x0D4F:
             dma_isr(fn.seg, fn.off);

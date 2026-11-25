@@ -89,21 +89,59 @@ quittieren (`in 2xEh`), EOI an PIC (bei IRQ ≥ 8 auch Slave); dann nach `CS:1A3
 der Direktausgabe (Rückruf `CS:1A3C`); > 0 → nächster Teilblock der Direktausgabe.
 
 ## Portstand
-- **Portiert** (`engine/psm_dma.cpp`, `// orig: DMA3 XXXX`): Initialisierung `0FBE` samt
-  IRQ-Suche `0D73`, DSP-Reset `1058–10ED`, IRQ einhängen/aushängen `0F29/0F73`,
-  `0A2F`, `0BD3/0C4F`, `0BFF`, `0C99`, Abschluss `1240`, Dienstknoten `1D2C`, ISRs der
-  IRQ-Suche `0D14…0D4F`, Standardrückruf `2158`; 2975-Seite `psm_dma_init` (`2975:0469`)
-  und `psm_dma_shutdown` (`2975:050B`). Hardware: [pchw.md](pchw.md).
-- Nachgebildete Eigenheiten: Die IRQ-Suche setzt nur CL = 5, CH bleibt aus der
-  Warteschleife FFh (Schleifenzähler FF05h). `0BFF` vergleicht stets den Zustand von
-  Stimme 0 (`CS:1B26`) statt der gezählten Stimme.
-- Differenztest `tests/re/test_dma_vs_original.py`: 25 Fälle, 0 Abweichungen (Speicher,
-  Rückgaben, jeder Portzugriff und jede Unterbrechung). Abgedeckt: verschiedene
-  Ladeadressen (auch Puffer jenseits einer 64-KiB-Seite), DMA-Kanal 0/3/4, Stimmen 0…FFFFh,
-  Port 0/210h/22Ch/1F0h (kein DSP: offener Bus), zweifaches Einrichten, Abschluss ohne
-  Einrichtung, MUS vor DMA mit Dienstkette, Abschluss bei laufender Ausgabe (per POKE).
-- Offen (Schritt 3): Mischer `1D83/1FBA/06CE`, IRQ-Handler `0A49`, Einsprünge 17/18/21/22/24,
-  Rückruf `27C8` (MUS nach DMA eingerichtet ruft ihn), Direktausgabe.
+- **Portiert** (`engine/psm_dma.cpp`, `// orig: DMA3 XXXX`):
+  - Einrichten/Abschluss: `0FBE` samt IRQ-Suche `0D73`, DSP-Reset `1058–10ED`, `0F29/0F73`,
+    `0A2F`, `0BD3/0C4F`, `0BFF`, `0C99`, `1240`, Dienstknoten `1D2C`, ISRs `0D14…0D4F`.
+  - Ausgabe: Puffer-IRQ `0A49` (mit `0B11`, `0B27`, `0B46…0BD2`), Mischstart `090A`,
+    Ausgabe `06CE`/`071E`, Rate `074E`/`076A`, Direktausgabe `0843`/`078B`, Mischer `1D83`
+    mit Stimmen `1E0B`/`1E11`, `1FBA`, `2034`, `25AE`.
+  - Einsprünge 17 `2479` (`2490`, `24B6`), 18 `25CB`, 21 `2A9A`, 22 `23E1`, 24 `132D`.
+  - MUS-Rückruf `27C8` mit `27D5`, `27D9`/`29B6`, `27F2` (`2971`, `2978`, `29B0`), `28B5`/`2932`, `28F4`.
+  - 2975-Seite `psm_dma_init` (`2975:0469`), `psm_dma_shutdown` (`2975:050B`), Stubs
+    `2975:03DC + 5·i`. Hardware: [pchw.md](pchw.md).
+- **Nicht portiert** (vom Spiel nicht erreichbar, im Port als Fehler gemeldet): Einsprünge 1,
+  3–16, 19, 20, 23; Stimme `1F69` (Datenstrom über Rückruf `CS:1A44`, nur nach Einsprung
+  `2186`); Dienstknoten-Tabelle `20A6` (Antwort auf `0209h`/`8006h` an andere Module).
+- **Nachgebildete Eigenheiten** (per Differenztest bestätigt):
+  - Die IRQ-Suche setzt nur CL = 5; CH bleibt aus der Warteschleife FFh (Zähler FF05h).
+  - `0BFF` vergleicht stets den Zustand von Stimme 0 (`CS:1B26`) statt der gezählten Stimme.
+  - `1E11`, langsamer Zweig: Am Ende eines wiederholten Samples (`1E9C je 1EE7` vor
+    `dec cx`) wird nach dem Neustart ein Wert mehr gemischt (0x81 statt 0x80). Der letzte
+    landet hinter dem Mischpuffer, also bei `CS:1620/1622`, der Weiterzählung der
+    Geräuschstimmen.
+  - Einsprung 17: Lautstärke = `CS:1D28`, wenn SM8 `+04 = 100h`, **sonst 100h** (nicht
+    der Wert aus `+04`); `+04 ≤ 0` → Direktausgabe.
+  - Überlast `2002…2029` (nicht erreichbar, s. u.): Der gefundene Index liegt in DX, das
+    Schreiben geht aber über BX (nach der Schleife −2), also auf `CS:1A64`.
+- **Abweichungen** (keine Originalfunktion):
+  - Der IRQ-Handler schaltet im Original auf den Modulstapel `CS:068A`
+    (SS:SP in `CS:0692`). Der Port schreibt diesen Stapel nicht, der Test lässt
+    `CS:0660…0689` und `0692…0695` aus.
+  - Warteschleifen auf einen IRQ (`2590…25A4`, `2A88…2A91`: Ausgabe läuft aus) lassen im
+    Port virtuelle Zeit vergehen (`cpu_spin`).
+  - Überlast (ein weiterer Puffer-IRQ während des Mischens: `0AF6`, `1DFB`, `1FDF`,
+    `1FEB…2032`, `074E`) entsteht im Port nicht, weil das Mischen keine virtuelle Zeit
+    verbraucht und die PIC keine verschachtelten Unterbrechungen zustellt. Der Code ist
+    portiert, aber nicht getestet.
+  - Abstürze des Originals sind als Fehler gemeldet. In den Spieldaten kommen sie nicht vor:
+    Periode 0 (`1EA9`, `ret` ohne `pop bx`), MDH-Ereignis 21h–3Fh bzw. 20h mit Argument
+    ≥ 1 (`28B2 → 29B0`, `ret` auf das gesicherte BP).
+- **Differenztest** `tests/re/test_dma_vs_original.py`: 63 Fälle, 0 Abweichungen. Verglichen
+  werden Speicher, Rückgaben und jeder Portzugriff samt jeder Unterbrechung. Testschritt
+  `HWTIME`: Gerätezeit vorstellen, IRQs an den Blockenden auf oberster Ebene.
+  - Einrichten: Ladeadressen, DMA-Kanäle, Stimmen, Ports ohne Karte, zweifach, MUS vor DMA.
+  - Geräusche: echte SM8 aus PSMP2L Tabelle A, Wiederholungen, mehr Geräusche als
+    Stimmen, Stopp, Lautstärke.
+  - Qualität: alle Prozentwerte, Samples mit Verhältnis ≥ 2.
+  - Musik: echte Stücke aus Tabelle C mit Samples und MUS-Takten (Rückruf `27C8`),
+    Vorspulen bis zum Endebefehl, Blende je Sample und für alle, fehlende Samples,
+    PLX ohne Sample-Teil.
+  - Direktausgabe: eine Stimme, Lautstärke 0/negativ, Periode > FFh, über eine
+    64-KiB-Grenze, im Wechsel mit dem Mischen.
+  - Abdeckung der Originalbefehle in den Ausgaberoutinen ≈ 90 %. Es fehlen nur die oben
+    genannten, nicht erreichbaren Pfade, außerdem IRQ ≥ 8 (`0A79`), DSP-Zeitüberschreitungen
+    (`0837`, `0A24`) und lange MDH-Wartezeiten `11xxxxxx` (`282D`, in keinem Stück
+    vorhanden).
 
 ## Folgerungen für den Port (Plan)
 Nach der Entscheidung „1:1 auf dem Modulspeicher, Differenztest mit Speicher und

@@ -248,8 +248,9 @@ Ist beim Aufruf AL (= MUS `027E`, Vorspulen) ≠ 0, werden Auslösungen überspr
 SM8 (PSMP2L Tabelle A; Belege `DMA3 2479…2583`, `1E11…1F68`):
 ```
 +00 "SM8\0"
-+04 int16  Lautstärke: 0x100 → Standard CS:1D28 (= 0x80); ≤ 0 → Sonderweg direkt über DMA
-           (`24D2`, UNVERIFIED); sonst Wert als Lautstärke
++04 int16  Lautstärke: 0x100 → Standard CS:1D28 (= 0x80); ≤ 0 → Direktausgabe ohne Mischen
+           (`24D2` → `0843`, bei < 0 ist +0A eine lineare Adresse); sonst fest 0x100
+           (`253A…2547`, per Differenztest bestätigt)
 +06 uint16 Anzahl Samplebytes (= Größe − 10; an allen 78 Einträgen geprüft, +04 überall 0x100)
 +08 uint16 Periode p in Einheiten von 1/1 192 800 s (Abtastrate = 1 192 800 / p;
            Werte 0x35…0xF0 ⇒ ca. 5–22,5 kHz)
@@ -269,7 +270,9 @@ links/rechts UNVERIFIED), Stimmen über Handler `1B26[v]` (`1E0B` = leer, `1E11`
 - Wiederholungen: `1CA6[v]` (Geräusch: Argument + 1); am Sampleende Neustart ab `+0A`,
   bis der Zähler 0 ist.
 Geräusch (`snd_play_sfx` → DMA-Einsprung 17, `2479`): freie Stimme reihum ab `CS:1620`
-bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → UNVERIFIED (Zweig `2516`).
+bis `CS:1622` suchen (Stimme frei = Handler `1E0B`); keine frei → die Stimme an der
+Startposition wird übernommen (`2516`). Nur eine Stimme (`CS:1622 = 2`) und keine
+Mischausgabe → Direktausgabe. Portiert, Belege: [dma.md](dma.md#portstand).
 
 ## Geräusch-Slots (`1EC8`, per `tests/re/test_m1ec8_vs_original.py` bestätigt)
 - 48 far Zeiger ab `DS:1F4A`. Slots 0–14 global (`1EC8:01CC global_samples_load`, beim

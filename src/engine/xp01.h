@@ -718,6 +718,8 @@ public:
     void psm_dma_shutdown();                                              // 2975:050B
     std::uint32_t dma_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args);
     void dma_service(std::uint16_t c, DrvRegs& r);                        // DMA3 1D2C
+    void dma_irq(std::uint16_t c);                                        // DMA3 0A49
+    void dma_music_callback(std::uint16_t c, DrvRegs& r);                 // DMA3 27C8
     void dma_isr(std::uint16_t c, std::uint16_t off);                     // DMA3 0D14…0D4F
     // Emulated hardware of the drivers (core/pchw.h); IRQs go through irq_dispatch to the
     // handler in the interrupt vector table.

@@ -283,6 +283,6 @@
 ### Nächste Schritte
 1. Alle Raumhandler der Raumtabelle sind portiert (Räume 0, 37, 38 ohne Handler → `main_special_state`).
 2. Erledigt: `xp01_main` und Optionsmenü (`--engine`), Tastenweg am Original bestätigt.
-3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`; MUS in `sys_init` geladen, FM-Ausgabe über Nuked OPL3/SDL3 (hörbar, `--no-sound`, `--wav`). DMA-Modul 3 (SB16): nachgebildete Hardware (`core/pchw`), Einrichten/Abschluss portiert (25 Fälle, 0 Abw.). Weiter: Schritt 3 – Mischer, IRQ-Handler `0A49`, Einsprünge 17/18/21/22/24, Rückruf `27C8`; dann Schritt 4 – Ausgabe mit Zeitstempel zur FM-Ausgabe mischen, DMA in `sys_init` laden.
+3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`; MUS in `sys_init` geladen, FM-Ausgabe über Nuked OPL3/SDL3 (hörbar, `--no-sound`, `--wav`). DMA-Modul 3 (SB16): nachgebildete Hardware (`core/pchw`), Einrichten/Abschluss, Mischer, Puffer-IRQ, Direktausgabe, Einsprünge 17/18/21/22/24 und MUS-Rückruf `27C8` portiert (63 Fälle, 0 Abw.). Weiter: Schritt 4 – Ausgabe mit Zeitstempel zur FM-Ausgabe mischen, DMA in `sys_init` laden.
 4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
 5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

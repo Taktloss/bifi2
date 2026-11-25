@@ -85,6 +85,7 @@ public:
     // Virtual time: `now` is the time of the I/O accesses; run_until processes the block ends
     // (DMA fetch of the next block, IRQ) up to `tick`.
     void set_now(std::uint64_t tick) { now_ = tick; }
+    std::uint64_t now() const { return now_; }
     std::uint64_t next_event() const; // UINT64_MAX when idle
     void run_until(std::uint64_t tick);
 

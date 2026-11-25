@@ -368,6 +368,7 @@ class Xp01Diff:
         self.opl_index = {}
         self.pit2_reads = 0
         self.hw = None  # enable_pchw()
+        self.skip_extra = []  # further linear ranges [lo, hi) left out of the comparison (per test)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
@@ -484,6 +485,17 @@ class Xp01Diff:
         # later (wait loops of the drivers end; the port lets virtual time pass instead).
         self.bios_reads = 0
         self.emu.uc.hook_add(UC_HOOK_MEM_READ, self._bios_tick_hook, begin=0x46C, end=0x46D)
+
+    def _deliver_irqs(self):
+        """Pending interrupts of the emulated PIC at the top level (IF set between calls)."""
+        pic = self.hw.pic
+        while True:
+            vec = pic.pending_vector()
+            if vec is None:
+                return
+            pic.acknowledge(vec)
+            self.devlog_add(6, vec, 0, 0)
+            self.irq(vec)
 
     def _bios_tick_hook(self, uc, access, address, size, value, user):
         if address != 0x46C:
@@ -636,6 +648,14 @@ class Xp01Diff:
                                  UC_X86_REG_ES, UC_X86_REG_DI), [a & 0xFFFF for a in args]))
                 ax, _ = self.emu.call_far(self.emu.seg(0x2975), 0x0006, [], regs=regs)
                 dx = self.emu.uc.reg_read(UC_X86_REG_CX)  # result: CX:AX
+            elif addr == "HWTIME:0000":  # device time += ticks (lo, hi); IRQs at the block ends
+                sb = self.hw.sb
+                target = sb.now + (args[0] | args[1] << 16)
+                while sb.next_event() <= target:
+                    sb.run_until(sb.next_event())
+                    self._deliver_irqs()
+                sb.run_until(target)
+                ax, dx = 0, 0
             elif addr == "MUSTICK:0000":  # MUS timer routine (CS = module segment from stub 021C)
                 mseg = struct.unpack("<H", self.emu.read(self.emu.seg(0x2975), 0x021F, 2))[0]
                 ax, dx = self.emu.call_far(mseg, 0x0A71, [])
@@ -683,12 +703,13 @@ class Xp01Diff:
         r_port = r_port[:len(r_orig)]
         masks = [m if r_orig[i] != -1 else FATAL_MASK for i, m in enumerate(masks[:len(r_orig)])]
         diff = []
+        skip = SKIP + list(self.skip_extra)
         for a in range(0, MEM, 4096):
-            if any(lo <= a and a + 4096 <= hi for lo, hi in SKIP):
+            if any(lo <= a and a + 4096 <= hi for lo, hi in skip):
                 continue
             if after[a:a + 4096] != mine[a:a + 4096]:
                 diff += [i for i in range(a, a + 4096)
-                         if after[i] != mine[i] and not any(lo <= i < hi for lo, hi in SKIP)]
+                         if after[i] != mine[i] and not any(lo <= i < hi for lo, hi in skip)]
         mine_dac = mine[MEM:MEM + 768].ljust(768, b"\0")
         log_bad = False
         if after[MEM + 768:] != mine[MEM + 768:]:
