@@ -18,7 +18,17 @@ void Machine::advance(std::uint64_t pit_ticks)
         if (pit.elapsed() < boundary)
             break;
         // Frame boundary: publish and wait until the platform grants the next period.
+        if (audio_on_)
+            opl.render_until(boundary, audio_render_);
         std::unique_lock lock(mu_);
+        if (audio_on_) {
+            // At most 1 s pending (nobody takes it, e.g. headless): drop the oldest.
+            constexpr std::size_t kMax = 2u * OplOut::kRate;
+            audio_.insert(audio_.end(), audio_render_.begin(), audio_render_.end());
+            if (audio_.size() > kMax)
+                audio_.erase(audio_.begin(), audio_.end() - static_cast<std::ptrdiff_t>(kMax));
+            audio_render_.clear();
+        }
         publish_locked();
         cv_.wait(lock, [&] { return quit_ || ticks_granted_ > 0; });
         if (quit_)
@@ -74,6 +84,13 @@ void Machine::frame_tick()
     if (ticks_granted_ < 1)
         ++ticks_granted_;
     cv_.notify_all();
+}
+
+void Machine::take_audio(std::vector<std::int16_t>& out)
+{
+    std::lock_guard lock(mu_);
+    out.insert(out.end(), audio_.begin(), audio_.end());
+    audio_.clear();
 }
 
 void Machine::push_input(const InputEvent& ev)

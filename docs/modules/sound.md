@@ -185,9 +185,21 @@ MUS vollständig portiert (`src/engine/psm_mus.cpp`, `src/engine/m2975.cpp`), Te
    `1059`/`15CC` erst mit den Modulen, die sie nutzen (DTC/SND).
 3. (erledigt) MUS-Modul vollständig (Einsprünge 0–14, Timer-Handler `0A71`, Ereignisse `0890`,
    Registerschreiben `07DF/07EC/0817`) → OPL-Senke mit Zeitstempel (virtuelle PIT-Zeit).
-4. Ausgabe: SDL3-Audiostrom, Nuked OPL3 im Takt der virtuellen Zeit.
+4. (erledigt) Ausgabe: SDL3-Audiostrom, Nuked OPL3 im Takt der virtuellen Zeit (s. „Ausgabe im Port“).
+   MUS wird in `sys_init` geladen; DMA übergangen bis Schritt 5.
 5. DMA-Modul 3 (Samples, MDH, Mischer), danach Module 1/2/4; DTC-Erkennung durch die
    Kartenwahl der Konfiguration ersetzen.
+
+## Ausgabe im Port (keine Originalfunktion)
+- `core::OplOut`: Nuked OPL3 mit 49 716 Hz (Chiptakt 14,318 MHz / 288). Probe *n* liegt bei
+  PIT-Takt *n* · 1 193 182 / 49 716; ein Registerschreiben zum virtuellen Zeitpunkt *t* (IRQ-Zeit
+  des MUS-Rückrufs) wirkt ab der ersten Probe ≥ *t*. Port `+2` = zweite Registerbank.
+- `core::Machine` rendert an jeder Bildgrenze bis zu dieser Zeit; die Tonfolge ist damit eine
+  reine Funktion der Eingaben (reproduzierbar, `bifi2 … --shot X --frame N --wav Y`).
+- Frontend: SDL3-Audiostrom 49 716 Hz Stereo, SDL setzt auf die Geräterate um. Bildtakt und
+  Gerätetakt laufen auseinander; die Abspielgeschwindigkeit folgt dem Füllstand (Ziel 50 ms)
+  in ±0,5 %, bei mehr als 300 ms Rückstau wird verworfen.
+- Lautstärke/Mischung mit Samples: offen (Schritt 5).
 
 ## Dienstkette `2975:0006` (Nachrichten zwischen den Modulen)
 Jedes Modul trägt sich mit BX = 0 (ES:DI = eigener Knoten, DX = Handler) ein; andere

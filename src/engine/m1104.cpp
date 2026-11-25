@@ -693,21 +693,29 @@ void Xp01::sys_init()
         pit->set_counters_bytes(nullptr); // orig: 29C8:1883 timer_init (INT 8 hooked)
     FarPtr mod = res_load_from_group(back, 0);
     // 2975:0358 links the detection module (DTC), 2975:0343 detects the card: > FFh = none.
-    // Port: no driver runs – "no card" (see above).
-    ds.set16(0x2AE, 0);
+    // Port: the card is chosen by the configuration (hw_card_detect), the DTC module does not run.
+    ds.set16(0x2AE, (hw_card_detect ? hw_card_detect() : 0xFFFF) > 0xFF ? 0 : 1);
     // 2975:03A9 psm_dtc_shutdown
     mem_free(mod);
     const FarPtr stack = xalloc(0x7D0);
+    timer_set_base_rate(0x0952);
     if (pit) {
-        pit->set_base_rate(0x0952);
         // 29C8:11DA timer_set_cb_stack(stack + 7D0h): callbacks run on the logic thread
         pit->set_counters_bytes(&mem.b(FarPtr{0x1CE8, ds.seg()}.linear()));
     }
     (void)stack;
     if (static_cast<std::int16_t>(ds.u16(0x2AE)) > 0) {
-        // Not reached in the port yet (see above): music module 5 (DS:1D16 = 1 → DS:02AC = 1),
-        // DMA module by card type DS:1D22 (DS:1D1A = 1 → DS:02B0 = 1).
-        throw std::logic_error("sys_init: sound drivers not ported");
+        ds.set16(0x2AE, 0);
+        if (ds.u16(0x1D16) == 1) { // music module 5 at the FM port DS:1D18
+            if (psm_mus_init(res_load_from_group(back, 5), ds.u16(0x1D18)) == 0)
+                fatal_exit(0x075E);
+            ds.set16(0x2AC, 1);
+        }
+        if (ds.u16(0x1D1A) == 1) {
+            // 1104:0296: DMA module by card type DS:1D22 (jump table 1104:0612), 2975:0469 init,
+            // 2975:0454/044A, DS:02B0 = 1. Not ported yet (sound plan step 5): DEVIATION – the
+            // port behaves as if digital output were switched off in the configuration.
+        }
     }
     // CMBMOU.DAT: palette, cursor images, font
     setd(fi, 0x55, 0);

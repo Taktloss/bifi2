@@ -47,9 +47,11 @@ void usage()
                 "  --input DATEI   mit --engine-room: Eingabeskript (Zeit in s, move/down/up/key)\n"
                 "  --lenient       mit --engine-room: nicht portierte Aufrufe melden und\n"
                 "                  überspringen statt abzubrechen (weicht vom Original ab)\n"
+                "  --no-sound      ohne Soundkarte (wie im Original ohne Karte) und ohne Tonausgabe\n"
                 "  --mouse-scale F Mickeys je Fensterpixel Mausbewegung (Standard 4)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
+                "  --wav DATEI     mit --shot: FM-Ausgabe bis dahin als WAV speichern\n"
                 "Ohne Angabe wird der zuletzt gewählte Ordner benutzt oder danach gefragt.\n");
 }
 
@@ -103,12 +105,16 @@ int main(int argc, char** argv)
     int engine_entry = bifi::engine::kEntryDefault;
     double mouse_scale = 4;
     bool lenient = false;
+    bool sound = true;
     const char* input_script = nullptr;
     const char* shot = nullptr;
+    const char* wav = nullptr;
     unsigned shot_frame = 0;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
             data_arg = std::filesystem::path(reinterpret_cast<const char8_t*>(argv[++i]));
+        } else if (!std::strcmp(argv[i], "--wav") && i + 1 < argc) {
+            wav = argv[++i];
         } else if (!std::strcmp(argv[i], "--shot") && i + 1 < argc) {
             shot = argv[++i];
         } else if (!std::strcmp(argv[i], "--mouse-scale") && i + 1 < argc) {
@@ -119,6 +125,8 @@ int main(int argc, char** argv)
             input_script = argv[++i];
         } else if (!std::strcmp(argv[i], "--lenient")) {
             lenient = true;
+        } else if (!std::strcmp(argv[i], "--no-sound")) {
+            sound = false;
         } else if (!std::strcmp(argv[i], "--frame") && i + 1 < argc) {
             shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
@@ -137,7 +145,7 @@ int main(int argc, char** argv)
         }
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO)) {
         std::fprintf(stderr, "bifi2: SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
@@ -194,6 +202,7 @@ int main(int argc, char** argv)
             o.entry = engine_entry;
             o.mouse_scale = mouse_scale;
             o.lenient = lenient;
+            o.sound = sound;
             o.script = script;
             o.on_unported = [](const std::string& fn) {
                 std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
@@ -206,9 +215,14 @@ int main(int argc, char** argv)
     int rc = 0;
     try {
         if (shot) {
-            rc = bifi::platform::save_frame_bmp(bifi::platform::capture_frame(machine, logic, shot_frame), shot) ? 0 : 1;
+            std::vector<std::int16_t> audio;
+            rc = bifi::platform::save_frame_bmp(bifi::platform::capture_frame(machine, logic, shot_frame, wav ? &audio : nullptr), shot) ? 0 : 1;
+            if (wav && !bifi::platform::save_wav(audio, bifi::core::OplOut::kRate, wav))
+                rc = 1;
         } else {
-            bifi::platform::run_frontend(machine, logic);
+            bifi::platform::FrontendOptions fo;
+            fo.audio = sound;
+            bifi::platform::run_frontend(machine, logic, fo);
         }
     } catch (const std::exception& e) {
         error_box(e.what());

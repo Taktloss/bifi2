@@ -32,6 +32,9 @@ struct RunOptions {
     // Not original behaviour: calls into unported functions (room handlers, …) return 0
     // instead of stopping, so rooms can be explored before their modules are ported.
     bool lenient = false;
+    // Sound card present (PSMCFG4.DAT decides which modules sys_init loads); false = like the
+    // original without a card (detection 2975:0343 > FFh).
+    bool sound = true;
     std::function<void(const std::string&)> on_unported; // with `lenient`
     std::function<void(int room)> on_room;                // room entered (log)
     std::vector<ScriptedInput> script;                    // injected in addition to host input

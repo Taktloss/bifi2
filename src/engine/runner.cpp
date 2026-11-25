@@ -123,6 +123,8 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     core::Dos dos(m.mem, vfs);
     Xp01 x(m.mem, &dos);
     x.pit = &m.pit;
+    x.hw_card_detect = [&opt]() -> std::uint16_t { return opt.sound ? 0 : 0xFFFF; };
+    x.hw_opl_write = [&m](std::uint16_t port, std::uint8_t reg, std::uint8_t val) { m.opl_write(port, reg, val); };
     x.mouse.present = true;
     x.lenient_unported = opt.lenient;
     x.on_unported = opt.on_unported;

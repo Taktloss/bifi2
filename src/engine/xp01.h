@@ -289,6 +289,7 @@ public:
     core::VirtualPit* pit = nullptr;   // timer core 29C8 (set by the runner; tests: none)
     std::function<bool()> hw_vga_present;          // 2B72:02AC vga_detect
     std::function<std::uint16_t()> hw_set_mode13;  // 2B72:020E (returns the old mode)
+    std::function<std::uint16_t()> hw_card_detect; // 2975:0343 (> FFh = no card; unset: none)
     std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
     std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
     void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965

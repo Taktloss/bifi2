@@ -3,7 +3,9 @@
 #pragma once
 
 #include <functional>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 #include "core/machine.h"
 
@@ -16,6 +18,7 @@ unsigned pc_scancode(int sdl_scancode);
 struct FrontendOptions {
     std::string title = "Bi-Fi 2 - Action in Hollywood";
     int scale = 3;
+    bool audio = true; // FM output (Machine::opl) through the default playback device
 };
 
 // Runs `logic` on its own thread with `machine` and shows its frames until the window is
@@ -24,8 +27,10 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
                   const FrontendOptions& opt = {});
 
 // Headless: runs `logic` until it published frame number `frame_index` (0-based), returns it.
+// With `audio`: FM output is rendered and collected there (stereo int16, OplOut::kRate).
 core::Frame capture_frame(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
-                          unsigned frame_index = 0);
+                          unsigned frame_index = 0, std::vector<std::int16_t>* audio = nullptr);
+bool save_wav(const std::vector<std::int16_t>& samples, unsigned rate, const char* path);
 bool save_frame_bmp(const core::Frame& f, const char* path);
 
 } // namespace bifi::platform

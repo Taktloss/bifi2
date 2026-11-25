@@ -283,6 +283,6 @@
 ### Nächste Schritte
 1. Alle Raumhandler der Raumtabelle sind portiert (Räume 0, 37, 38 ohne Handler → `main_special_state`).
 2. Erledigt: `xp01_main` und Optionsmenü (`--engine`), Tastenweg am Original bestätigt.
-3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`. Weiter: OPL-Ausgabe über SDL3, Laden in `sys_init`, DMA-Module (Plan in `docs/modules/sound.md`).
+3. Ton (PSM-Treiber/OPL): Nuked OPL3 eingebunden; MUS-Modul und 2975-Anbindung portiert (141 Fälle, 0 Abw.); Timer-Treiber-API (`10EE/11BE/166D`, IRQ-Glied `0C15`) im `VirtualPit`; MUS in `sys_init` geladen, FM-Ausgabe über Nuked OPL3/SDL3 (hörbar, `--no-sound`, `--wav`). Weiter: DMA-Module (Plan in `docs/modules/sound.md`).
 4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
 5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

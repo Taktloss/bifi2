@@ -18,8 +18,12 @@ Port: `Xp01::sys_init` (`src/engine/m1104.cpp`). Aufrufer: `xp01_main` (`1060:00
    `ptrlist_append(back, Größe)`, Timer einrichten, Erkennungsmodul 0 laden, Karte
    erkennen (`2975:0343`) → `DS:02AE`, Modul freigeben.
 10. Callback-Stapel `xalloc(7D0h)`, Timer-Grundtakt `0952h` (500 Hz), Zählerblock `DS:1CE8`.
-11. Bei Karte (`DS:02AE > 0`): Musikmodul (`DS:1D16 = 1` → `DS:02AC = 1`), DMA-Modul nach
-    Kartentyp `DS:1D22` (`DS:1D1A = 1` → `DS:02B0 = 1`).
+11. Bei Karte (`DS:02AE > 0`): `DS:02AE` wird wieder 0 (`1104:024D`, die Erkennung bestimmt
+    danach nichts mehr). Musikmodul, wenn `DS:1D16 = 1`: `psm_mus_init(Modul 5, DS:1D18)`,
+    Fehlschlag → Fehler `DS:075E`, sonst `DS:02AC = 1`. DMA-Modul, wenn `DS:1D1A = 1`: Modul
+    nach Kartentyp `DS:1D22` (Sprungtabelle `1104:0612`, Typ > 5 → Fehler `DS:070A`),
+    `2975:0469`-Init (Fehler `DS:07DC`), bei Typ 0 zusätzlich `2975:0454(46h)`, dann
+    `2975:044A(50h)`, `DS:02B0 = 1`.
 12. `CMBMOU.DAT` (`DS:0B12`) laden und relozieren:
     - Palette `DS:19DC`, `DS:19D2 = cmb+4`, `DS:19D8`.
     - Sprite-Ziel `DS:19E4`, Schrift `DS:19E0` (aus `cmb+3C`).
@@ -37,7 +41,9 @@ Port: `Xp01::sys_init` (`src/engine/m1104.cpp`). Aufrufer: `xp01_main` (`1060:00
 |---|---|
 | `2FB8:0270` (DOS-Handler) | entfällt |
 | Video-BIOS (VGA-Test, Modus setzen) | Haken `hw_vga_present`, `hw_set_mode13` (Standard: VGA da, alter Modus 3) |
-| PSM-Treiber ausführen | **nicht**: Verhalten wie „keine Karte“ (`DS:02AE = 0`), Module werden aber wie im Original geladen und freigegeben, damit die Heap-Belegung gleich bleibt |
+| Kartenerkennung (DTC-Modul, `2975:0343`) | Haken `hw_card_detect`; Runner: Karte vorhanden, mit `--no-sound` keine. Das DTC-Modul wird wie im Original geladen und freigegeben (Heap gleich), aber nicht ausgeführt |
+| Musikmodul (MUS) | wie im Original geladen und eingebunden (`psm_mus_init`), läuft portiert |
+| DMA-Modul (Samples) | **vorläufige Abweichung**: noch nicht portiert, `DS:1D1A = 1` wird übergangen (`DS:02B0` bleibt 0, wie eine Konfiguration ohne Digitalausgabe) |
 | INT-8-Timer | `core::VirtualPit` (`pit`), Zähler direkt im DOS-Speicher bei `DS:1CE8` |
 | Fileinfo `bp−72h` auf dem Stapel | Scratch `9F00:0E00` |
 

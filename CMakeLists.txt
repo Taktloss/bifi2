@@ -39,9 +39,10 @@ add_library(bifi_core STATIC
   src/core/vtime.cpp
   src/core/rng.cpp
   src/core/machine.cpp
+  src/core/opl.cpp
 )
 target_include_directories(bifi_core PUBLIC src)
-target_link_libraries(bifi_core PUBLIC bifi_data)
+target_link_libraries(bifi_core PUBLIC bifi_data nuked_opl3)
 bifi_warnings(bifi_core)
 
 add_library(bifi_engine STATIC

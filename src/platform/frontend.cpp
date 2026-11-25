@@ -4,10 +4,12 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <atomic>
 #include <exception>
 #include <stdexcept>
 #include <thread>
+#include <vector>
 
 namespace bifi::platform {
 
@@ -78,6 +80,23 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
     SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, kW, kH);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
 
+    // Audio: the logic renders the FM output per frame (virtual time); the stream converts
+    // 49716 Hz to the device rate. The frontend clock and the device clock drift apart slowly,
+    // so the playback speed follows the queue level within ±0.5 % (not original behaviour).
+    SDL_AudioStream* audio = nullptr;
+    if (opt.audio) {
+        const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(core::OplOut::kRate)};
+        audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (audio) {
+            machine.set_audio(true);
+            SDL_ResumeAudioStreamDevice(audio);
+        } else {
+            SDL_Log("audio: %s", SDL_GetError());
+        }
+    }
+    std::vector<std::int16_t> samples;
+    constexpr int kTargetBytes = static_cast<int>(core::OplOut::kRate) * 4 / 20; // 50 ms
+
     std::exception_ptr error;
     std::atomic<bool> done{false};
     std::thread logic_thread([&] {
@@ -125,6 +144,17 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         }
         if (!machine.wait_frame(frame))
             break;
+        if (audio) {
+            samples.clear();
+            machine.take_audio(samples);
+            const int queued = SDL_GetAudioStreamQueued(audio);
+            if (queued > 6 * kTargetBytes) // stalled (e.g. window moved): drop the backlog
+                SDL_ClearAudioStream(audio);
+            const float err = static_cast<float>(queued - kTargetBytes) / static_cast<float>(kTargetBytes);
+            SDL_SetAudioStreamFrequencyRatio(audio, std::clamp(1.0f + 0.005f * err, 0.995f, 1.005f));
+            if (!samples.empty())
+                SDL_PutAudioStreamData(audio, samples.data(), static_cast<int>(samples.size() * sizeof(std::int16_t)));
+        }
         void* pixels;
         int pitch;
         if (SDL_LockTexture(tex, nullptr, &pixels, &pitch)) {
@@ -152,6 +182,8 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
     }
     machine.quit();
     logic_thread.join();
+    if (audio)
+        SDL_DestroyAudioStream(audio);
     SDL_DestroyTexture(tex);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
@@ -160,8 +192,10 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
 }
 
 core::Frame capture_frame(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
-                          unsigned frame_index)
+                          unsigned frame_index, std::vector<std::int16_t>* audio)
 {
+    if (audio)
+        machine.set_audio(true);
     std::exception_ptr error;
     std::thread logic_thread([&] {
         try {
@@ -176,6 +210,8 @@ core::Frame capture_frame(core::Machine& machine, const std::function<void(core:
     bool ok = true;
     for (unsigned i = 0; i <= frame_index && ok; ++i) {
         ok = machine.wait_frame(frame);
+        if (ok && audio)
+            machine.take_audio(*audio);
         if (ok && i < frame_index)
             machine.frame_tick();
     }
@@ -204,6 +240,25 @@ bool save_frame_bmp(const core::Frame& f, const char* path)
     bool ok = SDL_SaveBMP(surf, path);
     SDL_DestroySurface(surf);
     return ok;
+}
+
+} // namespace bifi::platform
+
+namespace bifi::platform {
+
+bool save_wav(const std::vector<std::int16_t>& samples, unsigned rate, const char* path)
+{
+    SDL_IOStream* io = SDL_IOFromFile(path, "wb");
+    if (!io)
+        return false;
+    const auto data = static_cast<Uint32>(samples.size() * 2);
+    bool ok = SDL_WriteIO(io, "RIFF", 4) == 4 && SDL_WriteU32LE(io, 36 + data) && SDL_WriteIO(io, "WAVEfmt ", 8) == 8 &&
+              SDL_WriteU32LE(io, 16) && SDL_WriteU16LE(io, 1) && SDL_WriteU16LE(io, 2) && SDL_WriteU32LE(io, rate) &&
+              SDL_WriteU32LE(io, rate * 4) && SDL_WriteU16LE(io, 4) && SDL_WriteU16LE(io, 16) &&
+              SDL_WriteIO(io, "data", 4) == 4 && SDL_WriteU32LE(io, data);
+    for (std::int16_t v : samples)
+        ok = ok && SDL_WriteS16LE(io, v);
+    return SDL_CloseIO(io) && ok;
 }
 
 } // namespace bifi::platform

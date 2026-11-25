@@ -13,7 +13,8 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    - **Abweichung:** argv liegt im PSP (`0814:00C0`, Tabelle `0814:00E0`) statt bei
      `3031:1FF8`, weil diese Stelle im Heap-Modell des Ports liegt. Nur der Zeigerwert ist
      anders.
-3. `PSMCFG4.DAT` anlegen, falls sie im Nutzerordner fehlt. Sie stammt vom Sound-Setup und
+3. Haken: Kartenerkennung (`--no-sound` = keine Karte), OPL-Schreibzugriffe an `Machine::opl_write`.
+   `PSMCFG4.DAT` anlegen, falls sie im Nutzerordner fehlt. Sie stammt vom Sound-Setup und
    steht nicht in BIFI.PAK. Inhalt: die 16h Byte von `DS:04A2`, dann die Kartenwerte einer
    SB16.
 4. `sys_init`, dann der portierte Anfang von `xp01_main`:

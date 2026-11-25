@@ -8,11 +8,13 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <vector>
 #include <mutex>
 #include <span>
 
 #include "core/dosmem.h"
 #include "core/rng.h"
+#include "core/opl.h"
 #include "core/vtime.h"
 
 namespace bifi::core {
@@ -43,6 +45,7 @@ public:
     std::span<std::uint8_t, 0x10000> vga() { return std::span<std::uint8_t, 0x10000>(mem.span_linear(0xA0000, 0x10000)); }
     std::array<std::uint8_t, 256 * 3> dac{};
     VirtualPit pit;
+    OplOut opl; // FM chip (written by the sound driver through Xp01::hw_opl_write)
     GameRng rng;
 
     // Let virtual time pass. Each crossed frame boundary publishes the VGA/DAC state and waits
@@ -55,6 +58,12 @@ public:
     void set_cpu_cost(std::uint32_t ticks) { cpu_cost_ = ticks; }
     // Next input event, if any (non-blocking).
     bool poll_input(InputEvent& ev);
+    // OPL write at the current virtual time (ignored while no audio output is attached).
+    void opl_write(std::uint16_t port, std::uint8_t reg, std::uint8_t val)
+    {
+        if (audio_on_)
+            opl.write(pit.elapsed(), port, reg, val);
+    }
 
     // ---- used by the platform thread ----
     // Blocks until a new frame is published (or quit); returns false after quit.
@@ -63,6 +72,11 @@ public:
     // the current frame (once per real frame); the logic never runs ahead.
     void frame_tick();
     void push_input(const InputEvent& ev);
+    // Audio output attached (before the logic starts): from then on every frame boundary
+    // renders the FM output of the elapsed virtual time.
+    void set_audio(bool on) { audio_on_ = on; }
+    // Moves the rendered stereo samples (int16, OplOut::kRate) to `out` (appends).
+    void take_audio(std::vector<std::int16_t>& out);
     void quit();
     bool quitting() const;
 
@@ -81,6 +95,9 @@ private:
     unsigned ticks_granted_ = 0;
     bool quit_ = false;
     std::deque<InputEvent> input_;
+    bool audio_on_ = false;
+    std::vector<std::int16_t> audio_render_; // logic thread
+    std::vector<std::int16_t> audio_;        // published, guarded by mu_
 };
 
 } // namespace bifi::core
