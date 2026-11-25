@@ -56,8 +56,8 @@ Gleiches Muster bei den anderen Stubköpfen (DTC: `184F, 15CC, 1958, 1965`; DMA:
 eingetragen über `tdrv_set_periodic_stack` (`0DCD`, `0E88`).
 Ausführung im Timerkern (`29C8:0C15`): je IRQ wird der Restzähler `CS:00F0` um die
 IRQ-Periode `CS:0096` (2386) verringert; bei Unterlauf `+= CS:00EE` (= `0270`) und
-Rückruf auf eigenem Stack, AL = Nachholzähler `CS:00ED` (mehrere Aufrufe, falls der
-Rückruf noch läuft oder mehrere Perioden aufgelaufen sind; Einzelheiten UNVERIFIED).
+Rückruf auf eigenem Stack, AL = Nachholzähler `CS:00ED` (Einzelheiten in
+[timer.md](timer.md#treiber-api-soundmodule-aus-psmdrvdat); MUS wertet AL nicht aus).
 Ist `0270` kleiner als die laufende IRQ-Periode, wird der PIT auf `0270` umprogrammiert
 (`29C8:111A…1140`); bei den Stücken (≥ 5730) nicht der Fall.
 
@@ -173,15 +173,16 @@ keine Wirkung haben).
 
 ## Port-Stand
 MUS vollständig portiert (`src/engine/psm_mus.cpp`, `src/engine/m2975.cpp`), Test
-`tests/re/test_mus_vs_original.py`. Offen: Treiber-API des Timers (`tdrv_set_periodic_stack`
-auf dem virtuellen PIT), Ausgabe über Nuked OPL3, Laden in `sys_init`, DMA-Module.
+`tests/re/test_mus_vs_original.py`. Treiber-API des Timers portiert
+(`core::VirtualPit`). Offen: Ausgabe über Nuked OPL3, Laden in `sys_init`, DMA-Module.
 
 ## Port-Plan (Stand 2026-11-25)
 1. (erledigt) Prüfstand: OPL-Schreibzugriffe (388h/389h) als Liste mitschreiben und vergleichen,
    PIT-Kanal 2 und Port 61h für die Messschleife nachbilden; MUS über die Original-Routinen
    (`psm_mus_init`, `psm_link_module`) in den Speicher des Prüfstands laden.
-2. XP01-Seite: `2975` (Einbinden/Stubs, Dienstkette `0006`), Treiber-API des Timers
-   (`29C8:1059/10EE/11BE/15CC`) auf dem virtuellen PIT.
+2. (erledigt) XP01-Seite: `2975` (Einbinden/Stubs, Dienstkette `0006`), Treiber-API des Timers
+   (`29C8:10EE/11BE`, `166D`) auf dem virtuellen PIT ([timer.md](timer.md#treiber-api-soundmodule-aus-psmdrvdat)).
+   `1059`/`15CC` erst mit den Modulen, die sie nutzen (DTC/SND).
 3. (erledigt) MUS-Modul vollständig (Einsprünge 0–14, Timer-Handler `0A71`, Ereignisse `0890`,
    Registerschreiben `07DF/07EC/0817`) → OPL-Senke mit Zeitstempel (virtuelle PIT-Zeit).
 4. Ausgabe: SDL3-Audiostrom, Nuked OPL3 im Takt der virtuellen Zeit.

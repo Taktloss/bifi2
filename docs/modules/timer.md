@@ -46,15 +46,43 @@ Gemessen (DOSBox-X, 2,151 s emulierte Zeit): ms +2152, 1/120 s +258, 1/100 s +21
 `timer_catch_up` (`14BB`) verteilt 1/100-s-Schritte: `+6 += n / rate`, Rest über `+4`.
 Ausführung der Rückrufe über die Handlerkette ab `29C8:0CA1` (Detail UNVERIFIED).
 
+## Treiber-API (Soundmodule aus PSMDRV.DAT)
+Felder im Timersegment: `CS:0098` Grundrate, `CS:009A` gewünschte IRQ-Periode (Minimum aller
+Nutzer), `CS:0094`/`0096` programmierte Periode, Flags `CS:0088` (Wort; Hochbyte = aktive
+Glieder der IRQ-Kette, Bit 0 = Treiber-Rückruf `0C15`, Bit 1 = Slots `0CE3`).
+`timer_reconfigure` (`0E57`) setzt die Flags und wählt aus den Tabellen `CS:002E/004E/005E`
+die Kettenglieder (`[E2]` erstes, `[100]` nächstes, `[FE]` nächstes bei verschachteltem IRQ).
+Reihenfolge je IRQ: Zähler (`0A3F`), BIOS-Uhr (`0BA2`), Treiber-Rückruf (`0C15`), Slots
+(`0CE3`), Ende (`0BFE`). Startwerte (Abbild): `CS:00EE = FFFF`, `CS:00F0 = 1`, `CS:00ED = FF`.
+
+| Funktion | Wirkung |
+|---|---|
+| `11BE tdrv_set_stack(ES:BX)` | Stack des Rückrufs nach `CS:00F2/00F4` |
+| `10EE tdrv_set_periodic_stack(ES:BX, AX)` | ohne Stack oder AX = 0: Bit 0 aus, Periode = Grundrate (mit `CS:00D4`/`0192`, falls aktiv). Sonst `CS:00EE` = AX, Rückruf `CS:00FA` = ES:BX, Bit 0 an; AX < Periode → PIT sofort auf AX; AX > Periode → Periode = min(AX, Grundrate). Der Restzähler `CS:00F0` wird **nicht** zurückgesetzt |
+| `166D timer_set_base_rate(n)` | n < 64h: nichts. Gibt die alte Grundrate zurück. n < Periode → PIT auf n; n > Periode nur, wenn die Periode bisher die Grundrate war: Periode = min(n, `CS:00EE` bei aktivem Treiber) |
+| `1059 tdrv_set_periodic` | zweiter Rückruf (`CS:00D4` Rate, `CS:00D8` Zeiger, Flag `CS:0088` Bit 2); vom Spiel geladene Module nutzen ihn nicht (MUS importiert ihn, ruft ihn aber nicht) – nicht portiert |
+| `15CC` | importiert von DTC/SND-Modulen – noch nicht analysiert |
+
+Umprogrammieren (`out 43h, 34h`, Teiler nach `40h`) setzt den 8254-Zähler zurück: der nächste
+IRQ kommt eine volle neue Periode später.
+
+**`0C15` (Treiber-Rückruf im IRQ):** `CS:00F0 -= Periode`; ohne Unterlauf weiter. Bei Unterlauf
+zählt `CS:00ED` (FFh = frei) die fälligen Aufrufe, je `+= CS:00EE` bis zum Übertrag; dann auf dem
+Treiberstack `lcall [CS:00FA]` mit AL = `CS:00ED`, herunter bis 0. Da die Periode bei aktivem
+Treiber nie über `CS:00EE` liegt, gibt es höchstens einen Aufruf je IRQ (AL = 0). Läuft ein
+Rückruf noch (er darf `sti` machen, MUS tut es), zählt ein verschachtelter IRQ nur `CS:00ED`
+hoch und geht über `[FE]` weiter; > 128 fällige Aufrufe würden den IRQ ohne Aufruf beenden
+(`0C6E`, Fehler im Original, nicht erreichbar). Im Port laufen Rückrufe ohne Verschachtelung.
+Portiert: `core::VirtualPit` (`drv_set_periodic`, `drv_irq`), Test `tests/test_core.cpp`.
+
 ## Watchdog
 `timer_watchdog` (`1965`) wird vom Spiel vor dem Lesen der Zähler aufgerufen. Hat seit dem
 letzten Aufruf kein IRQ stattgefunden (`CS:019E` = 0) und steht der PIT-Zählerwert, wird
 Kanal 0 neu geladen. Für den Port ohne Bedeutung (kein echter PIT).
 
 ## Folgen für den Port
-- Zeitbasis = virtueller PIT-Takt (1 193 182 Hz). IRQ-Raster 2386 Takte, solange kein
-  Soundtreiber eine andere Rate setzt (`timer_set_base_rate` / Treiber-API; zu prüfen,
-  sobald PSMDRV analysiert ist). Musik: MUS-Modul meldet über `tdrv_set_periodic_stack`
+- Zeitbasis = virtueller PIT-Takt (1 193 182 Hz). IRQ-Raster 2386 Takte; ein Treiber mit
+  kleinerer Rate (≥ 0x200) oder die Grundrate FFFFh bei laufender Musik ändern es (s. Treiber-API). Musik: MUS-Modul meldet über `tdrv_set_periodic_stack`
   einen Rückruf alle `CS:0270` PIT-Takte an (≥ 0x200, bei den Stücken ≈ 5730), Ausführung
   per Restzähler auf dem IRQ-Raster (`29C8:0C15`), siehe [sound.md](sound.md#tickrate).
 - Zähler exakt nach obiger Regel aus der IRQ-Folge ableiten (nicht aus Wanduhrzeit runden).

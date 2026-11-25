@@ -21,9 +21,18 @@ public:
     // periods since the last call, `steps` = 1/100-s steps of the current IRQ.
     using SlotFn = std::function<void(int pending, int steps)>;
 
-    // orig: XP01 29C8:166D timer_set_base_rate (values < 0x64 are ignored). Only the plain
-    // case is ported: no sound-driver rate is active, so the IRQ period becomes `divisor`.
-    void set_base_rate(std::uint16_t divisor);
+    // Periodic driver callback (orig: lcall [CS:00FA] from the IRQ, 29C8:0C46); AL = catch-up
+    // counter CS:00ED (counts down to 0 over the calls of one IRQ).
+    using DrvFn = std::function<void(std::uint8_t al)>;
+
+    // orig: XP01 29C8:166D timer_set_base_rate – values < 0x64 are ignored; returns the
+    // previous base rate CS:0098. The IRQ period is the minimum with an active driver rate.
+    std::uint16_t set_base_rate(std::uint16_t divisor);
+    // orig: XP01 29C8:11BE tdrv_set_stack(ES:BX) – only "stack set" (ES:BX ≠ 0) matters here.
+    void drv_set_stack(bool set) { drv_stack_ = set; }
+    // orig: XP01 29C8:10EE tdrv_set_periodic_stack(ES:BX, AX) – callback every `ticks` PIT
+    // ticks; no stack or ticks = 0 switches it off (the callback pointer is then kept).
+    void drv_set_periodic(DrvFn fn, std::uint16_t ticks);
     // orig: XP01 29C8:170F timer_set_counters – also resets the 1/10-s divider to 10.
     void set_counters(TimerCounters* block);
     // The same with the block in the emulated DOS memory (24 bytes, little-endian words).
@@ -51,8 +60,20 @@ private:
     };
 
     void irq();
+    void drv_irq(std::uint16_t ax);
+    void reprogram(std::uint16_t divisor);
 
     std::uint32_t period_ = 0x10000; // CS:0096 (PIT reload 0 = 65536 until set_base_rate)
+    std::uint16_t base_ = 0xFFFF;    // CS:0098 base rate
+    std::uint16_t target_ = 0xFFFF;  // CS:009A wanted IRQ period (minimum of the users)
+    // Driver callback (0C15): CS:00EE rate, CS:00F0 remainder, CS:00ED catch-up counter
+    // (0xFF = idle), CS:00F2/F4 stack, CS:00FA callback, CS:0089 bit 0 active.
+    DrvFn drv_fn_;
+    std::uint16_t drv_ticks_ = 0xFFFF;
+    std::uint16_t drv_rest_ = 1;
+    std::uint8_t drv_pending_ = 0xFF;
+    bool drv_stack_ = false;
+    bool drv_active_ = false;
     std::uint32_t to_irq_ = 0x10000;
     std::uint64_t elapsed_ = 0;
     std::uint8_t* counters_ = nullptr;  // CS:00DE (12 little-endian words)

@@ -135,8 +135,8 @@ Interrupt- und Treiber-Einstiege sind nur über CS-Zeiger erreichbar (Listing: t
 | `29C8:0F2E` | `tdrv_set_callback_b6` |  | Treiber-API (Register ES:BX), UNVERIFIED Zweck |
 | `29C8:0FE6` | `tdrv_set_dual_callback` |  | Treiber-API (AX,BX,CX,DX,ES:DI), UNVERIFIED Zweck |
 | `29C8:1059` | `tdrv_set_periodic` |  | Treiber-API: Rückruf ES:BX alle AX PIT-Takte |
-| `29C8:10EE` | `tdrv_set_periodic_stack` |  | Treiber-API: Rückruf ES:BX mit eigenem Stack (CS:00F2) alle AX Takte |
-| `29C8:11BE` | `tdrv_set_stack` |  | Treiber-API: Stack ES:BX für 10EE |
+| `29C8:10EE` | `tdrv_set_periodic_stack` |  | Treiber-API: Rückruf ES:BX mit eigenem Stack (CS:00F2) alle AX Takte; portiert |
+| `29C8:11BE` | `tdrv_set_stack` |  | Treiber-API: Stack ES:BX für 10EE; portiert |
 | `29C8:11CC` | `timer_get_cb_stack` | `long __cdecl16far timer_get_cb_stack(void)` |  |
 | `29C8:11DA` | `timer_set_cb_stack` | `long __cdecl16far timer_set_cb_stack(void *stack_top)` | NULL -> Slots löschen |
 | `29C8:1236` | `timer_slot_get_rate` | `int __cdecl16far timer_slot_get_rate(int slot)` |  |
@@ -150,7 +150,7 @@ Interrupt- und Treiber-Einstiege sind nur über CS-Zeiger erreichbar (Listing: t
 | `29C8:14BB` | `timer_catch_up` |  | near; aufgelaufene Takte CS:00CC/00CE auf Zählerblock und Slots verteilen |
 | `29C8:15CC` | `tdrv_exclusive_rate` |  | Treiber-API: AX = PIT-Teiler, ES:BX = Rückruf (exklusiv); AX=0 beendet |
 | `29C8:1664` | `timer_get_base_rate` | `int __cdecl16far timer_get_base_rate(void)` |  |
-| `29C8:166D` | `timer_set_base_rate` | `int __cdecl16far timer_set_base_rate(unsigned pit_divisor)` | < 100 ignoriert; portiert |
+| `29C8:166D` | `timer_set_base_rate` | `int __cdecl16far timer_set_base_rate(unsigned pit_divisor)` | < 100 ignoriert, gibt alte Grundrate zurück; portiert |
 | `29C8:1703` | `timer_get_counters` | `void * __cdecl16far timer_get_counters(void)` |  |
 | `29C8:170F` | `timer_set_counters` | `void * __cdecl16far timer_set_counters(void *block)` | Block: ms, 3x 1/120 s, 4x 1/100 s, 4x 1/10 s (Wörter) |
 | `29C8:1753` | `timer_get_flags` | `int __cdecl16far timer_get_flags(void)` | CS:0088 & 0F6Fh |

@@ -3,6 +3,7 @@
 #include "core/vtime.h"
 
 #include <bit>
+#include <stdexcept>
 
 namespace bifi::core {
 
@@ -34,14 +35,64 @@ unsigned count_steps(std::uint16_t& rest, std::uint16_t ax, std::uint16_t step)
 
 } // namespace
 
-// orig: XP01 29C8:166D timer_set_base_rate
-void VirtualPit::set_base_rate(std::uint16_t divisor)
+// PIT channel 0, mode 2 (out 43h, 34h; out 40h, lo; out 40h, hi) and CS:0094 = CS:0096 = divisor.
+// Writing the control word resets the 8254 counter, so the countdown restarts now.
+void VirtualPit::reprogram(std::uint16_t divisor)
 {
-    if (divisor < 0x64)
-        return;
     period_ = divisor;
-    // UNVERIFIED: the PIT is reprogrammed immediately; the current countdown restarts.
     to_irq_ = period_;
+}
+
+// orig: XP01 29C8:166D timer_set_base_rate. Port: the flags CS:0088 & 43h (other timer users
+// that delay the reprogramming) and the rates CS:00D4/CS:0192 (29C8:1059, 15CC) are never
+// active – the game loads no driver that uses them.
+std::uint16_t VirtualPit::set_base_rate(std::uint16_t bx)
+{
+    const std::uint16_t old = base_;
+    if (bx < 0x64)
+        return old;
+    base_ = bx;
+    if (bx == target_)
+        return old;
+    if (bx > target_) {
+        if (old != target_) // a lower rate of another user stays in force
+            return old;
+        std::uint16_t ax = bx;
+        if (drv_active_ && ax >= drv_ticks_)
+            ax = drv_ticks_;
+        if (ax == target_)
+            return old;
+        if (ax < bx)
+            bx = ax;
+    }
+    target_ = bx;
+    reprogram(bx);
+    return old;
+}
+
+// orig: XP01 29C8:10EE tdrv_set_periodic_stack (same simplifications as set_base_rate).
+void VirtualPit::drv_set_periodic(DrvFn fn, std::uint16_t ax)
+{
+    if (!drv_stack_ || ax == 0) {
+        drv_active_ = false; // 115D: ticks CS:00EE and callback stay as they were
+        ax = base_;
+    } else {
+        drv_ticks_ = ax;
+        drv_fn_ = std::move(fn);
+        drv_active_ = true;
+        if (ax == target_)
+            return;
+        if (ax < target_) {
+            target_ = ax;
+            reprogram(ax);
+            return;
+        }
+        if (ax > base_) // 114C: a higher rate gives the IRQ period back to the base rate
+            ax = base_;
+    }
+    target_ = ax; // 1167
+    if (ax != period_)
+        reprogram(ax);
 }
 
 // orig: XP01 29C8:170F timer_set_counters
@@ -129,6 +180,9 @@ void VirtualPit::irq()
     if (acc > 0xFFFF && ++bios_ticks_ >= kMidnight)
         bios_ticks_ = 0; // UNVERIFIED: midnight flag 0040:0070 not modelled
 
+    if (drv_active_)
+        drv_irq(ax);
+
     // orig: XP01 29C8:0CE3 slot dispatch: 1/100-s steps of this IRQ, then each active slot.
     // (The nested path 0C9D only matters while a callback is still running – not modelled.)
     const unsigned steps = count_steps(slot_rest_, ax, kStep100);
@@ -152,6 +206,34 @@ void VirtualPit::irq()
         s.pending = 0;
         if (s.fn)
             s.fn(static_cast<int>(pend), static_cast<int>(steps));
+    }
+}
+
+// orig: XP01 29C8:0C15 – driver callback in the IRQ chain (after counters and BIOS clock,
+// before the slots). Remainder CS:00F0 -= period; per underflow one call, CS:00ED counts the
+// due calls and is passed in AL (n−1 … 0). Port: callbacks never overlap an IRQ, so the
+// nested-IRQ paths (0C5D/0C8A, CS:00ED ≠ FFh on entry) do not occur; the IRQ period never
+// exceeds the driver rate (target ≤ CS:00EE while active), so there is at most one call.
+void VirtualPit::drv_irq(std::uint16_t ax)
+{
+    std::uint32_t r = drv_rest_;
+    if (r >= ax) {
+        drv_rest_ = static_cast<std::uint16_t>(r - ax);
+        return;
+    }
+    r = (r - ax) & 0xFFFF;
+    unsigned n = 0;
+    do {
+        ++n;
+        r += drv_ticks_;
+    } while (r <= 0xFFFF);
+    drv_rest_ = static_cast<std::uint16_t>(r);
+    if (n > 0x80) // 0C6E: CS:00ED overflows, the IRQ ends without a call (unreachable, see above)
+        throw std::logic_error("VirtualPit: driver catch-up counter overflow");
+    for (unsigned al = n; al-- > 0;) {
+        const DrvFn fn = drv_fn_; // lcall [CS:00FA] – the callback may change it
+        if (fn)
+            fn(static_cast<std::uint8_t>(al));
     }
 }
 

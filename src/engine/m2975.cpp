@@ -209,23 +209,33 @@ std::uint16_t Xp01::timer_is_installed() { return (pit != nullptr || test_stubs)
 std::uint16_t Xp01::timer_calibrate() { return 7; }
 
 // orig: XP01 29C8:11BE tdrv_set_stack(ES:BX) – stack for the periodic driver callback.
-// UNVERIFIED port: the logic thread has no separate stack; only logged in the tests.
+// Port: callbacks run on the logic thread's stack; only "set" (ES:BX ≠ 0) is passed on.
 void Xp01::tdrv_set_stack(FarPtr stack)
 {
-    if (hw_tdrv_log)
+    if (hw_tdrv_log) {
         hw_tdrv_log(2, stack, 0);
+        return;
+    }
+    if (pit)
+        pit->drv_set_stack(stack.seg != 0 || stack.off != 0);
 }
 
 // orig: XP01 29C8:10EE tdrv_set_periodic_stack(ES:BX, AX) – driver callback every AX PIT ticks
-// (AX = 0 or no stack: off). Port of the timer side: step 2 of the sound plan (not yet).
+// (AX = 0 or no stack: off), see core::VirtualPit::drv_set_periodic. The callback is a far call
+// into the module with AL = catch-up counter.
 void Xp01::tdrv_set_periodic_stack(FarPtr cb, std::uint16_t ticks)
 {
     if (hw_tdrv_log) {
         hw_tdrv_log(3, cb, ticks);
         return;
     }
-    if (pit)
-        throw std::logic_error("tdrv_set_periodic_stack: timer driver API not ported yet");
+    if (!pit)
+        return;
+    pit->drv_set_periodic([this, cb](std::uint8_t al) {
+        DrvRegs r;
+        r.ax = al; // cbw
+        drv_far_call(cb, r);
+    }, ticks);
 }
 
 } // namespace bifi::engine

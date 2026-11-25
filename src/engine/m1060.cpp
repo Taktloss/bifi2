@@ -143,9 +143,7 @@ std::uint16_t room_off(std::uint16_t n) { return static_cast<std::uint16_t>(n * 
 // orig: XP01 29C8:166D timer_set_base_rate (see core/vtime.h; without a PIT: no effect)
 std::uint16_t Xp01::timer_set_base_rate(std::uint16_t divisor)
 {
-    if (pit)
-        pit->set_base_rate(divisor);
-    return 0; // UNVERIFIED: return value (no caller uses it)
+    return pit ? pit->set_base_rate(divisor) : 0; // previous base rate CS:0098
 }
 
 // orig: XP01 1060:04BF main_special_state – room entry without a handler (type 0 or table

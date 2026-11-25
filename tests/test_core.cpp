@@ -4,6 +4,8 @@
 #include "core/vtime.h"
 #include "test.h"
 
+#include <vector>
+
 using namespace bifi::core;
 
 TEST("vpit counter rules per IRQ (period 2386)")
@@ -63,6 +65,51 @@ TEST("vpit bios ticks every 65536 PIT ticks")
     pit.advance(65536ull * 100 + 2386 * 3);
     // Each IRQ adds 2386 to a 16-bit accumulator; a carry chains to the BIOS clock.
     CHECK_EQ(pit.bios_ticks(), 100u);
+}
+
+TEST("vpit driver callback on the IRQ grid (29C8:0C15)")
+{
+    VirtualPit pit;
+    pit.set_base_rate(0x0952);
+    std::vector<std::uint64_t> at;
+    int al_sum = 0;
+    pit.drv_set_periodic([&](std::uint8_t al) { at.push_back(pit.elapsed()), al_sum += al; }, 5730);
+    pit.advance(0x0952 * 3);
+    CHECK(at.empty()); // no stack set (11BE): 10EE switches the callback off
+    pit.drv_set_stack(true);
+    pit.drv_set_periodic([&](std::uint8_t al) { at.push_back(pit.elapsed()), al_sum += al; }, 5730);
+    CHECK_EQ(pit.irq_period(), 0x0952u);
+    pit.advance(0x0952 * 3);
+    // Remainder CS:00F0 starts at 1: call at IRQ 1, then 1 - 2386 + 5730 = 3345 → 959 → call at 3.
+    CHECK_EQ(at.size(), 2u);
+    CHECK_EQ(at[0], 0x0952u * 4);
+    CHECK_EQ(at[1], 0x0952u * 6);
+    CHECK_EQ(al_sum, 0);
+    // Over a long run: one call per 5730 ticks on average.
+    at.clear();
+    pit.advance(5730ull * 1000);
+    CHECK(at.size() >= 999 && at.size() <= 1001);
+    // Base rate 0xFFFF while the driver runs: the IRQ period becomes the driver rate.
+    CHECK_EQ(pit.set_base_rate(0xFFFF), 0x0952);
+    CHECK_EQ(pit.irq_period(), 5730u);
+    pit.drv_set_periodic({}, 0);
+    CHECK_EQ(pit.irq_period(), 0xFFFFu);
+}
+
+TEST("vpit driver rate below the base rate reprograms the PIT")
+{
+    VirtualPit pit;
+    pit.set_base_rate(0x0952);
+    pit.drv_set_stack(true);
+    int calls = 0;
+    pit.drv_set_periodic([&](std::uint8_t) { ++calls; }, 0x200);
+    CHECK_EQ(pit.irq_period(), 0x200u);
+    pit.advance(0x200 * 10);
+    CHECK_EQ(calls, 10);
+    pit.drv_set_periodic([&](std::uint8_t) { ++calls; }, 0x1000); // higher: back to the base rate
+    CHECK_EQ(pit.irq_period(), 0x0952u);
+    pit.drv_set_periodic({}, 0);
+    CHECK_EQ(pit.irq_period(), 0x0952u);
 }
 
 #include <thread>

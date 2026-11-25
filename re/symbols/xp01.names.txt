@@ -95,8 +95,8 @@
 29C8:0F2E  tdrv_set_callback_b6    # Treiber-API (Register ES:BX), UNVERIFIED Zweck
 29C8:0FE6  tdrv_set_dual_callback  # Treiber-API (AX,BX,CX,DX,ES:DI), UNVERIFIED Zweck
 29C8:1059  tdrv_set_periodic       # Treiber-API: Rückruf ES:BX alle AX PIT-Takte
-29C8:10EE  tdrv_set_periodic_stack # Treiber-API: Rückruf ES:BX mit eigenem Stack (CS:00F2) alle AX Takte
-29C8:11BE  tdrv_set_stack          # Treiber-API: Stack ES:BX für 10EE
+29C8:10EE  tdrv_set_periodic_stack # Treiber-API: Rückruf ES:BX mit eigenem Stack (CS:00F2) alle AX Takte; portiert
+29C8:11BE  tdrv_set_stack          # Treiber-API: Stack ES:BX für 10EE; portiert
 29C8:11CC  timer_get_cb_stack      long __cdecl16far timer_get_cb_stack(void)
 29C8:11DA  timer_set_cb_stack      long __cdecl16far timer_set_cb_stack(void *stack_top)  # NULL -> Slots löschen
 29C8:1236  timer_slot_get_rate     int __cdecl16far timer_slot_get_rate(int slot)
