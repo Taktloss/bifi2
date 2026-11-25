@@ -231,7 +231,7 @@ std::uint16_t Xp01::menu_add_option(FarPtr m, FarPtr text)
 
 // orig: XP01 1D22:0558 text_wrap_len(text, width) – bytes of the words (with the spaces
 // between them) that fit into width; a trailing space is not counted. The word buffer is on
-// the stack in the original (here scratch 9F00:0A00, 200 bytes).
+// the stack in the original (here scratch D000:0A00, 200 bytes).
 std::uint16_t Xp01::text_wrap_len(FarPtr text, std::int16_t width)
 {
     const FarPtr buf{0x0A00, core::kScratchSeg};

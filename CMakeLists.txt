@@ -34,6 +34,7 @@ target_include_directories(nuked_opl3 PUBLIC third_party/nuked-opl3)
 add_library(bifi_core STATIC
   src/core/dosmem.cpp
   src/core/heap.cpp
+  src/core/dosmcb.cpp
   src/core/vfs.cpp
   src/core/dos.cpp
   src/core/vtime.cpp

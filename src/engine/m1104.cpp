@@ -641,11 +641,57 @@ void Xp01::version_check()
     fatal_exit(0x04C0);
 }
 
+// orig: XP01 2FB8:0270 – install the DOS handlers. Port: only the memory part (DOS block with
+// a table of 20h-byte entries, atexit 2FB8:0362); saving/setting INT 1Bh/23h/24h and Ctrl-Break
+// off (INT 21h 35h/25h/3301h) have no counterpart (docs/modules/heap.md).
+std::uint16_t Xp01::dos_handlers_install(std::uint16_t table_size)
+{
+    const std::uint16_t cs = core::ghidra_seg(0x2FB8);
+    std::uint16_t flags = mem.u16(cs, 0x114);
+    if (flags & 2) {
+        mem.set16(cs, 0x114, static_cast<std::uint16_t>(flags & ~2u));
+        return 0;
+    }
+    if (flags & 1)
+        return 0;
+    mem.set16(cs, 0x11C, 0x3031); // SS of the Turbo C start-up
+    mem.set16(cs, 0x11E, ds.seg());
+    std::uint16_t bx = table_size;
+    if (bx >= 0x20) {
+        bx = static_cast<std::uint16_t>(bx & ~0x1Fu);
+        std::uint16_t seg = 0, blocks = static_cast<std::uint16_t>(bx >> 4);
+        if (heap.dos().alloc(seg, blocks) == 0) {
+            mem.set16(cs, 0xE8, seg);
+            mem.set16(cs, 0xE6, 0);
+            mem.set16(cs, 0xEA, 0);
+            mem.set16(cs, 0xEC, seg);
+            mem.set16(cs, 0x11A, bx);
+            std::uint16_t di = 0;
+            do {
+                mem.set16(seg, di, 0x10);
+                mem.set16(seg, static_cast<std::uint16_t>(di + 4), seg);
+                di = static_cast<std::uint16_t>(di + 0x20);
+                mem.set16(seg, static_cast<std::uint16_t>(di - 0x1E), di);
+            } while (di < bx);
+            mem.set16(seg, static_cast<std::uint16_t>(di - 0x1E), 0);
+            mem.set16(seg, static_cast<std::uint16_t>(di - 0x1C), 0);
+        }
+    }
+    // 2FB8:1558 = tc_atexit(2FB8:0362): table DGROUP:2FA8, count DS:18BC (at most 20h)
+    const std::uint16_t n = ds.u16(0x18BC);
+    if (n != 0x20) {
+        ds.set_ptr(static_cast<std::uint16_t>(0x2FA8 + n * 4), {0x0362, cs});
+        ds.set16(0x18BC, static_cast<std::uint16_t>(n + 1));
+    }
+    mem.set16(cs, 0x114, 1);
+    return 0;
+}
+
 // orig: XP01 1104:000A sys_init – DOS ≥ 3.30, program directory from argv[0], heap, VGA
 // mode 13h, palette ramps, back buffer DS:1D24, PSMCFG4.DAT → DS:1D00, PSMDRV.DAT (sound
 // drivers), timer (500 Hz, counters DS:1CE8, input slot 0), CMBMOU.DAT (palette, cursors,
 // font), cursor table, input, keyboard map.
-// Platform parts (docs/modules/sysinit.md): video BIOS calls and the DOS handler module
+// Platform parts (docs/modules/sysinit.md): video BIOS calls and the interrupt part of
 // 2FB8:0270 have no counterpart; the PSM drivers are not executed – until the audio module
 // exists the port behaves like the original without a detected sound card (DS:02AE = 0, so
 // no music/digital modules: DS:02AC = DS:02B0 = 0). Their memory blocks are still loaded and
@@ -663,7 +709,7 @@ void Xp01::sys_init()
             setb(p, 0, 0);
     }
     heap.init(); // orig: 307D:0081 heap_init
-    // 2FB8:0270(400h): INT 1Bh/23h/24h handlers, Ctrl-Break off, DOS block – no counterpart.
+    dos_handlers_install(0x400);
     version_check();
     if (hw_vga_present && !hw_vga_present())
         fatal_exit(0x06C1);

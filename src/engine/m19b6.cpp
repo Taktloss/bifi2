@@ -194,7 +194,7 @@ void Xp01::room_setup(std::uint16_t room, std::int16_t arg)
 // orig: XP01 19B6:13FA status_line_build (near) – status line text from verb, mode and the two
 // object names (format table DS:116A, colour codes 9/0Dh), or the room name in the debug mode
 // DS:1F38 & 20h; then DS:2D6E = 0. The sprintf buffer (stack bp-70h in the original) is
-// scratch 9F00:0D00 here; panel_text copies it.
+// scratch D000:0D00 here; panel_text copies it.
 void Xp01::status_line_build()
 {
     const FarPtr buf{0x0D00, core::kScratchSeg};

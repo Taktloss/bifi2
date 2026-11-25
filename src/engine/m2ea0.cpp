@@ -331,7 +331,7 @@ void Xp01::sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr)
 }
 
 // orig: XP01 2EA0:0F74 text_draw_char(x, y, c) – one-character string (on the stack in the
-// original, here scratch 9F00:0900).
+// original, here scratch D000:0900).
 void Xp01::text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c)
 {
     const FarPtr buf{0x0900, core::kScratchSeg};

@@ -224,7 +224,7 @@ int probe_call(int argc, char** argv)
     }
     bifi::engine::Xp01 x(mem, dos.get());
     x.dac = dac;
-    // Mouse hardware of the test (shared with tests/re/xp01diff.py): scratch 9F00:0F00 =
+    // Mouse hardware of the test (shared with tests/re/xp01diff.py): scratch D000:0F00 =
     // {present, mickeys x, mickeys y, buttons}.
     const bifi::core::FarPtr mhw{0x0F00, bifi::core::kScratchSeg};
     x.mouse.present = x.w(mhw) != 0;
@@ -249,7 +249,7 @@ int probe_call(int argc, char** argv)
     x.hw_devlog = [&devlog](std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c) {
         devlog.insert(devlog.end(), {kind, a, b, c});
     };
-    // Click countdown (scratch 9F00:0F18, also in xp01diff.py): when not 0, each watchdog call
+    // Click countdown (scratch D000:0F18, also in xp01diff.py): when not 0, each watchdog call
     // decrements it; reaching 0 sets the left-press bit in DS:0474 (as the mouse callback does).
     x.hw_watchdog = [&x] {
         x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1));
@@ -259,7 +259,7 @@ int probe_call(int argc, char** argv)
             if (n == 1)
                 x.ds.set16(0x0474, static_cast<std::uint16_t>(x.ds.u16(0x0474) | 0x10));
         }
-        // Event script (9F00:0F1A index, 0F20 + 8·i {delay, x, y, bits}): the current entry
+        // Event script (D000:0F1A index, 0F20 + 8·i {delay, x, y, bits}): the current entry
         // counts down; at 0 the mouse moves (bit 8000h: absolute position DS:0486/0488), with
         // bit 4000h the buttons become bits & 3, otherwise DS:0474 |= bits & 1FFFh; next entry;
         // bit 1000h: key (x = scancode, y = BIOS word, no mouse change); bit 2000h: then

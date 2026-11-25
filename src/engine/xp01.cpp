@@ -42,6 +42,9 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["307D:0790"] = [this](const auto& a) { return ret(mem_alloc_fill(a.at(0))); };
     p["307D:07D0"] = [this](const auto& a) { return ret(mem_alloc_huge_fill(dw(a, 0))); };
     p["307D:0720"] = [this](const auto& a) { return static_cast<std::uint32_t>(mem_free(fp(a, 0))); };
+    p["307D:0840"] = [this](const auto& a) { return static_cast<std::uint32_t>(mem_free2(fp(a, 0))); };
+    p["307D:0870"] = [this](const auto&) { return mem_max_free(); };
+    p["307D:0081"] = [this](const auto&) { heap.init(); return 0u; };
     p["3044:000C"] = [this](const auto& a) { return wstrlen(fp(a, 0)); };
     p["3044:0032"] = [this](const auto& a) { return ret(str_rfind(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };
     p["3044:0062"] = [this](const auto& a) { return ret(str_find(fp(a, 0), static_cast<std::uint8_t>(a.at(2)))); };

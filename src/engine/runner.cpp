@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/dos.h"
+#include "core/dosmcb.h"
 #include "data/dosexe.h"
 #include "engine/xp01.h"
 
@@ -21,16 +22,68 @@ namespace {
 
 using core::FarPtr;
 
+// Environment of the reference machine (DOSBox-X, docs/modules/heap.md); BLASTER matches the
+// emulated SB16. Block 07CAh like in DOSBox-X, tail: count 1 and the program path.
+constexpr std::uint16_t kEnvSeg = 0x07CA;
+const char* const kEnv[] = {"PATH=Z:\\;Z:\\SYSTEM;Z:\\BIN;Z:\\DOS;Z:\\4DOS;Z:\\DEBUG;Z:\\TEXTUTIL;Z:\\PATCHING",
+                            "COMSPEC=Z:\\COMMAND.COM", "PROMPT=$P$G", "BLASTER=A220 I7 D1 H5 P330 T6"};
+// Program path as in the DOSBox-X run (game started from the drive root). Its length decides the
+// place of argv on the start-up stack (3031:2000 holds at most 16 bytes up to the stack top).
+constexpr const char* kProgramPath = "C:\\XP01.EXE";
+
 // Turbo C start-up state and the PC environment the game expects (values seen in DOSBox-X,
-// docs/modules/runner.md): PSP 0814h, DOS 5.0, argc 1.
+// docs/modules/runner.md): PSP 0814h, DOS 5.0, argc 1. Memory part of the start-up
+// (environment, stack, program block, MCB chain) after XP01 1000:0000 (Turbo C c0).
 void dos_startup(core::DosMemory& mem)
 {
     const std::uint16_t ds = core::ghidra_seg(0x350A);
+    {
+        std::uint16_t o = 0;
+        auto put = [&](const char* t) {
+            for (std::size_t i = 0; i <= std::char_traits<char>::length(t); ++i)
+                mem.set8(kEnvSeg, o++, static_cast<std::uint8_t>(t[i]));
+        };
+        for (const char* v : kEnv)
+            put(v);
+        mem.set8(kEnvSeg, o++, 0);
+        mem.set16(kEnvSeg, o, 1);
+        o = static_cast<std::uint16_t>(o + 2);
+        put(kProgramPath);
+    }
+    mem.set16(core::kPspSeg, 0x02, core::DosMcb::kTopSeg);
+    mem.set16(core::kPspSeg, 0x2C, kEnvSeg);
+    // orig: XP01 1000:000C…0077 – DS:006B environment, DS:0085 PSP:2, DS:0075 = FFFFh (no
+    // "87=" variable), DS:0069 = scanned length + 1, DS:006D = (count·4 + 10h) & FFF0h
+    mem.set16(ds, 0x6B, kEnvSeg);
+    mem.set16(ds, 0x85, core::DosMcb::kTopSeg);
+    mem.set16(ds, 0x75, 0xFFFF);
+    {
+        std::uint16_t len = 0, count = 0;
+        for (const char* v : kEnv) {
+            len = static_cast<std::uint16_t>(len + std::char_traits<char>::length(v) + 1);
+            ++count;
+        }
+        mem.set16(ds, 0x69, static_cast<std::uint16_t>(len + 1));
+        mem.set16(ds, 0x6D, static_cast<std::uint16_t>((count * 4 + 0x10) & 0xFFF0));
+    }
+    // orig: XP01 1000:007B…00BF – stack segment 280Dh (+ load segment), _stklen DS:02A8 (≥ 100h)
+    // paragraphs + 1: heap start DS:007D = DS:0081, program block shrunk to it (4Ah).
+    {
+        const auto ss = static_cast<std::uint16_t>(core::kLoadSeg + 0x280D);
+        std::uint16_t stklen = mem.u16(ds, 0x2A8);
+        if (stklen < 0x100) {
+            stklen = 0x100;
+            mem.set16(ds, 0x2A8, stklen);
+        }
+        const auto top = static_cast<std::uint16_t>(ss + (stklen >> 4) + 1);
+        mem.set16(ds, 0x7D, top);
+        mem.set16(ds, 0x81, top);
+        core::DosMcb(mem).reset(static_cast<std::uint16_t>(top - core::kPspSeg));
+    }
     // argv as in DOSBox: table 3031:1FF8 = {3031:2000, NULL} at the top of the Turbo C start-up
-    // stack (below the heap, core::kHeapStartSeg). Text: the installer's target path (DOSBox
-    // run: "C:\XP01.EXE", game started from the drive root).
+    // stack (below the heap arena DS:007D).
     const std::uint16_t ss = 0x3031;
-    const char* arg0 = "C:\\BIFI2\\XP01.EXE";
+    const char* arg0 = kProgramPath;
     for (std::uint16_t i = 0; i <= std::char_traits<char>::length(arg0); ++i)
         mem.set8(ss, static_cast<std::uint16_t>(0x2000 + i), static_cast<std::uint8_t>(arg0[i]));
     mem.set_ptr(ss, 0x1FF8, {0x2000, ss});
@@ -139,6 +192,23 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     }
     core::Dos dos(m.mem, vfs);
     Xp01 x(m.mem, &dos);
+    // orig: XP01 1000:047D _setenvp – environ = mem_alloc(DS:006D) (the first request: sets up
+    // the heap), pointers to the variables, NULL at the end.
+    {
+        const FarPtr env = x.mem_alloc(x.ds.u16(0x6D));
+        if (env.null())
+            throw std::runtime_error("_setenvp: kein Speicher");
+        x.ds.set_ptr(0x65, env);
+        std::uint16_t o = 0;
+        FarPtr e = env;
+        while (m.mem.u8(kEnvSeg, o) != 0) {
+            x.setptr(e, 0, {o, kEnvSeg});
+            e.off = static_cast<std::uint16_t>(e.off + 4);
+            while (m.mem.u8(kEnvSeg, o++) != 0) {
+            }
+        }
+        x.setptr(e, 0, {});
+    }
     x.pit = &m.pit;
     x.hw_card_detect = [&opt]() -> std::uint16_t { return opt.sound ? 0 : 0xFFFF; };
     x.hw_opl_write = [&m](std::uint16_t port, std::uint8_t reg, std::uint8_t val) { m.opl_write(port, reg, val); };

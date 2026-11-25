@@ -445,7 +445,7 @@ std::int16_t Xp01::tc_vsprintf(FarPtr buf, FarPtr fmt, FarPtr args)
     return tc_vprinter(args, fmt, outp);
 }
 
-// orig: XP01 3177:0040 tc_sprintf – the variadic words are placed in scratch 9F00:0C00
+// orig: XP01 3177:0040 tc_sprintf – the variadic words are placed in scratch D000:0C00
 // (on the stack in the original).
 std::int16_t Xp01::tc_sprintf(FarPtr buf, FarPtr fmt, std::span<const std::uint16_t> args)
 {

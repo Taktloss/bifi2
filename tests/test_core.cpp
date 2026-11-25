@@ -161,22 +161,42 @@ TEST("machine publishes frames at exact boundaries and quits cleanly")
 
 #include "core/heap.h"
 
-TEST("heap allocates paragraph aligned blocks, splits and merges")
+TEST("heap 307D: start-up layout as observed in DOSBox-X (docs/modules/heap.md)")
 {
     DosMemory mem;
+    const std::uint16_t cs = ghidra_seg(0x307D), dg = ghidra_seg(0x350A);
+    // initial code-segment variables of the module (from the program image)
+    mem.set16(cs, 0x0, 0x85);
+    mem.set16(cs, 0x4, 0x92);
+    mem.set16(cs, 0x8, 0xBE);
+    mem.set16(cs, 0xC, 0x100);
+    // Turbo C start-up: program block up to 3232h, arena head DS:007D = DS:0081 = 3232h
     Heap h(mem);
-    h.init(0x3000, 0x3100);
-    FarPtr a = h.alloc_fill(100), b = h.alloc(16), c = h.alloc(16);
-    CHECK(!a.null() && !b.null() && !c.null());
-    CHECK_EQ(a.off, 0);
-    CHECK_EQ(a.seg, 0x3001);           // header at 3000h
-    CHECK_EQ(b.seg, 0x3001 + 7 + 1);   // 7 data paragraphs + header
-    CHECK_EQ(h.free(a), 0);
-    CHECK_EQ(h.free(a), 5);
-    FarPtr d = h.alloc(32);            // first fit into the freed block, split
-    CHECK_EQ(d.seg, a.seg);
-    CHECK_EQ(h.free(b), 0);
-    CHECK_EQ(h.free(d), 0);            // merges with free neighbours
-    CHECK_EQ(h.alloc(16 * 8).seg, a.seg); // the merged hole (7 + 2 paragraphs) fits 8 + header
-    CHECK(h.alloc_huge_fill(0x10000).null()); // 64 KiB does not fit into 256 paragraphs
+    h.dos().reset(0x2A1E);
+    mem.set16(dg, 0x6F, kPspSeg);
+    mem.set16(dg, 0x7D, 0x3232);
+    mem.set16(dg, 0x81, 0x3232);
+    const FarPtr env = h.alloc(0x20); // _setenvp
+    CHECK_EQ(env.seg, 0x3233);
+    CHECK_EQ(env.off, 0);
+    CHECK_EQ(mem.u16(dg, 0x81), 0x3333);
+    CHECK_EQ(mem.u16(0x3232, 0x8), 0x101);   // arena size
+    CHECK_EQ(mem.u8(0x3232, 0xA), 0x54);     // first arena block, used
+    CHECK_EQ(mem.u16(0x3232, 0xE), 3);
+    CHECK_EQ(mem.u8(0x3235, 0xA), 0xAA);     // rest free, class 7
+    CHECK_EQ(mem.u16(0x3235, 0xE), 0xFD);
+    CHECK_EQ(mem.u16(cs, 0x1E), 0x3235);
+    CHECK_EQ(mem.u16(0x3236, 0x6), 0xFF02);
+    CHECK_EQ(mem.u16(0x0813, 3), 0x2B1F);    // program block grown by 100h
+    h.init(); // already set up
+    std::uint16_t seg = 0, blocks = 0x40;    // 2FB8:0270
+    CHECK_EQ(h.dos().alloc(seg, blocks), 0);
+    CHECK_EQ(seg, 0x3334);
+    const FarPtr back = h.alloc_huge_fill(0xFFDC);
+    CHECK_EQ(back.seg, 0x3376);              // new region, MCB 3374h
+    CHECK_EQ(mem.u16(cs, 0xE), 0x3375);
+    CHECK_EQ(mem.u16(0x3375, 0xE), 0xFFF);
+    CHECK_EQ(h.free(back), 0);               // whole region back to DOS
+    CHECK_EQ(mem.u16(0x3374, 1), 0);
+    CHECK_EQ(h.free(back), 3);               // header unchanged, region list check fails
 }

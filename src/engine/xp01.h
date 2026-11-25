@@ -37,7 +37,7 @@ public:
     core::DosMemory& mem;
     core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
-    core::Heap heap;  // 307D interface (see core/heap.h)
+    core::Heap heap;  // 307D (see core/heap.h)
     gfx::DirtyMap dirty; // 2C3C, state in its code segment (flags CS:0000, spans CS:0FA0)
 
     // ---- memory helpers on far pointers ----
@@ -86,6 +86,7 @@ public:
     void file_save(FarPtr name, FarPtr buf, std::uint32_t n);             // 1104:0E0D
     FarPtr xalloc(std::uint32_t size);                                    // 1104:0F42
     void sys_init();                                                      // 1104:000A
+    std::uint16_t dos_handlers_install(std::uint16_t table_size);        // 2FB8:0270 (memory part)
     std::uint16_t ptrlist_append(FarPtr list, std::uint32_t value);       // 1104:097A
     FarPtr res_load_from_group(FarPtr group, std::uint16_t i);            // 1104:109C (near)
     void version_check();                                                 // 1104:10F1 (near)
@@ -791,14 +792,13 @@ public:
     std::int32_t dos_seek(std::uint16_t handle, std::int32_t pos);        // 2FF3:01AA
     std::int32_t dos_file_size(FarPtr name);                              // 3017:0015
 
-    // ---- 307D: memory manager (interface only, core::Heap) ----
+    // ---- 307D: memory manager (core::Heap, 1:1 port, docs/modules/heap.md) ----
     FarPtr mem_alloc(std::uint16_t size) { return heap.alloc(size); }                 // 307D:0750
     FarPtr mem_alloc_fill(std::uint16_t size) { return heap.alloc_fill(size); }       // 307D:0790
     FarPtr mem_alloc_huge_fill(std::uint32_t size) { return heap.alloc_huge_fill(size); } // 307D:07D0
     int mem_free(FarPtr p) { return heap.free(p); }                                   // 307D:0720
-    // UNVERIFIED: difference between the two free entry points not analysed yet.
-    int mem_free2(FarPtr p) { return heap.free(p); }                                  // 307D:0840
-    std::uint32_t mem_max_free() const { return heap.max_free(); }                    // 307D:0870
+    int mem_free2(FarPtr p) { return heap.free2(p); }                                 // 307D:0840
+    std::uint32_t mem_max_free() { return heap.max_free(); }                          // 307D:0870
 
     // ---- differential tests: call a ported function by name with word arguments ----
     using ProbeFn = std::function<std::uint32_t(const std::vector<std::uint16_t>&)>;
