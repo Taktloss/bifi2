@@ -283,6 +283,6 @@
 ### Nächste Schritte
 1. Alle Raumhandler der Raumtabelle sind portiert (Räume 0, 37, 38 ohne Handler → `main_special_state`).
 2. Erledigt: `xp01_main` und Optionsmenü (`--engine`), Tastenweg am Original bestätigt.
-3. Ton (PSM-Treiber/OPL).
+3. Ton (PSM-Treiber/OPL): begonnen – Nuked OPL3 eingebunden, MUS-Init dokumentiert, Plan in `docs/modules/sound.md` („Port-Plan“).
 4. Heap-Anfang des Originals in DOSBox bestimmen (Turbo-C-Start).
 5. Zustand nach `sys_init` gegen die DOSBox-Werte abgleichen.

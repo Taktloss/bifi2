@@ -130,6 +130,40 @@ meist am Anfang; Position UNVERIFIED), Teiler 22–34, Tempo 5730–5840.
 Für den Port: Interpreter 1:1 nachbauen, Timer-Aufrufrate aus `CS:0270` (Einheit noch
 UNVERIFIED, siehe Tickrate) und Registerschreibzugriffe an Nuked OPL3.
 
+## MUS-Initialisierung `0F9E` (Einsprung 0), Abschluss `10BD` (1), Kanalpegel `10FC` (2)
+- `0F9E(…, port)` (Port = Argument `[bp+0Ah]`): ohne Timer (`CS:004A` = `timer_is_installed`
+  liefert 0) → Rückgabe 0. Sonst Rückruf `CS:027A` = Standard `CS:057E`, Watchdog, dann
+  Dienstkette BX = 0102h mit AX = Port: antwortet ein schon geladenes MUS (BX ≠ 0102h) und
+  passt der Port (oder Port 0), werden dessen Port (`0580`), Kalibrierwert (`0264` = CX) und
+  Wartezeiten (`0586` = DL, `0588` = DH) übernommen. Sonst: Port ≥ 200h → `0580`;
+  `timer_calibrate` (`CS:003A`) ≥ 100h → Rückgabe 0, sonst `0264` = Wert. Danach werden die
+  Wartezeiten gemessen: PIT-Kanal 2 (Modus 1, Zähler FFFFh) läuft, während 100h-mal vom
+  OPL-Port gelesen wird; aus der verstrichenen Taktzahl *t*: `0586 = 3F6h / t + 1`,
+  `0588 = 1B9Ah / t` (Lesezugriffe je Registerschreiben, hardwareabhängig). Alle
+  Schattenregister ≠ FFh werden ausgegeben (`0817`). Zum Schluss Eintrag in die Dienstkette
+  (BX = 0, ES:DI = `CS:0012`, DX = `0F21`), Rückruf vom DMA-Modul erfragen (BX = 8006h; CX ≠ 0 →
+  `027A` = ES:DI), Rückrufstack `CS:0262` setzen (`tdrv_set_stack`), Rückgabe FFFFh.
+- `10BD`: ist `0264 ≠ 0` (dabei auf 0 gesetzt): anhalten (`0DE2`), aus der Dienstkette
+  austragen, periodischen Rückruf und Stack abmelden, Rückgabe 0.
+- `10FC(k, v)`: k > 0: Kanalpegel `058C[k−1]` = v (≤ 100h, k ≤ 9), Rückgabe alter Wert;
+  k = 0: alle 9 Kanalpegel = v und Rückruf Funktion 6 mit CX = v, AX = FFFFh; k < 0: Rückruf
+  Funktion 6 mit AX = ¬k, CX = v; v > 100h → Rückgabe des aktuellen Werts (bei k = 0: Kanal 0).
+
+Für den Port: `0586`/`0588`/`0264` hängen von der (emulierten) Hardware ab. Sie werden einmal
+in DOSBox-X gemessen und als feste Werte gesetzt (Abweichung, sobald gemessen hier eintragen).
+
+## Port-Plan (Stand 2026-11-25)
+1. Prüfstand: OPL-Schreibzugriffe (388h/389h) als Liste mitschreiben und vergleichen,
+   PIT-Kanal 2 und Port 61h für die Messschleife nachbilden; MUS über die Original-Routinen
+   (`psm_mus_init`, `psm_link_module`) in den Speicher des Prüfstands laden.
+2. XP01-Seite: `2975` (Einbinden/Stubs, Dienstkette `0006`), Treiber-API des Timers
+   (`29C8:1059/10EE/11BE/15CC`) auf dem virtuellen PIT.
+3. MUS-Modul vollständig (Einsprünge 0–14, Timer-Handler `0A71`, Ereignisse `0890`,
+   Registerschreiben `07DF/07EC/0817`) → OPL-Senke mit Zeitstempel (virtuelle PIT-Zeit).
+4. Ausgabe: SDL3-Audiostrom, Nuked OPL3 im Takt der virtuellen Zeit.
+5. DMA-Modul 3 (Samples, MDH, Mischer), danach Module 1/2/4; DTC-Erkennung durch die
+   Kartenwahl der Konfiguration ersetzen.
+
 ## Dienstkette `2975:0006` (Nachrichten zwischen den Modulen)
 Jedes Modul trägt sich mit BX = 0 (ES:DI = eigener Knoten, DX = Handler) ein; andere
 Nachrichten laufen die Kette entlang, jeder Handler reicht Unbekanntes weiter (`ljmp cs:[14]`).
