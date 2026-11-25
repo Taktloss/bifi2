@@ -302,5 +302,7 @@
    `tests/re/xp00diff.py` (= `xp01diff.Xp01Diff` mit Programmbeschreibung `Prog`),
    Probe `bifi_probe call00`, Klasse `engine::Xp00` (bisher nur Speicherverwaltung).
    `core::Heap` mit `HeapLayout` für XP01 `307D`/XP00 `1D4F`; Heap-Differenztest
-   `--xp00`: 1511 Fälle, 0 Abw. Arenastart XP00 `196Bh` in DOSBox-X bestätigt. Offen:
+   `--xp00`: 1511 Fälle, 0 Abw. Arenastart XP00 `196Bh` in DOSBox-X bestätigt.
+   Gemeinsame Basis `engine::Program` (adressfreie Funktionen beider Programme, 765 Fälle
+   gegen XP00, 0 Abw.). Offen:
    Systemstart `1076:0002`, `xp00_load_cfg`, Modul `1311`, Runner-Ablauf wie `BIFI.BAT`.

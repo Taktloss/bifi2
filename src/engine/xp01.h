@@ -19,6 +19,7 @@
 #include "core/heap.h"
 #include "core/pchw.h"
 #include "core/vtime.h"
+#include "engine/program.h"
 #include "gfx/dirty.h"
 #include "gfx/sprite.h"
 
@@ -30,49 +31,20 @@ struct FatalExit : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-class Xp01 {
+class Xp01 : public Program {
 public:
     Xp01(core::DosMemory& mem, core::Dos* dos = nullptr);
 
-    core::DosMemory& mem;
     core::Dos* dos; // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 350A)
     core::Heap heap;  // 307D (see core/heap.h)
     gfx::DirtyMap dirty; // 2C3C, state in its code segment (flags CS:0000, spans CS:0FA0)
 
-    // ---- memory helpers on far pointers ----
-    std::uint8_t b(FarPtr p, int o = 0) const { return mem.u8(p.seg, static_cast<std::uint16_t>(p.off + o)); }
-    std::uint16_t w(FarPtr p, int o = 0) const { return mem.u16(p.seg, static_cast<std::uint16_t>(p.off + o)); }
-    std::uint32_t d(FarPtr p, int o = 0) const { return mem.u32(p.seg, static_cast<std::uint16_t>(p.off + o)); }
-    FarPtr ptr(FarPtr p, int o = 0) const { return mem.ptr(p.seg, static_cast<std::uint16_t>(p.off + o)); }
-    void setb(FarPtr p, int o, std::uint8_t v) { mem.set8(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
-    void setw(FarPtr p, int o, std::uint16_t v) { mem.set16(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
-    void setd(FarPtr p, int o, std::uint32_t v) { mem.set32(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
-    void setptr(FarPtr p, int o, FarPtr v) { mem.set_ptr(p.seg, static_cast<std::uint16_t>(p.off + o), v); }
+    // Memory helpers and the functions shared with XP00 (10D7, 306F, 3044, ptrlist_append):
+    // engine/program.h.
 
-    // ---- 10D7: pointers and block copies ----
-    std::uint16_t reloc_offset_list(FarPtr table);                       // 10D7:0147
-    void reloc_offsets(FarPtr base, FarPtr table, std::uint16_t n);       // 10D7:018C
-    void reloc_offsets_nz(FarPtr base, FarPtr table, std::uint16_t n);    // 10D7:01C9
-    static FarPtr ptr_normalize(FarPtr p);                                // 10D7:020D
-    static FarPtr ptr_add(FarPtr p, std::uint32_t off);                   // 10D7:0220
-    void mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n);          // 10D7:0243
-
-    // ---- 306F: memory block routines ----
-    void mem_set(FarPtr dst, std::uint8_t v, std::uint16_t n);           // 306F:0000
-    void mem_copy(FarPtr src, FarPtr dst, std::uint16_t n);              // 306F:001E
-    std::int16_t mem_cmp_len(FarPtr a, FarPtr b, std::int16_t n);         // 306F:0042
-
-    // ---- 3044: strings (assembler) ----
-    std::uint16_t wstrlen(FarPtr s);                                       // 3044:000C
-    FarPtr str_rfind(FarPtr s, std::uint8_t c);                            // 3044:0032
-    FarPtr str_find(FarPtr s, std::uint8_t c);                             // 3044:0062
-    void str_copy_n(FarPtr src, FarPtr dst, std::uint16_t n);              // 3044:00BA
-    void str_copy(FarPtr src, FarPtr dst);                                 // 3044:00E8
-    FarPtr str_cat(FarPtr dst, FarPtr src);                                // 3044:014C
-    std::int16_t str_cmp(FarPtr a, FarPtr b);                              // 3044:010E
+    // ---- 3044: strings (assembler; uses a DGROUP table) ----
     FarPtr str_upper(FarPtr s);                                            // 3044:0272
-    std::uint16_t str_len(FarPtr s);                                       // 3044:0296
 
     // ---- 2E84: RIB unpacker (assembler) ----
     void rib_unpack(FarPtr buf, std::uint32_t packed, std::uint32_t unpacked); // 2E84:0000
@@ -87,7 +59,6 @@ public:
     FarPtr xalloc(std::uint32_t size);                                    // 1104:0F42
     void sys_init();                                                      // 1104:000A
     std::uint16_t dos_handlers_install(std::uint16_t table_size);        // 2FB8:0270 (memory part)
-    std::uint16_t ptrlist_append(FarPtr list, std::uint32_t value);       // 1104:097A
     FarPtr res_load_from_group(FarPtr group, std::uint16_t i);            // 1104:109C (near)
     void version_check();                                                 // 1104:10F1 (near)
     void file_seek_or_die(FarPtr name, std::uint16_t handle, std::uint32_t pos); // 1104:106B
@@ -180,8 +151,6 @@ public:
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
 
     // ---- palette: 10D7 (DAC), 1104 (shadow DS:19E8), 12AF (ramps CS:00A0) ----
-    void vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count);             // 10D7:0008
-    void pal_scale(FarPtr src, FarPtr dst, std::uint16_t count, std::uint16_t factor);      // 10D7:002B
     void pal_set(FarPtr rgb, std::uint16_t start, std::uint16_t count);                     // 1104:08D1
     void pal_load(FarPtr p);                                                                // 1104:090E
     void pal_ramp_build(std::uint16_t ramp, std::uint16_t start, std::uint16_t n);          // 12AF:01A0
@@ -287,7 +256,6 @@ public:
 
     // ---- hardware waits: the platform (core::Machine) lets virtual time pass; the
     // differential tests install the same stubs on both sides ----
-    std::array<std::uint8_t, 768> dac{}; // VGA DAC (6-bit RGB), written through ports 3C8h/3C9h
     core::VirtualPit* pit = nullptr;   // timer core 29C8 (set by the runner; tests: none)
     std::function<bool()> hw_vga_present;          // 2B72:02AC vga_detect
     std::function<std::uint16_t()> hw_set_mode13;  // 2B72:020E (returns the old mode)

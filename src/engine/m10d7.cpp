@@ -21,9 +21,9 @@ FarPtr add_normalized(FarPtr base, std::uint32_t off)
 
 } // namespace
 
-// orig: XP01 10D7:0147 reloc_offset_list – 0-terminated uint32 offsets relative to the table
+// orig: XP01 10D7:0147 / XP00 11E8:0143 reloc_offset_list – 0-terminated uint32 offsets relative to the table
 // itself become far pointers; returns their number.
-std::uint16_t Xp01::reloc_offset_list(FarPtr table)
+std::uint16_t Program::reloc_offset_list(FarPtr table)
 {
     std::uint16_t n = 0;
     FarPtr di = table;
@@ -38,15 +38,15 @@ std::uint16_t Xp01::reloc_offset_list(FarPtr table)
 }
 
 // orig: XP01 10D7:018C reloc_offsets
-void Xp01::reloc_offsets(FarPtr base, FarPtr table, std::uint16_t n)
+void Program::reloc_offsets(FarPtr base, FarPtr table, std::uint16_t n)
 {
     FarPtr di = table;
     for (; n; --n, di = di + 4)
         setptr(di, 0, add_normalized(base, d(di)));
 }
 
-// orig: XP01 10D7:01C9 reloc_offsets_nz – like reloc_offsets, a 0 offset stays a NULL pointer.
-void Xp01::reloc_offsets_nz(FarPtr base, FarPtr table, std::uint16_t n)
+// orig: XP01 10D7:01C9 / XP00 11E8:01C5 reloc_offsets_nz – like reloc_offsets, a 0 offset stays a NULL pointer.
+void Program::reloc_offsets_nz(FarPtr base, FarPtr table, std::uint16_t n)
 {
     FarPtr di = table;
     for (; n; --n, di = di + 4) {
@@ -56,20 +56,20 @@ void Xp01::reloc_offsets_nz(FarPtr base, FarPtr table, std::uint16_t n)
 }
 
 // orig: XP01 10D7:020D ptr_normalize
-FarPtr Xp01::ptr_normalize(FarPtr p)
+FarPtr Program::ptr_normalize(FarPtr p)
 {
     return {static_cast<std::uint16_t>(p.off & 0xF), static_cast<std::uint16_t>(p.seg + (p.off >> 4))};
 }
 
-// orig: XP01 10D7:0220 ptr_add
-FarPtr Xp01::ptr_add(FarPtr p, std::uint32_t off)
+// orig: XP01 10D7:0220 / XP00 11E8:021C ptr_add
+FarPtr Program::ptr_add(FarPtr p, std::uint32_t off)
 {
     return add_normalized(p, off);
 }
 
-// orig: XP01 10D7:0243 mem_copy_huge – both pointers normalised; 32 KiB chunks (bit 31 of n
+// orig: XP01 10D7:0243 / XP00 11E8:023F mem_copy_huge – both pointers normalised; 32 KiB chunks (bit 31 of n
 // is dropped by "shl bx,1; rcl cx,1; shr bx,1").
-void Xp01::mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n)
+void Program::mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n)
 {
     FarPtr s = ptr_normalize(src), t = ptr_normalize(dst);
     std::uint16_t lo = static_cast<std::uint16_t>(n);
@@ -94,9 +94,9 @@ void Xp01::mem_copy_huge(FarPtr src, FarPtr dst, std::uint32_t n)
         mem.b(t.linear() + lo - 1) = mem.b(s.linear() + lo - 1);
 }
 
-// orig: XP01 10D7:0008 vga_set_palette(rgb, start, count) – port 3C8h = start, then 3·count
+// orig: XP01 10D7:0008 / XP00 11E8:0004 vga_set_palette(rgb, start, count) – port 3C8h = start, then 3·count
 // bytes to 3C9h (the DAC keeps 6 bits and wraps after entry 255).
-void Xp01::vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count)
+void Program::vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count)
 {
     std::uint16_t cx = static_cast<std::uint16_t>(count * 3);
     unsigned idx = (start & 0xFF) * 3u;
@@ -106,10 +106,10 @@ void Xp01::vga_set_palette(FarPtr rgb, std::uint16_t start, std::uint16_t count)
     }
 }
 
-// orig: XP01 10D7:002B pal_scale(src, dst, count, factor) – v·f/256 rounded over bit 7,
+// orig: XP01 10D7:002B / XP00 11E8:0027 pal_scale(src, dst, count, factor) – v·f/256 rounded over bit 7,
 // at most 63; a product above 0xFFFF gives 63; f = 0 clears. A count of 0 runs the
 // "dec cx / jne" loop 65536 times as in the original.
-void Xp01::pal_scale(FarPtr src, FarPtr dst, std::uint16_t count, std::uint16_t factor)
+void Program::pal_scale(FarPtr src, FarPtr dst, std::uint16_t count, std::uint16_t factor)
 {
     std::uint16_t cx = static_cast<std::uint16_t>(count * 3);
     if (factor == 0) {

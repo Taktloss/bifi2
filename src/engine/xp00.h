@@ -14,19 +14,18 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
+#include "engine/program.h"
 
 namespace bifi::engine {
 
-using core::FarPtr;
-
-class Xp00 {
+class Xp00 : public Program {
 public:
     Xp00(core::DosMemory& mem, core::Dos* dos = nullptr);
 
-    core::DosMemory& mem;
     core::Dos* dos;   // file services (nullptr in pure memory tests)
     core::Segment ds; // DGROUP (Ghidra 1DD7)
     core::Heap heap;  // 1D4F (= XP01 307D, other DGROUP offsets; core/heap.h)
+    // Address-free functions shared with XP01 (11E8, 1D47, 1D22, 1076:0907): engine/program.h.
 
     // ---- 1D4F: memory manager (core::Heap) ----
     FarPtr mem_alloc(std::uint16_t paras) { return heap.alloc(paras); }                 // 1D4F:0750

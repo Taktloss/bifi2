@@ -15,7 +15,7 @@ constexpr std::uint16_t kNullPtr = 0x04C2;   // DS:04C2 "NULLPTR"
 const FarPtr kPathBuf{0x0200, core::kScratchSeg};  // fgroup_open: path (bp-66h, 51h bytes)
 const FarPtr kHdr8{0x0260, core::kScratchSeg};     // fgroup_open: 8-byte entry header (bp-16h)
 
-FarPtr advance(FarPtr p, std::uint32_t n) { return Xp01::ptr_add(p, n); }
+FarPtr advance(FarPtr p, std::uint32_t n) { return Program::ptr_add(p, n); }
 } // namespace
 
 // orig: XP01 10D7:0073 file_read_huge(handle, buf, n) – chunks of at most 7E00h bytes, the
@@ -595,9 +595,9 @@ namespace {
 const FarPtr kSysFi{0x0E00, core::kScratchSeg}; // sys_init: fileinfo bp-72h (path 50h, +51…+5C)
 } // namespace
 
-// orig: XP01 1104:097A ptrlist_append(list, value) – stores `value` in the first null entry
+// orig: XP01 1104:097A / XP00 1076:0907 ptrlist_append(list, value) – stores `value` in the first null entry
 // of the far-pointer list (4-byte entries); returns its index.
-std::uint16_t Xp01::ptrlist_append(FarPtr list, std::uint32_t value)
+std::uint16_t Program::ptrlist_append(FarPtr list, std::uint32_t value)
 {
     std::uint16_t cx = 0;
     FarPtr p = list;

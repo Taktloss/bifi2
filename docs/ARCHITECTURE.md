@@ -124,13 +124,16 @@ src/
   engine/             19B6 Raum/Verben, 180C Dialog, 15DC Wege, 1751 Inventar/Leiste, 1FE3 globale Aktionen,
                       1EE6 Spielstand, 1C5E Optionen, 2819 Eingabe, 1F48 Animation, 1284 Rolltext, …
   rooms/              ein Modul je Raummodul des Originals (room_20BC.cpp …), Raumtabelle 3181:0007
-  intro/              XP00 (Intro, Hauptmenü, Jukebox)
+  engine/program.h    Basis von Xp01/Xp00: Speicherzugriff, DAC, Funktionen ohne Datenadressen
+  engine/xp00*        XP00 (Intro, Hauptmenü, Jukebox), Klasse Xp00 mit eigenem DOS-Abbild
 third_party/nuked-opl3/
 tests/                Einheitstests (Formate, Implode, RNG, Zeitgeber, MUS gegen Referenzwerte)
 ```
 - **Ein Programm** `bifi2` enthält XP00 und XP01. Der Ablauf von `BIFI.BAT` (XP00, bei
   Rückgabe 0 weiter mit XP01) wird intern nachgebildet.
-- Portierte Funktionen tragen `// orig: XP01 SSSS:OOOO name`. Unsicheres wird als
+- Portierte Funktionen tragen `// orig: XP01 SSSS:OOOO name`; in beiden Programmen
+  byte-gleiche Funktionen ohne Datenadressen (`engine::Program`) tragen beide Adressen
+  (`// orig: XP01 306F:0000 / XP00 1D47:000A mem_set`). Unsicheres wird als
   `// UNVERIFIED:` markiert.
 - **Raummodule** werden direkt aus den Listings übertragen, Funktion für Funktion. Die
   Raumbeschreibung (Vorlage `docs/modules/rooms/room04.md`) entsteht dabei.
