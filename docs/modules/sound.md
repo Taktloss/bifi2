@@ -199,7 +199,9 @@ MUS vollständig portiert (`src/engine/psm_mus.cpp`, `src/engine/m2975.cpp`), Te
 - Frontend: SDL3-Audiostrom 49 716 Hz Stereo, SDL setzt auf die Geräterate um. Bildtakt und
   Gerätetakt laufen auseinander; die Abspielgeschwindigkeit folgt dem Füllstand (Ziel 50 ms)
   in ±0,5 %, bei mehr als 300 ms Rückstau wird verworfen.
-- Lautstärke/Mischung mit Samples: offen (Schritt 5).
+- Digitale Ausgabe (DMA-Modul 3 auf der nachgebildeten SB16): die Blöcke, die die Karte per
+  DMA holt, werden mit ihrer Startzeit zur FM-Ausgabe gemischt (`core::PcmOut`, Einzelheiten
+  in [pchw.md](pchw.md#einbindung-ins-spiel)).
 
 ## Dienstkette `2975:0006` (Nachrichten zwischen den Modulen)
 Jedes Modul trägt sich mit BX = 0 (ES:DI = eigener Knoten, DX = Handler) ein; andere

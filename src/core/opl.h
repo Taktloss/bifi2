@@ -26,6 +26,8 @@ public:
     // Appends the stereo samples (interleaved int16) up to tick `tick` to `out`.
     void render_until(std::uint64_t tick, std::vector<std::int16_t>& out);
     void reset();
+    // Samples generated so far (after render_until: all of them handed out).
+    std::uint64_t samples() const { return samples_; }
 
 private:
     struct Chip;

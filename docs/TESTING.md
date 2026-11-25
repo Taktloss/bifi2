@@ -63,7 +63,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room20_vs_original.py` | `2523:0009…00AF`, `01DA` | `engine/m2523.cpp` | Raum 20 über `roomtest.py`: Aktionen, Rückruf, Dialogereignisse; 903 Fälle, 0 Abweichungen. Abdeckung: alles außer `room20_main` |
 | `test_room21_vs_original.py` | `254F:0005`, `0059`, `0146` | `engine/m254f.cpp` | Raum 21 über `roomtest.py`; 303 Fälle, 0 Abweichungen. Abdeckung: alles außer `room21_main` |
 | `test_room23_vs_original.py` | `25A5:0006`, `0055`, `0254` | `engine/m25a5.cpp` | Raum 23: Aktionen, Dialogereignisse; 306 Fälle, 0 Abweichungen. Abdeckung: alles außer `room23_main` (Schleife, nur Engine-Lauf) |
-| `tests/test_pchw.cpp`, `tests/re/pchw.py` | – | `core/pchw.cpp` | Nachgebildete Soundhardware (PIC, DMA, PIT 2, SB16) in C++ und Python mit denselben Fällen ([pchw.md](modules/pchw.md)) |
+| `tests/test_pchw.cpp`, `tests/re/pchw.py` | – | `core/pchw.cpp`, `core/pcm.cpp` | Nachgebildete Soundhardware (PIC, DMA, PIT 2, SB16) in C++ und Python mit denselben Fällen; Mischen der Kartenblöcke in die Tonausgabe (`PcmOut`) ([pchw.md](modules/pchw.md)) |
 | `roomtest.py` | – | – | Gemeinsamer Rahmen der Raumtests ab Raum 20: Raum laden, Zeiger setzen, zufällige Variablen, Aktionen/Dialog-/ANI-Ereignisse |
 | `test_room24_vs_original.py` | `25EB:000F…008A`, `0226`, `0243` | `engine/m25eb.cpp` | Raum 24: Aktionen, Dialog- und ANI-Ereignisse; 305 Fälle, 0 Abweichungen. Abdeckung: alles außer `room24_main` (Schleife, nur Engine-Lauf) |
 | `test_room01_vs_original.py` | `207A:0008`, `01AA` | `engine/m207a.cpp` | Raum 1 über `roomtest.py` (Rückruf per `extra`); 406 Fälle, 0 Abweichungen, vollständige Abdeckung; `room01_main` ungetestet |

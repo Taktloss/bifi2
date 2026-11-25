@@ -3,23 +3,67 @@
 #include "core/machine.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace bifi::core {
 
+void Machine::enable_hw()
+{
+    hw_on_ = true;
+    // SB16 mixer voice volume (5 bit, 2 dB steps below 1Fh) as the gain of the digital output.
+    // UNVERIFIED: full scale of the 8-bit DAC = full scale of the FM output; master volume and
+    // tone control (30h/31h, 44h–47h) are not applied.
+    hw.sb.on_output = [this](std::uint64_t tick, const std::uint8_t* data, unsigned n, unsigned ch, unsigned rate) {
+        if (!audio_on_)
+            return;
+        auto gain = [&](std::uint8_t reg) {
+            return std::pow(10.0f, static_cast<float>((static_cast<int>(hw.sb.mixer[reg] >> 3) - 31) * 2) / 20.0f);
+        };
+        pcm_.block(tick, data, n, ch, rate, gain(0x32), gain(0x33));
+    };
+}
+
+// Interrupts of the card that are due: the main program runs with IF set.
+void Machine::hw_events()
+{
+    const std::uint64_t now = pit.elapsed();
+    if (hw.sb.next_event() <= now) {
+        hw.pic.set_if(true);
+        hw.sb.run_until(now);
+    }
+}
+
 void Machine::advance(std::uint64_t pit_ticks)
 {
-    while (pit_ticks) {
+    for (;;) {
+        if (hw_on_)
+            hw_events();
         // Frame boundaries lie exactly at n * kPitHz / frame_rate (no drift).
         const std::uint64_t boundary = (frame_number_ + 1) * kPitHz / frame_rate_;
         const std::uint64_t now = pit.elapsed();
-        std::uint64_t step = std::min(pit_ticks, boundary - now);
-        pit.advance(step);
-        pit_ticks -= step;
-        if (pit.elapsed() < boundary)
-            break;
+        if (now < boundary) {
+            if (pit_ticks == 0)
+                break;
+            std::uint64_t step = std::min(pit_ticks, boundary - now);
+            if (hw_on_) { // stop at the next block end of the card (its IRQ at the exact time)
+                const std::uint64_t ev = hw.sb.next_event();
+                if (ev > now)
+                    step = std::min(step, ev - now);
+            }
+            // A driver callback inside may itself let time pass (busy wait for the card's
+            // IRQ in a timer callback): then the time can lie beyond the boundary afterwards.
+            pit.advance(step);
+            pit_ticks -= step;
+            continue;
+        }
         // Frame boundary: publish and wait until the platform grants the next period.
-        if (audio_on_)
+        if (audio_on_) {
+            const std::size_t from = audio_render_.size();
             opl.render_until(boundary, audio_render_);
+            const std::size_t pairs = (audio_render_.size() - from) / 2;
+            pcm_.mix(opl.samples() - pairs, OplOut::kRate,
+                     std::span<std::int16_t>(audio_render_.data() + from, pairs * 2));
+        }
         std::unique_lock lock(mu_);
         if (audio_on_) {
             // At most 1 s pending (nobody takes it, e.g. headless): drop the oldest.
@@ -43,7 +87,7 @@ void Machine::advance(std::uint64_t pit_ticks)
 void Machine::present()
 {
     const std::uint64_t boundary = (frame_number_ + 1) * kPitHz / frame_rate_;
-    advance(boundary - pit.elapsed());
+    advance(boundary > pit.elapsed() ? boundary - pit.elapsed() : 0); // 0: boundary already passed
 }
 
 void Machine::publish_locked()

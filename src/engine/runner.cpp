@@ -107,7 +107,7 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     dos_startup(m.mem);
     // PSMCFG4.DAT is written by the sound setup (PSMCFG4.EXE), it is not in BIFI.PAK. sys_init
     // only compares the first 16h bytes with DS:04A2; the rest is the card configuration
-    // (here the values seen with a SB16, unused while sound is not ported).
+    // (here the values seen with a SB16 stereo: music 388h, digital 220h, card type 4).
     if (!vfs.exists("PSMCFG4.DAT")) {
         std::vector<std::uint8_t> cfg(0x24, 0);
         const std::uint16_t ds = core::ghidra_seg(0x350A);
@@ -125,6 +125,10 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     x.pit = &m.pit;
     x.hw_card_detect = [&opt]() -> std::uint16_t { return opt.sound ? 0 : 0xFFFF; };
     x.hw_opl_write = [&m](std::uint16_t port, std::uint8_t reg, std::uint8_t val) { m.opl_write(port, reg, val); };
+    if (opt.sound) { // emulated SB16 (220h, IRQ 7, DMA 1) for the digital output (DMA module 3)
+        m.enable_hw();
+        x.attach_pchw(&m.hw);
+    }
     x.mouse.present = true;
     x.lenient_unported = opt.lenient;
     x.on_unported = opt.on_unported;

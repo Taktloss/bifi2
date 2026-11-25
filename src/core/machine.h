@@ -15,6 +15,8 @@
 #include "core/dosmem.h"
 #include "core/rng.h"
 #include "core/opl.h"
+#include "core/pchw.h"
+#include "core/pcm.h"
 #include "core/vtime.h"
 
 namespace bifi::core {
@@ -46,6 +48,10 @@ public:
     std::array<std::uint8_t, 256 * 3> dac{};
     VirtualPit pit;
     OplOut opl; // FM chip (written by the sound driver through Xp01::hw_opl_write)
+    // Emulated sound card hardware (PIC, DMA, PIT 2, SB16); active after enable_hw(). Its
+    // interrupts run on the logic thread at their virtual time (inside advance()).
+    PcHw hw{mem};
+    void enable_hw();
     GameRng rng;
 
     // Let virtual time pass. Each crossed frame boundary publishes the VGA/DAC state and waits
@@ -83,6 +89,7 @@ public:
 
 private:
     void publish_locked();
+    void hw_events();
 
     const unsigned frame_rate_;
     std::uint32_t cpu_cost_ = 2386; // default: one IRQ period per busy-wait iteration
@@ -96,6 +103,8 @@ private:
     bool quit_ = false;
     std::deque<InputEvent> input_;
     bool audio_on_ = false;
+    bool hw_on_ = false;
+    PcmOut pcm_; // logic thread
     std::vector<std::int16_t> audio_render_; // logic thread
     std::vector<std::int16_t> audio_;        // published, guarded by mu_
 };

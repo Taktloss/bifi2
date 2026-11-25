@@ -40,6 +40,7 @@ add_library(bifi_core STATIC
   src/core/rng.cpp
   src/core/machine.cpp
   src/core/opl.cpp
+  src/core/pcm.cpp
   src/core/pchw.cpp
 )
 target_include_directories(bifi_core PUBLIC src)

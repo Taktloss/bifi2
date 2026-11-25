@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/pchw.h"
+#include "core/pcm.h"
 #include "core/vtime.h"
 #include "test.h"
 
@@ -108,4 +109,31 @@ TEST("pit channel 2 one-shot delay counts one tick per read")
     while (hw.in(0x42) != 0)
         ++reads;
     CHECK_EQ(reads, 0xC700u); // the high byte reaches 0 after C701h ticks
+}
+
+TEST("pcm output: blocks at their PIT time, stereo, gain, linear between frames, silence after")
+{
+    PcmOut pcm;
+    // 4 stereo frames at 1000 Hz from tick 1193182 (1 s): left 80h+40h, right 80h−40h
+    const std::uint8_t a[8] = {0xC0, 0x40, 0xC0, 0x40, 0xC0, 0x40, 0xC0, 0x40};
+    pcm.block(kPitHz, a, 8, 2, 1000, 1.0f, 0.5f);
+    // output at 2000 Hz: sample 2000 = 1 s; block covers samples 2000…2007
+    std::vector<std::int16_t> buf(2 * 12, 0);
+    pcm.mix(1996, 2000, buf);
+    CHECK_EQ(buf[0], 0);                      // before the block
+    CHECK_EQ(buf[2 * 4], 0x40 * 256);         // first frame, left
+    CHECK_EQ(buf[2 * 4 + 1], -0x40 * 128);    // right with gain 0.5
+    CHECK_EQ(buf[2 * 11], 0x40 * 256);        // last frame, held (the next block is not known yet)
+    std::vector<std::int16_t> after(2 * 4, 0);
+    pcm.mix(2009, 2000, after);
+    CHECK_EQ(after[0], 0);                    // the card stopped
+    // a following block continues it: linear between the last frame and the next one
+    const std::uint8_t m[2] = {0x80, 0x80};
+    PcmOut p2;
+    p2.block(0, a, 2, 1, 1000, 1.0f, 1.0f);   // mono C0h, 40h
+    p2.block(kPitHz * 2 / 1000 + 1, m, 2, 1, 1000, 1.0f, 1.0f);
+    std::vector<std::int16_t> lin(2 * 2, 0);
+    p2.mix(1, 2000, lin);                     // t = 0.5 ms: halfway between C0h and 40h
+    CHECK_EQ(lin[0], 0);
+    CHECK_EQ(lin[1], 0);
 }

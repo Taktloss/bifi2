@@ -43,7 +43,7 @@ Port: `Xp01::sys_init` (`src/engine/m1104.cpp`). Aufrufer: `xp01_main` (`1060:00
 | Video-BIOS (VGA-Test, Modus setzen) | Haken `hw_vga_present`, `hw_set_mode13` (Standard: VGA da, alter Modus 3) |
 | Kartenerkennung (DTC-Modul, `2975:0343`) | Haken `hw_card_detect`; Runner: Karte vorhanden, mit `--no-sound` keine. Das DTC-Modul wird wie im Original geladen und freigegeben (Heap gleich), aber nicht ausgeführt |
 | Musikmodul (MUS) | wie im Original geladen und eingebunden (`psm_mus_init`), läuft portiert |
-| DMA-Modul (Samples) | **vorläufige Abweichung**: noch nicht portiert, `DS:1D1A = 1` wird übergangen (`DS:02B0` bleibt 0, wie eine Konfiguration ohne Digitalausgabe) |
+| DMA-Modul (Samples) | portiert wie im Original (Kartentyp → Modul, `psm_dma_init`, Einsprünge 24/22, `DS:02B0 = 1`). **Abweichung:** Nur Modul 3 (Kartentyp 4, SB 16 stereo) ist portiert und braucht die nachgebildete Karte (Runner mit Ton). Bei anderen Kartentypen oder ohne Karte verhält sich der Port wie eine Konfiguration ohne Digitalausgabe (`DS:02B0` bleibt 0). |
 | INT-8-Timer | `core::VirtualPit` (`pit`), Zähler direkt im DOS-Speicher bei `DS:1CE8` |
 | Fileinfo `bp−72h` auf dem Stapel | Scratch `9F00:0E00` |
 

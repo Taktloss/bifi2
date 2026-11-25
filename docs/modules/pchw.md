@@ -43,9 +43,42 @@ Mit diesem Modell liefert die Initialisierung des Originals im Emulator dieselbe
   IRQ ausgelöst. Fehlen DMA-Daten (Kanal maskiert), bleibt die Karte stehen (kein IRQ mehr).
   Zeit: `Sb16::set_now` vor Portzugriffen, `run_until` bis zur nächsten Grenze.
 
+## Einbindung ins Spiel
+- `core::Machine` besitzt die Hardware (`Machine::hw`). `Machine::enable_hw()` schaltet sie ein,
+  der Runner tut das bei Ton (`Xp01::attach_pchw`). Die Karte ist fest auf 220h, IRQ 7, DMA 1
+  eingestellt, wie die DOSBox-Messung. `sys_init` übergibt immer DMA 1, der Port kommt aus
+  `PSMCFG4.DAT`.
+- **Zeit:** `Machine::advance` hält an jedem Blockende der Karte (`Sb16::next_event`) an und
+  stellt dort den IRQ zu. Der Handler (`DMA3 0A49`) läuft damit im Logik-Thread zur exakten
+  virtuellen Zeit. Die Timer-IRQs (`VirtualPit`) dazwischen laufen wie bisher. Portzugriffe der
+  Treiber setzen die Zeit der Karte auf `pit.elapsed()`.
+  **Annahme:** Das Hauptprogramm läuft mit gesetztem IF. Vor dem Zustellen wird IF gesetzt,
+  auch wenn ein Treiber es (wie das Original in Fehlerpfaden) gelöscht zurückgelassen hat.
+- Lässt ein Treiberaufruf innerhalb eines Timer-Rückrufs selbst Zeit vergehen (Warten auf den
+  Karten-IRQ, `DMA3 2A88`), kann die Zeit danach hinter der Bildgrenze liegen.
+  `Machine::advance` holt die Bildgrenzen dann nach.
+- **Tonausgabe** (`core::PcmOut`, keine Originalfunktion):
+  - Jeder geholte Block (8 Bit vorzeichenlos, mono oder stereo links/rechts) wird mit seiner
+    Startzeit gespeichert.
+  - An jeder Bildgrenze wird er linear auf die Ausgaberate der FM-Ausgabe (49 716 Hz)
+    umgesetzt und zu ihr addiert, Wert = (s − 80h) · 256 · Verstärkung.
+  - Ist der Folgeblock noch nicht geholt, wird der letzte Wert gehalten. Nach dem letzten
+    Block (Karte steht) ist Stille.
+  - Verstärkung links/rechts aus den Mixer-Registern 32h/33h (Voice, 5 Bit, 2 dB je Stufe
+    unter 1Fh). Das Original setzt D0h, also −10 dB; FM (34h/35h = F8h) bleibt bei 0 dB.
+  - **UNVERIFIED:** Vollausschlag des 8-Bit-DAC = Vollausschlag der FM-Ausgabe. Master
+    (30h/31h) und Klangregelung (44h–47h: Höhen/Bässe) werden nicht angewendet.
+  - Zuordnung erster Wert = links nach der SB16-Konvention; welcher Mischkanal (`CS:1420`
+    oder `1422`) im Original links lag, ist UNVERIFIED.
+  - Getestet in `tests/test_pchw.cpp` (Zeitlage, Stereo, Verstärkung, Interpolation, Stille).
+
 ## Prüfstand
 `Xp01Diff.enable_pchw()` leitet die Ports der Geräte an das Python-Modell, nimmt
 Unterbrechungen über einen globalen Befehls-Hook an (langsam, daher nur auf Wunsch) und
 lässt den BIOS-Tick `0040:006C` bei jedem 16. Lesezugriff um 1 weiterlaufen (Warteschleifen
 der IRQ-Suche; der Port lässt stattdessen virtuelle Zeit vergehen). Ohne `enable_pchw()`
 bleibt das bisherige Verhalten (MUS-Prüfstand: feste PIT-Messung).
+Testschritt `HWTIME:0000` (Takte lo, hi): Gerätezeit vorstellen; an jedem Blockende den
+nächsten Block holen und den IRQ auf oberster Ebene zustellen (Prüfstand: `_deliver_irqs`,
+Port: `Sb16::run_until` mit gesetztem IF). `Xp01Diff.skip_extra` nimmt weitere Speicherbereiche
+vom Vergleich aus (z. B. den Modulstapel des IRQ-Handlers).

@@ -14,9 +14,11 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
      `3031:1FF8`, weil diese Stelle im Heap-Modell des Ports liegt. Nur der Zeigerwert ist
      anders.
 3. Haken: Kartenerkennung (`--no-sound` = keine Karte), OPL-Schreibzugriffe an `Machine::opl_write`.
+   Mit Ton: nachgebildete SB16 (`Machine::hw`, Port 220h, IRQ 7, DMA 1) an `Xp01::attach_pchw`,
+   ihre IRQs laufen in `Machine::advance` zur virtuellen Zeit ([pchw.md](pchw.md#einbindung-ins-spiel)).
    `PSMCFG4.DAT` anlegen, falls sie im Nutzerordner fehlt. Sie stammt vom Sound-Setup und
    steht nicht in BIFI.PAK. Inhalt: die 16h Byte von `DS:04A2`, dann die Kartenwerte einer
-   SB16.
+   SB16 stereo (Musik 388h, digital 220h, Kartentyp 4).
 4. `sys_init`, dann der portierte Anfang von `xp01_main`:
    - `game_init_resources`, `panels_load`.
    - Speicherprobe `xalloc`/`mem_free2`.

@@ -711,10 +711,25 @@ void Xp01::sys_init()
                 fatal_exit(0x075E);
             ds.set16(0x2AC, 1);
         }
-        if (ds.u16(0x1D1A) == 1) {
-            // 1104:0296: DMA module by card type DS:1D22 (jump table 1104:0612), 2975:0469 init,
-            // 2975:0454/044A, DS:02B0 = 1. Not ported yet (sound plan step 5): DEVIATION – the
-            // port behaves as if digital output were switched off in the configuration.
+        if (ds.u16(0x1D1A) == 1) { // digital output: DMA module by card type (jump table 1104:0612)
+            std::uint16_t module = 0;
+            switch (ds.u16(0x1D22)) {
+            case 0: case 5: module = 1; break; // SB 1.x, compatible
+            case 1: case 2: module = 4; break; // SB 2.0, SB Pro
+            case 3: module = 2; break;         // SB 16 mono
+            case 4: module = 3; break;         // SB 16 stereo
+            default: fatal_exit(0x070A);
+            }
+            // DEVIATION: only module 3 (SB 16 stereo) is ported and needs the emulated card
+            // (runner: sound on); otherwise as if digital output were off in the configuration.
+            if (module == 3 && pchw) {
+                if (psm_dma_init(res_load_from_group(back, module), ds.u16(0x1D1C), 7, 1, 6) == 0)
+                    fatal_exit(0x07DC);
+                if (ds.u16(0x1D22) == 0)
+                    snd_stub(0x0454, {0x46}); // DMA entry 24: quality 70 %
+                snd_stub(0x044A, {0x50});     // DMA entry 22: sound volume
+                ds.set16(0x2B0, 1);
+            }
         }
     }
     // CMBMOU.DAT: palette, cursor images, font
