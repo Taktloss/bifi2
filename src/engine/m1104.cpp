@@ -574,8 +574,9 @@ void Xp01::snd_stop_music()
     ds.set_ptr(0x2B6, {});
 }
 
-// orig: XP01 1104:080B snd_play_sfx(sfx, arg)
-void Xp01::snd_play_sfx(FarPtr sfx, std::uint16_t arg)
+// orig: XP01 1104:080B snd_play_sfx(sfx, a2, arg) – only the 4th argument word ([bp+0Ch])
+// reaches the driver; the 3rd is ignored.
+void Xp01::snd_play_sfx(FarPtr sfx, std::uint16_t /*a2*/, std::uint16_t arg)
 {
     if (ds.u16(0x2B2) != 0 && ds.u16(0x2B0) != 0 && !sfx.null())
         snd_stub(0x0431, {sfx.off, sfx.seg, arg});

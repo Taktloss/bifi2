@@ -224,7 +224,17 @@ int probe_call(int argc, char** argv)
     // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
     // pass (DS:1CF6 += 1); the retrace wait returns at once.
     x.test_stubs = true;
-    x.hw_watchdog = [&x] { x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1)); };
+    // Click countdown (scratch 9F00:0F18, also in xp01diff.py): when not 0, each watchdog call
+    // decrements it; reaching 0 sets the left-press bit in DS:0474 (as the mouse callback does).
+    x.hw_watchdog = [&x] {
+        x.ds.set16(0x1CF6, static_cast<std::uint16_t>(x.ds.u16(0x1CF6) + 1));
+        const bifi::core::FarPtr click{0x0F18, bifi::core::kScratchSeg};
+        if (const std::uint16_t n = x.w(click); n != 0) {
+            x.setw(click, 0, static_cast<std::uint16_t>(n - 1));
+            if (n == 1)
+                x.ds.set16(0x0474, static_cast<std::uint16_t>(x.ds.u16(0x0474) | 0x10));
+        }
+    };
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
         std::vector<std::uint16_t> args;

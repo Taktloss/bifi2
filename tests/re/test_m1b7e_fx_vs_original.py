@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Differenztest XP01 1B7E (Übergang, Vorhang, Bänder, Grafikzustand) auf dem ganzen Speicher
+"""Differenztest XP01 1B7E (Übergang, Vorhang, Bänder, Abblenden, Grafikzustand) auf dem ganzen Speicher
 samt DAC. Wartestellen über die Stubs des Prüfstands (Watchdog: DS:1CF6 += 1)."""
 import random
 import sys
@@ -32,6 +32,7 @@ def main():
         d.check_seq(setup() + [("1B7E:039F", [], 0)], "curtain %d" % k)
         d.check_seq(setup() + [("1B7E:0C80", [], 0)], "bands_in %d" % k)
         d.check_seq(setup() + [("1B7E:0D39", [], 0)], "bands_out %d" % k)
+        d.check_seq(setup() + [("1B7E:0A70", [], 0)], "palette_fade_out %d" % k)
         d.check_seq(setup() + [("1B7E:00F0", [0, sv], 0), ("1B7E:053C", [], 0), ("2B72:0224", [0, 0], 0),
                                ("1B7E:013B", [0, sv], 0)], "state %d" % k)
     sys.exit(d.report())

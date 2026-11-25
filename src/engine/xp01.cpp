@@ -295,7 +295,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:069C"] = [this, sw](const auto& a) { snd_play_music(fp(a, 0), sw(a, 2)); return 0u; };
     p["1104:0798"] = [this, sw](const auto& a) { snd_fade_music(sw(a, 0)); return 0u; };
     p["1104:07E9"] = [this](const auto&) { snd_stop_music(); return 0u; };
-    p["1104:080B"] = [this](const auto& a) { snd_play_sfx(fp(a, 0), a.at(2)); return 0u; };
+    p["1104:080B"] = [this](const auto& a) { snd_play_sfx(fp(a, 0), a.at(2), a.at(3)); return 0u; };
     p["1104:0837"] = [this](const auto&) { snd_stop_sfx(); return 0u; };
     auto u32 = [](std::uint32_t v) { return v; };
     p["1E17:002D"] = [this, u32](const auto& a) { return u32(text_expand(fp(a, 0), fp(a, 2), fp(a, 4), a.at(6))); };
@@ -457,6 +457,8 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2746:01FE"] = [this](const auto&) { maze_init(); return 0u; };
     p["2746:0226"] = [this](const auto&) { maze_room_main(); return 0u; };
     p["2746:02DE"] = [this](const auto& a) { room79_dialog_event(a.at(0), a.at(1)); return 0u; };
+    p["1B7E:0A70"] = [this](const auto&) { palette_fade_out(); return 0u; };
+    p["1D84:0008"] = [this](const auto&) { outro_play(); return 0u; };
     p["2776:0002"] = [this](const auto&) { return static_cast<std::uint32_t>(room41_act(0x0002)); };
     p["2776:0012"] = [this](const auto&) { return static_cast<std::uint32_t>(room41_act(0x0012)); };
     p["2776:0022"] = [this](const auto&) { room41_main(); return 0u; };

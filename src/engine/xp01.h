@@ -193,6 +193,8 @@ public:
 
     // ---- 1B7E: screen output and effects (engine buffer *DS:1D24, screen *DS:02C4) ----
     void screen_present();                                                                  // 1B7E:000E
+    void palette_fade_out();                                                                // 1B7E:0A70
+    void outro_play();                                                                      // 1D84:0008
     void gfx_state_save(FarPtr buf);                                                        // 1B7E:00F0
     void gfx_state_restore(FarPtr buf);                                                     // 1B7E:013B
     void draw_frame_bars(FarPtr img, std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h,
@@ -646,7 +648,7 @@ public:
     void snd_play_music(FarPtr song, std::int16_t mode);                  // 1104:069C
     void snd_fade_music(std::int16_t speed);                              // 1104:0798
     void snd_stop_music();                                                // 1104:07E9
-    void snd_play_sfx(FarPtr sfx, std::uint16_t arg);                     // 1104:080B
+    void snd_play_sfx(FarPtr sfx, std::uint16_t a2, std::uint16_t arg);   // 1104:080B (a2 unused)
     void snd_stop_sfx();                                                  // 1104:0837
     // Driver stub 2975:<off> (sound driver modules from PSMDRV.DAT; port: platform sound).
     // Without a loaded module every stub jumps to 2975:0110 "xor ax,ax; cdq; retf" (DX:AX 0).

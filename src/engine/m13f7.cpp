@@ -1198,7 +1198,7 @@ void Xp01::actor_sync_step(FarPtr spr)
 // orig: XP01 19B6:184D sfx_play_id(id) – sound DS:1F4A[id] (far pointers).
 void Xp01::sfx_play_id(std::uint16_t id)
 {
-    snd_play_sfx(ds.ptr(static_cast<std::uint16_t>(0x1F4A + (id << 2))), 0);
+    snd_play_sfx(ds.ptr(static_cast<std::uint16_t>(0x1F4A + (id << 2))), 0, 0);
 }
 
 // orig: XP01 303D:0024 rnd_range(lo, hi) – state at 303D:0002 (core::GameRng arithmetic).

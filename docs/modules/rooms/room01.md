@@ -17,7 +17,10 @@ Dialogbaums; danach geht es in den Raum aus der Tabelle `DS:182C + 2·Eingang`.
 5. Sonst Spielende: Sequenzen wie in 2., `panel_hide(1)`, `snd_fade_music(0x7D0)`, 200 Ticks
    (`1CF6 < 0xC8`) `game_frame`, `snd_stop_music`, `room_unload`, Treibereinsprung `2975:044A`
    mit 0x50 (DMA-Einsprung 22, Geräuschlautstärke, [../sound.md](../sound.md)), dann der
-   Abspann `1D84:0008` (noch nicht portiert; der Port ruft ihn über `far_call` auf).
+   Abspann `1D84:0008` ([../outro.md](../outro.md)). Eingang 6 ist der einzige mit
+   `DS:182C[6] = −1`. Die Warteschleife ruft keine Wartefunktion auf; im Port lässt `cpu_spin()`
+   darin virtuelle CPU-Zeit vergehen (sonst stünde die Zeit, weil nach `panel_hide` nichts mehr
+   zu zeichnen ist).
 
 ## Lauf-Rückruf `207A:0008`
 Argument ≠ 0 → 0. Sonst `200A = 0x7F` (Raum verlassen), Rückgabe 1.

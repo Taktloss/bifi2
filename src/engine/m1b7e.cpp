@@ -226,4 +226,22 @@ void Xp01::screen_bands_out()
     mem_set(ds.ptr(0x02C4), 0, 0xA000);
 }
 
+// orig: XP01 1B7E:0A70 palette_fade_out – 32 steps: shadow palette DS:19E8 scaled in place by
+// di/256 (di = 100h, FCh … 84h; the factors multiply up), four blocks of 40h colours each after a
+// retrace; then black with the screen switched off (10D7:02BB/02AB, no effect in the port).
+void Xp01::palette_fade_out()
+{
+    const FarPtr pal{0x19E8, ds.seg()};
+    for (std::int16_t di = 0x100; di > 0x80; di = static_cast<std::int16_t>(di - 4)) {
+        input_get_event();
+        pal_scale(pal, pal, 0x100, static_cast<std::uint16_t>(di));
+        for (std::uint16_t si = 0; si < 0x100; si = static_cast<std::uint16_t>(si + 0x40)) {
+            vga_wait_vretrace();
+            pal_set(pal + static_cast<std::uint16_t>(si * 3), si, 0x40);
+        }
+    }
+    pal_scale(pal, pal, 0x100, 0);
+    pal_set(pal, 0, 0x100);
+}
+
 } // namespace bifi::engine

@@ -39,7 +39,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_m2b72_vs_original.py` | `2B72` | `engine/m2b72.cpp` | Zeichenfläche im Speicher (Zustand CS:02EE), Puffer und A000 |
 | `test_palette_mem_vs_original.py` | `10D7:0008/002B`, `1104:08D1/090E`, `12AF:01A0/01EF` | `engine/m10d7.cpp`, `m1104.cpp`, `m12af.cpp` | Palette im Speicher + DAC (Port-Modell 3C7h–3C9h) |
 | `test_m1de4_vs_original.py` | `1DE4` | `engine/m1de4.cpp` | Bildeffekte (Graustufen, Mosaik, Bänder) |
-| `test_m1b7e_fx_vs_original.py` | `1B7E:00F0…0D39` | `engine/m1b7e.cpp` | Raumübergang, Vorhang, Bänder, Grafikzustand (mit DAC und Warte-Stubs) |
+| `test_m1b7e_fx_vs_original.py` | `1B7E:00F0…0D39` | `engine/m1b7e.cpp` | Raumübergang, Vorhang, Bänder, Abblenden (`0A70`), Grafikzustand (mit DAC und Warte-Stubs) |
 | `test_m2819_vs_original.py` | `2819` | `engine/m2819.cpp` | Eingabe, Mauszeiger, Zonen, Tastatur-IRQ (INT-33h-Modell, BIOS-Stub, IVT) |
 | `test_panel_vs_original.py` | `173C`, `1751`, `2EA0` (Schrift), `12AF:0217` | `engine/m173c.cpp`, `engine/m1751.cpp`, `engine/m2ea0.cpp`, `engine/m12af.cpp` | Leiste, Inventar, Statuszeile, Schrift mit echten Daten |
 | `test_anim_vs_original.py` | `13F7`, `1F48`, `1B73`, `19B6:0004` | `engine/m13f7.cpp`, `engine/m1f48.cpp`, `engine/m19b6.cpp` | Sprite-Animation/ANIS in allen Räumen nach `room_enter` |
@@ -77,6 +77,7 @@ cmake --build build && tests/re/run_all.sh
 | `test_room12_vs_original.py` | `23CD:00FF`, `0172` | `engine/m23cd.cpp` | Raum 12 über `roomtest.py`; 505 Fälle, 0 Abweichungen, `00FF…02B9` vollständig abgedeckt; `room12_main` ungetestet |
 | `test_room41_vs_original.py` | `2776:0002`, `0012`, `01C0` | `engine/m2776.cpp` | Labyrinthzelle 41 (Wächter) über `roomtest.py`; 404 Fälle, 0 Abweichungen; alles außer `room41_main` abgedeckt |
 | `test_room46_vs_original.py` | `27A9:0005`, `004A`, `0192` | `engine/m2776.cpp` | Labyrinthzelle 46 (Gitter) über `roomtest.py`; 301 Fälle, 0 Abweichungen; alles außer `room46_main` abgedeckt |
+| `test_outro_vs_original.py` | `1D84:0008` | `engine/m1d84.cpp` | Abspann mit echten Daten (Raum 1 geladen/entladen, PSMP2L offen); Ende über Druckbit `DS:0474` oder Klick-Countdown `SCRATCH:0F18`; 8 Fälle, 0 Abweichungen; alles außer der unerreichbaren Begrenzung `t > 100h` abgedeckt |
 | `test_room22_vs_original.py` | `256B:000A…0289`, `02A5`, `0379` | `engine/m256b.cpp` | Raum 22 über `roomtest.py`; 503 Fälle, 0 Abweichungen. Abdeckung: alles außer `room22_main` |
 | `test_room25_vs_original.py` | `2624:0007…013C`, `0157`, `0281`, `032D` | `engine/m2624.cpp` | Raum 25 über `roomtest.py`; 504 Fälle, 0 Abweichungen. Abdeckung: alles außer `room25_main` und den Zweigen Typ 8 mit Treffer (`03B5`, `03CC`) und Typ 9 ohne Änderung (`041A`) |
 | `test_room26_vs_original.py` | `267B:0003…006A`, `015B`, `01FE`, `1284:0001…029A` | `engine/m267b.cpp`, `engine/m1284.cpp` | Raum 26 und Rolltext über `roomtest.py` (`roll_build` einmal, Rückruf Phase 0/1, `roll_seek`/`roll_draw`); 402 Fälle, 0 Abweichungen. Abdeckung: alles außer `room26_main`, Pausenmarke `*` und leere Texttabelle |
@@ -108,6 +109,11 @@ Allokator (`core/heap.cpp`, im Emulator eingehängt), Testpuffer liegen getrennt
 `FatalExit`; near-Funktionen (Liste `NEAR`) bekommen eine near-Rücksprungadresse
 `seg:FFFEh`, an der die Emulation anhält. Der Pseudoaufruf `POKE:0000 (seg, off, wert)`
 schreibt zwischen zwei Aufrufen ein Wort in beide Speicher (z. B. Raumnummer). Verglichen wird, ob beide an derselben Stelle abbrechen, und der Speicher bis dahin.
+Warte-Stubs in beiden (gleich in `tests/probe.cpp`): Watchdog `29C8:1965` = `DS:1CF6 += 1`;
+`video_enable/disable` (`10D7:02AB/02BB`) ohne Wirkung. **Klick-Countdown** `SCRATCH:0F18`
+(`xp01diff.CLICK_COUNT`): ungleich 0 → jeder Watchdog-Aufruf zählt herunter, bei 0 wird
+`DS:0474 |= 10h` (Druckbit links, sonst vom Maus-Rückruf) – Eingabe mitten in einer Warteschleife.
+Ein `fatal_exit` innerhalb eines Aufrufs wird als solcher gemeldet (nicht als Befehlsgrenze).
 
 Gefundene und nachgebildete Original-Eigenheiten: Clipping von `sprite_draw_clip` (links/oben
 beschnitten → rechts/unten nicht), `dirty_copy_age` (Flag ≥ 2), `copy_rect_mark` (ohne

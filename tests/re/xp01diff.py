@@ -164,6 +164,7 @@ class Dos:
 SCRATCH = 0x9F00
 MOUSE_HW = 0x0F00  # SCRATCH:0F00 {present, mickeys x, mickeys y, buttons} (see tests/probe.cpp)
 KEY_WORD = 0x0F10  # SCRATCH:0F10 BIOS key word for the INT 9 stub
+CLICK_COUNT = 0x0F18  # SCRATCH:0F18 click countdown of the watchdog stub (see tests/probe.cpp)
 BIOS_INT9 = (0xF000, 0x0100)
 
 
@@ -333,6 +334,9 @@ class Xp01Diff:
         # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
         self.stubs = {}
         self.stub("29C8:1965", self._watchdog)
+        # video_enable/video_disable (INT 10h/12h, BL=36h): screen on/off, no memory effect
+        self.stub("10D7:02AB", lambda: 0)
+        self.stub("10D7:02BB", lambda: 0)
         # BIOS keyboard handler at F000:0100 (the old INT 9 the game chains to).
         self.scancode = 0
         lin = BIOS_INT9[0] * 16 + BIOS_INT9[1]
@@ -376,6 +380,12 @@ class Xp01Diff:
         ds = self.emu.dgroup
         v = struct.unpack("<H", bytes(self.emu.uc.mem_read(ds * 16 + 0x1CF6, 2)))[0]
         self.emu.write(ds, 0x1CF6, struct.pack("<H", (v + 1) & 0xFFFF))
+        n = struct.unpack("<H", self.emu.read(SCRATCH, CLICK_COUNT, 2))[0]
+        if n:  # click countdown: reaching 0 sets the left-press bit DS:0474 |= 10h
+            self.emu.write(SCRATCH, CLICK_COUNT, struct.pack("<H", n - 1))
+            if n == 1:
+                m = struct.unpack("<H", self.emu.read(ds, 0x0474, 2))[0]
+                self.emu.write(ds, 0x0474, struct.pack("<H", m | 0x10))
         return 0
 
     def _in(self, uc, port, size, user):
@@ -469,7 +479,7 @@ class Xp01Diff:
                 ax, dx = 0, 0
             else:
                 ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
-                if not self._returned(self.emu.seg(seg), addr in NEAR):
+                if self.fatal is None and not self._returned(self.emu.seg(seg), addr in NEAR):
                     # instruction limit reached (endless or extremely long loop in the original):
                     # the step is skipped, memory back to the state before it
                     cs, ip = self.emu.uc.reg_read(UC_X86_REG_CS), self.emu.uc.reg_read(UC_X86_REG_IP)

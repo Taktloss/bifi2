@@ -60,13 +60,14 @@ void Xp01::room01_main()
     panel_hide(1);
     snd_fade_music(0x7D0);
     ds.set16(0x1CF6, 0);
-    do
+    do {
         game_frame();
-    while (ds.u16(0x1CF6) < 0xC8);
+        cpu_spin(); // port: virtual CPU time – nothing left to draw, so no retrace wait passes time
+    } while (ds.u16(0x1CF6) < 0xC8);
     snd_stop_music();
     room_unload();
     snd_stub(0x044A, {0x50}); // DMA entry 22: effect volume (docs/modules/sound.md)
-    far_call({0x0008, core::ghidra_seg(0x1D84)}, {}); // closing sequence, not ported yet
+    outro_play();
 }
 
 // orig: XP01 207A:01AA room01_dialog_event(type, a, slot)

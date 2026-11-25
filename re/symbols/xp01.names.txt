@@ -254,7 +254,7 @@
 1104:069C  snd_play_music         void __cdecl16far snd_play_music(void *song, int mode)  # "PLX"-Daten oder Liedstruktur (+10/+14/+34/+38); mode -1 = merken
 1104:0798  snd_fade_music         void __cdecl16far snd_fade_music(int speed)  # <0: warten bis Ende
 1104:07E9  snd_stop_music         void __cdecl16far snd_stop_music(void)
-1104:080B  snd_play_sfx           void __cdecl16far snd_play_sfx(void *sfx, int arg)
+1104:080B  snd_play_sfx           void __cdecl16far snd_play_sfx(void *sfx, int a2, int arg)  # nur das 4. Argumentwort ([bp+0Ch]) geht an Treiber 2975:0431; a2 unbenutzt
 1104:0837  snd_stop_sfx           void __cdecl16far snd_stop_sfx(void)
 1104:08D1  pal_set                void __cdecl16far pal_set(void *rgb, int start, int count)  # VGA + Schattenpalette DS:19E8
 1104:090E  pal_load               void __cdecl16far pal_load(unsigned char *p)  # {start, count (0=256), rgb[]}; 0..7F zusätzlich transformiert nach 80..FF (12AF:01EF)
@@ -296,6 +296,9 @@
 27C7:0038  scale_core             # near; AX = Zielbreite (vorzeichenbehaftet), BX = Zielhöhe; Zeilen-/Spaltenschritt über Tabellen CS:0018/0028
 27C7:0430  scale_block            void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)  # Parameter per Differenztest bestätigt
 27C7:0470  sprite_scale           unsigned __cdecl16far sprite_scale(void *src, void *dst, unsigned max, int sx, int sy)  # neu = (|s|*w + 0x7F) >> 8; Rückgabe Größe oder 0; nur Rohbilder
+
+# ---- Modul 1D84: Abspann nach der Schlussszene (docs/modules/outro.md)
+1D84:0008  outro_play             void __cdecl16far outro_play(void)  # Panel schließt, Raumbild schrumpft in den Rahmen, Schlussbild INTROS 6/7, Rolltext bis Klick/Taste; Differenztest
 
 # ---- Modul 1DE4: Bildeffekte (Assembler, = XP00 1215)
 1DE4:0008  vga_wait_retrace_near  # near; Register erhalten
@@ -921,7 +924,7 @@
 1B7E:0624  text_list_height       int __cdecl16far text_list_height(char **list, int lineh)  # leere Zeile zählt lineh/2
 1B7E:0666  text_draw_formatted    # (x, y, char far *s, int breite, int *ox, *oy, *ow, *oh): 1. Zeichen Format: C/c zentriert, F/f Blocksatz (Leerzeichen verteilen; Breite < 0 = von rechts), u/zu breit = linksbündig; liefert Rechteck
 1B7E:09B9  text_block_draw        # in XP01 nicht aufgerufen; (x, y, char far **zeilen, int breite, int zeilenhöhe, int dirty): Block mittig, Zeilen mit text_draw_formatted, Seite des Blocksatzes wechselt je Zeile; dirty 1/2 = dirty_mark/dirty_mark3
-1B7E:0A70  palette_fade_out       void __cdecl16far palette_fade_out(void)  # in XP01 nicht aufgerufen; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz
+1B7E:0A70  palette_fade_out       void __cdecl16far palette_fade_out(void)  # aufgerufen vom Abspann 1D84:0008; 32 Schritte: Schattenpalette in place * (di/256), di = 0x100..0x84 (multipliziert sich auf!), je 4 vretrace; dann schwarz
 1B7E:0AF1  input_reset_all        void __cdecl16far input_reset_all(void)  # in XP01 nicht aufgerufen; Tastaturpuffer, Eingabe zurück, Cursor zeigen
 1B7E:0B01  input_wait_any         void __cdecl16far input_wait_any(void)  # in XP01 nicht aufgerufen; bis ein Ereignis (DS:19A6 != 0)
 1B7E:0B13  alloc_track_set        void * __cdecl16far alloc_track_set(void **list)  # in XP01 nicht aufgerufen; Liste der verfolgten Blöcke setzen (geleert), liefert alte

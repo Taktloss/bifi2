@@ -3,7 +3,7 @@
 Nicht von Hand bearbeiten: `tools/re/gen_functions_md.py > docs/FUNCTIONS.md`.
 Adressen: Ghidra-Konvention (Ladebasis 1000), siehe `docs/BINARY.md`.
 
-## XP01 (820 Einträge)
+## XP01 (821 Einträge)
 
 ### Modul 2FF3: DOS-Datei-I/O (Assembler). Handle-Tabelle CS:0108 (20 Byte, 0 = frei),
 
@@ -307,7 +307,7 @@ CS:02EE (far Basis), CS:02F2 Breite (= Zeilenabstand), CS:02F4 Höhe. Bild = {w,
 | `1104:069C` | `snd_play_music` | `void __cdecl16far snd_play_music(void *song, int mode)` | "PLX"-Daten oder Liedstruktur (+10/+14/+34/+38); mode -1 = merken |
 | `1104:0798` | `snd_fade_music` | `void __cdecl16far snd_fade_music(int speed)` | <0: warten bis Ende |
 | `1104:07E9` | `snd_stop_music` | `void __cdecl16far snd_stop_music(void)` |  |
-| `1104:080B` | `snd_play_sfx` | `void __cdecl16far snd_play_sfx(void *sfx, int arg)` |  |
+| `1104:080B` | `snd_play_sfx` | `void __cdecl16far snd_play_sfx(void *sfx, int a2, int arg)` | gibt nur das 4. Argumentwort (`[bp+0Ch]`) an Treiber 2975:0431 weiter; `a2` unbenutzt |
 | `1104:0837` | `snd_stop_sfx` | `void __cdecl16far snd_stop_sfx(void)` |  |
 | `1104:08D1` | `pal_set` | `void __cdecl16far pal_set(void *rgb, int start, int count)` | VGA + Schattenpalette DS:19E8 |
 | `1104:090E` | `pal_load` | `void __cdecl16far pal_load(unsigned char *p)` | {start, count (0=256), rgb[]}; 0..7F zusätzlich transformiert nach 80..FF (12AF:01EF) |
@@ -362,6 +362,12 @@ Spanliste ab CS:0FA0. Doku folgt in docs/modules/render.md
 | `27C7:0038` | `scale_core` |  | near; AX = Zielbreite (vorzeichenbehaftet), BX = Zielhöhe; Zeilen-/Spaltenschritt über Tabellen CS:0018/0028 |
 | `27C7:0430` | `scale_block` | `void __cdecl16far scale_block(void *src, void *dst, int sw, int sh, int spitch, int dw, int dh, int dpitch)` | Parameter per Differenztest bestätigt |
 | `27C7:0470` | `sprite_scale` | `unsigned __cdecl16far sprite_scale(void *src, void *dst, unsigned max, int sx, int sy)` | neu = (\|s\|*w + 0x7F) >> 8; Rückgabe Größe oder 0; nur Rohbilder |
+
+### Modul 1D84: Abspann nach der Schlussszene (docs/modules/outro.md)
+
+| Adresse | Name | Prototyp | Bemerkung |
+|---|---|---|---|
+| `1D84:0008` | `outro_play` | `void __cdecl16far outro_play(void)` | Panel schließt, Raumbild schrumpft in den Rahmen, Schlussbild INTROS 6/7, Rolltext bis Klick/Taste; Differenztest |
 
 ### Modul 1DE4: Bildeffekte (Assembler, = XP00 1215)
 
