@@ -1,9 +1,9 @@
-// Bi-Fi 2 source port – XP01 module 2B72 (assembler): drawing surface primitives on the
+// Bi-Fi 2 source port – XP01 module 2B72 / XP00 19D4 (assembler): drawing surface primitives on the
 // memory image. The current surface lives in the code segment as in the original
 // (CS:02EE far pixels, CS:02F2 width = pitch, CS:02F4 height). No clipping; offsets wrap
 // inside the surface segment. Doc: docs/formats/sprite.md (Zeichenfläche).
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 namespace bifi::engine {
 
@@ -11,10 +11,10 @@ namespace {
 constexpr std::uint16_t kPix = 0x02EE, kW = 0x02F2, kH = 0x02F4;
 }
 
-FarPtr Xp01::surf_state() const { return {0, core::ghidra_seg(0x2B72)}; }
+FarPtr Program::surf_state() const { return {surf_shift_, surf_seg_}; } // XP00: CS:027E… (−70h)
 
 // "shr cx,1; rep movsw; adc cx,cx; rep movsb" – n bytes, offsets advance and wrap.
-void Xp01::rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n)
+void Program::rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n)
 {
     for (std::uint16_t i = 0; i < n; ++i) {
         setb(dst, 0, b(src));
@@ -23,7 +23,7 @@ void Xp01::rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n)
     }
 }
 
-void Xp01::rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n)
+void Program::rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n)
 {
     for (std::uint16_t i = 0; i < n; ++i) {
         setb(dst, 0, v);
@@ -31,7 +31,7 @@ void Xp01::rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n)
     }
 }
 
-FarPtr Xp01::surf_at(std::uint16_t x, std::uint16_t y) const
+FarPtr Program::surf_at(std::uint16_t x, std::uint16_t y) const
 {
     FarPtr s = surf_state();
     FarPtr p = ptr(s, kPix);
@@ -39,7 +39,7 @@ FarPtr Xp01::surf_at(std::uint16_t x, std::uint16_t y) const
 }
 
 // orig: XP01 2B72:0008 surf_get_image(x, y, w, h, dst) – writes w, h and the pixels.
-void Xp01::surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, FarPtr dst)
+void Program::surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, FarPtr dst)
 {
     std::uint16_t skip = static_cast<std::uint16_t>(w(surf_state(), kW) - wd);
     FarPtr si = surf_at(x, y);
@@ -53,7 +53,7 @@ void Xp01::surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t wd, st
 }
 
 // orig: XP01 2B72:0048 surf_put_image(x, y, img) – opaque.
-void Xp01::surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img)
+void Program::surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img)
 {
     std::uint16_t wd = w(img), ht = w(img, 2);
     std::uint16_t skip = static_cast<std::uint16_t>(w(surf_state(), kW) - wd);
@@ -66,7 +66,7 @@ void Xp01::surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img)
 }
 
 // orig: XP01 2B72:0082 surf_put_image_part(x, y, img, sx, sy, w, h)
-void Xp01::surf_put_image_part(std::uint16_t x, std::uint16_t y, FarPtr img, std::uint16_t sx, std::uint16_t sy,
+void Program::surf_put_image_part(std::uint16_t x, std::uint16_t y, FarPtr img, std::uint16_t sx, std::uint16_t sy,
                                std::uint16_t wd, std::uint16_t ht)
 {
     std::uint16_t iw = w(img);
@@ -82,7 +82,7 @@ void Xp01::surf_put_image_part(std::uint16_t x, std::uint16_t y, FarPtr img, std
 }
 
 // orig: XP01 2B72:00D2 surf_fill_rect(x, y, w, h, color)
-void Xp01::surf_fill_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, std::uint8_t c)
+void Program::surf_fill_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, std::uint8_t c)
 {
     std::uint16_t skip = static_cast<std::uint16_t>(w(surf_state(), kW) - wd);
     FarPtr di = surf_at(x, y);
@@ -93,7 +93,7 @@ void Xp01::surf_fill_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, st
 }
 
 // orig: XP01 2B72:010A surf_clear(color) – h·w bytes (16 bit) from the surface start.
-void Xp01::surf_clear(std::uint8_t c)
+void Program::surf_clear(std::uint8_t c)
 {
     FarPtr s = surf_state();
     FarPtr di = ptr(s, kPix);
@@ -101,21 +101,21 @@ void Xp01::surf_clear(std::uint8_t c)
 }
 
 // orig: XP01 2B72:0130 vga_wait_vretrace – end of the current retrace, then its start.
-void Xp01::vga_wait_vretrace()
+void Program::vga_wait_vretrace()
 {
     if (hw_vretrace)
         hw_vretrace();
 }
 
 // orig: XP01 2B72:0140 surf_hline(x, y, len, color)
-void Xp01::surf_hline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c)
+void Program::surf_hline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c)
 {
     FarPtr di = surf_at(x, y);
     rep_stos(di, c, len);
 }
 
 // orig: XP01 2B72:0170 surf_vline(x, y, len, color) – "loop": len 0 draws 65536 pixels.
-void Xp01::surf_vline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c)
+void Program::surf_vline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c)
 {
     std::uint16_t pitch = w(surf_state(), kW);
     FarPtr di = surf_at(x, y);
@@ -126,7 +126,7 @@ void Xp01::surf_vline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::
 }
 
 // orig: XP01 2B72:019A surf_get(desc) – {w, h, far pixels}.
-void Xp01::surf_get(FarPtr desc)
+void Program::surf_get(FarPtr desc)
 {
     FarPtr s = surf_state();
     setw(desc, 0, w(s, kW));
@@ -137,7 +137,7 @@ void Xp01::surf_get(FarPtr desc)
 
 // orig: XP01 2B72:01BA surf_blit_to_screen(sx, sy, w, h, dx, dy) – to A000 with pitch 320;
 // the destination row uses only the low byte of dy (ah = dy, di = ah·256 + ah·64).
-void Xp01::surf_blit_to_screen(std::uint16_t sx, std::uint16_t sy, std::uint16_t wd, std::uint16_t ht,
+void Program::surf_blit_to_screen(std::uint16_t sx, std::uint16_t sy, std::uint16_t wd, std::uint16_t ht,
                                std::uint16_t dx, std::uint16_t dy)
 {
     std::uint16_t skip = static_cast<std::uint16_t>(w(surf_state(), kW) - wd);
@@ -153,7 +153,7 @@ void Xp01::surf_blit_to_screen(std::uint16_t sx, std::uint16_t sy, std::uint16_t
 }
 
 // orig: XP01 2B72:0224 surf_set(desc) – NULL selects the screen (A000:0000, 320×200).
-void Xp01::surf_set(FarPtr desc)
+void Program::surf_set(FarPtr desc)
 {
     FarPtr s = surf_state();
     if (desc.null()) {
@@ -169,7 +169,7 @@ void Xp01::surf_set(FarPtr desc)
 
 // orig: XP01 2B72:026A surf_frame_rect(x, y, w, h, color) – w or h of 2 lets the "dec
 // bp / jne" side loop run 65536 times as in the original.
-void Xp01::surf_frame_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, std::uint8_t c)
+void Program::surf_frame_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht, std::uint8_t c)
 {
     std::uint16_t skip = static_cast<std::uint16_t>(w(surf_state(), kW) - wd);
     FarPtr di = surf_at(x, y);

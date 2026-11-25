@@ -32,7 +32,7 @@ std::uint16_t lerp8_clamp(std::uint16_t a, std::uint16_t bv, std::uint16_t t)
 
 // orig: XP01 1DE4:004E rect_lerp(r, t) – +10/+12 = lerp(+0→+6, +2→+8); s = lerp(+4→+A);
 // +14/+16 = lerp(0→+C, s), lerp(0→+E, s) without clamping; returns +14 if +16 != 0, else 0.
-std::uint16_t Xp01::rect_lerp(FarPtr r, std::uint16_t t)
+std::uint16_t Program::rect_lerp(FarPtr r, std::uint16_t t)
 {
     setw(r, 0x10, lerp8_clamp(w(r, 0), w(r, 6), t));
     setw(r, 0x12, lerp8_clamp(w(r, 2), w(r, 8), t));
@@ -44,9 +44,9 @@ std::uint16_t Xp01::rect_lerp(FarPtr r, std::uint16_t t)
     return c ? a : 0;
 }
 
-// orig: XP01 1DE4:00A0 span_image_blit(img, surf) – after the retrace: img+4 = {skip0,
+// orig: XP01 1DE4:00A0 / XP00 1215:009E span_image_blit(img, surf) – after the retrace: img+4 = {skip0,
 // count, count × {byte skip, byte length, pixels}} onto the surface pixels (desc +4).
-void Xp01::span_image_blit(FarPtr img, FarPtr surf)
+void Program::span_image_blit(FarPtr img, FarPtr surf)
 {
     vga_wait_vretrace();
     FarPtr di = ptr(surf, 4);

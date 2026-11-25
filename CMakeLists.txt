@@ -51,7 +51,9 @@ bifi_warnings(bifi_core)
 add_library(bifi_engine STATIC
   src/engine/xp01.cpp
   src/engine/xp00.cpp
+  src/engine/program.cpp
   src/engine/xp00_m1076.cpp
+  src/engine/xp00_m1311.cpp
   src/engine/m10d7.cpp
   src/engine/m306f.cpp
   src/engine/dosfiles.cpp

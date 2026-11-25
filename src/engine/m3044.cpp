@@ -91,11 +91,11 @@ std::int16_t Program::str_cmp(FarPtr a, FarPtr b)
     return 0;
 }
 
-// orig: XP01 3044:0272 str_upper(s) – in place through the table CS:0172 (xlat) until the
-// TRANSLATED byte is 0; returns s.
-FarPtr Xp01::str_upper(FarPtr s)
+// orig: XP01 3044:0272 / XP00 1D22:021C str_upper(s) – in place through the table CS:0172
+// (XP00 CS:011C) (xlat) until the TRANSLATED byte is 0; returns s.
+FarPtr Program::str_upper(FarPtr s)
 {
-    const FarPtr table{0x0172, core::ghidra_seg(0x3044)};
+    const FarPtr table{lay_.upper_tab, core::ghidra_seg(lay_.strings)};
     for (std::uint16_t i = 0;; ++i) {
         std::uint8_t c = this->b(table, b(s, i));
         setb(s, i, c);

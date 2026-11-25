@@ -1,10 +1,11 @@
-// Bi-Fi 2 source port – XP01 module 2EA0 (assembler): sprite drawing on the emulated memory.
+// Bi-Fi 2 source port – XP01 module 2EA0 / XP00 14EB (assembler): sprite drawing on the emulated
+// memory. XP00 14EB is the same code 2 bytes lower (ProgramLayout::sprite_shift); offsets below are XP01's.
 // The target state lives where the original keeps it (code segment 2EA0, CS:00D4…00E3), because
 // game code changes it through the pointer from sprite_target_state (e.g. XP01 16E3:0209).
 // The clip temporaries CS:00C2…00D3 (written by 2EA0:00F0 clip_compute and the row drawers)
 // are internal to these routines and not reproduced (docs/ARCHITECTURE.md §4).
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 #include "gfx/sprite.h"
 
@@ -16,12 +17,12 @@ constexpr std::uint16_t kX0 = 0xD4, kY0 = 0xD6, kX1 = 0xD8, kY1 = 0xDA, kPitch =
                         kDst = 0xE0;
 } // namespace
 
-FarPtr Xp01::sprite_state_ptr(std::uint16_t off) const
+FarPtr Program::sprite_state_ptr(std::uint16_t off) const
 {
-    return {off, core::ghidra_seg(0x2EA0)};
+    return {static_cast<std::uint16_t>(off + sprite_shift_), sprite_seg_};
 }
 
-gfx::SpriteTarget Xp01::sprite_target()
+gfx::SpriteTarget Program::sprite_target()
 {
     FarPtr st = sprite_state_ptr(0);
     FarPtr dst = ptr(st, kDst);
@@ -40,19 +41,19 @@ gfx::SpriteTarget Xp01::sprite_target()
 
 // Sprite bytes at p up to the end of its segment. UNVERIFIED: an image crossing the segment end
 // would wrap to offset 0 in the original (lodsb); not seen in the data so far.
-std::span<const std::uint8_t> Xp01::sprite_bytes(FarPtr p)
+std::span<const std::uint8_t> Program::sprite_bytes(FarPtr p)
 {
     return mem.span(p, 0x10000u - p.off);
 }
 
 // orig: XP01 2EA0:0E1E sprite_target_state – pointer to CS:00D4
-FarPtr Xp01::sprite_target_state() const
+FarPtr Program::sprite_target_state() const
 {
     return sprite_state_ptr(kX0);
 }
 
 // orig: XP01 2EA0:0E24 sprite_set_target(cx, cy, cw, ch, pitch, u, dst)
-void Xp01::sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch,
+void Program::sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch,
                              std::uint16_t pitch, std::uint16_t u, FarPtr dst)
 {
     FarPtr st = sprite_state_ptr(0);
@@ -78,7 +79,7 @@ std::int32_t s16(std::uint16_t v) { return static_cast<std::int16_t>(v); }
 // orig: XP01 2EA0:00F0 clip_compute (AX = x, BX = w, CX = y, DX = h) – 16-bit arithmetic with
 // the original's signed jumps; false = CF set (nothing visible). Original quirk: after a cut
 // at the left (top) edge the right (bottom) edge is not checked.
-bool clip16(const Xp01& x, FarPtr st, std::uint16_t ax, std::uint16_t bx, std::uint16_t cx, std::uint16_t dx, Clip& c)
+bool clip16(const Program& x, FarPtr st, std::uint16_t ax, std::uint16_t bx, std::uint16_t cx, std::uint16_t dx, Clip& c)
 {
     const std::uint16_t x0 = x.w(st, 0xD4), y0 = x.w(st, 0xD6), x1 = x.w(st, 0xD8), y1 = x.w(st, 0xDA);
     c.ce = 0;
@@ -266,7 +267,7 @@ void raw_clipped(Raw& r, const Clip& c, std::uint16_t pitch, bool transparent)
 
 // Common entry of 0E5F/0EC3: ES:DI = target + y·pitch + x (16 bit), header w/h/type at +0/+2/+4,
 // pixels at +8. False when clip_compute rejects the image.
-bool raw_setup(Xp01& x, FarPtr st, std::int16_t px, std::int16_t py, FarPtr spr, Raw& r, Clip& c, std::uint8_t& type)
+bool raw_setup(Program& x, FarPtr st, std::int16_t px, std::int16_t py, FarPtr spr, Raw& r, Clip& c, std::uint8_t& type)
 {
     const FarPtr dst = x.ptr(st, kDst);
     const std::uint16_t pitch = x.w(st, kPitch);
@@ -285,7 +286,7 @@ bool raw_setup(Xp01& x, FarPtr st, std::int16_t px, std::int16_t py, FarPtr spr,
 
 // orig: XP01 2EA0:0E5F sprite_draw_clip(x, y, spr) – type 0 opaque, 1 row-packed (gfx model,
 // verified), ≥ 2 raw transparent. Returns 1 (outside, type 0/1) or 0 (type ≥ 2).
-std::int16_t Xp01::sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr)
+std::int16_t Program::sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr)
 {
     Raw r{mem, 0, 0, 0, 0};
     Clip c;
@@ -300,7 +301,7 @@ std::int16_t Xp01::sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr)
 
 // orig: XP01 2EA0:0EC3 sprite_draw_clip_tr(x, y, spr) – type 0 raw transparent (returns 0),
 // every other type row-packed (returns 1).
-std::int16_t Xp01::sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr spr)
+std::int16_t Program::sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr spr)
 {
     Raw r{mem, 0, 0, 0, 0};
     Clip c;
@@ -315,7 +316,7 @@ std::int16_t Xp01::sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr sp
 
 // orig: XP01 2EA0:0F16 sprite_draw(x, y, spr) – no clipping; type 0 via blit_rows (w & FFh,
 // rows h & FFh), every other type row-packed.
-void Xp01::sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr)
+void Program::sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr)
 {
     if (b(spr, 4) != 0) {
         gfx::sprite_draw(sprite_target(), x, y, sprite_bytes(spr));
@@ -332,7 +333,7 @@ void Xp01::sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr)
 
 // orig: XP01 2EA0:0F74 text_draw_char(x, y, c) – one-character string (on the stack in the
 // original, here scratch D000:0900).
-void Xp01::text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c)
+void Program::text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c)
 {
     const FarPtr buf{0x0900, core::kScratchSeg};
     setb(buf, 0, c);
@@ -344,7 +345,7 @@ void Xp01::text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c)
 // (byte), +A glyphs of 8 bytes {present, colour, width, …, +6 sprite offset from +A}}. A glyph
 // whose stored colour differs from CS:0F6E is recoloured in place first; x advances by the
 // sprite width plus the signed spacing CS:0F6F.
-void Xp01::text_draw(std::int16_t x, std::int16_t y, FarPtr s)
+void Program::text_draw(std::int16_t x, std::int16_t y, FarPtr s)
 {
     const FarPtr st = sprite_state_ptr(0);
     const FarPtr font = ptr(st, kFont);
@@ -375,7 +376,7 @@ void Xp01::text_draw(std::int16_t x, std::int16_t y, FarPtr s)
 }
 
 // orig: XP01 2EA0:100D text_width(s) – sum of the glyph widths plus spacing·(n − 1).
-std::int16_t Xp01::text_width(FarPtr s)
+std::int16_t Program::text_width(FarPtr s)
 {
     const FarPtr st = sprite_state_ptr(0);
     const FarPtr font = ptr(st, kFont);
@@ -406,7 +407,7 @@ std::int16_t Xp01::text_width(FarPtr s)
 }
 
 // orig: XP01 2EA0:1062 char_width(c) – glyph width without the "present" check (word compares).
-std::int16_t Xp01::char_width(std::uint8_t c)
+std::int16_t Program::char_width(std::uint8_t c)
 {
     const FarPtr font = ptr(sprite_state_ptr(0), kFont);
     const std::uint16_t i = static_cast<std::uint16_t>(c - w(font, 2));
@@ -416,7 +417,7 @@ std::int16_t Xp01::char_width(std::uint8_t c)
 }
 
 // orig: XP01 2EA0:108C font_state – pointer to CS:0F6A
-FarPtr Xp01::font_state() const
+FarPtr Program::font_state() const
 {
     return sprite_state_ptr(0xF6A);
 }
@@ -425,7 +426,7 @@ FarPtr Xp01::font_state() const
 // byte of a sprite. Type 0: w·h bytes; packed: the opcode stream of the row format (jump
 // table CS:1092, opcode in the high byte of each word). Opcode 0Eh leaves BH = 0, so a later
 // full row (04h) uses only the low byte of the width (as in the original).
-void Xp01::sprite_recolor(FarPtr spr, std::uint8_t delta)
+void Program::sprite_recolor(FarPtr spr, std::uint8_t delta)
 {
     FarPtr si = spr;
     auto add = [&](std::uint16_t n) { // "dec cx / jne": 0 runs 65536 times

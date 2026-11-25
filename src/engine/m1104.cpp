@@ -318,8 +318,8 @@ FarPtr Xp01::fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t
     return buf;
 }
 
-// orig: XP01 1104:16FC fgroup_close_file
-void Xp01::fgroup_close_file(FarPtr fg)
+// orig: XP01 1104:16FC / XP00 1076:161E fgroup_close_file
+void Program::fgroup_close_file(FarPtr fg)
 {
     if (static_cast<std::int16_t>(w(fg, 0)) >= 0) {
         dos_close(w(fg, 0));
@@ -430,8 +430,8 @@ void Xp01::fileinfo_free(FarPtr p)
     setd(p, 0, 0);
 }
 
-// orig: XP01 1104:1045 file_exists(name)
-std::int16_t Xp01::file_exists(FarPtr name)
+// orig: XP01 1104:1045 / XP00 1076:0FD2 file_exists(name)
+std::int16_t Program::file_exists(FarPtr name)
 {
     return static_cast<std::int32_t>(dos_file_size(name)) >= 0 ? 1 : 0;
 }
@@ -466,15 +466,15 @@ FarPtr Xp01::res_load_tmp(FarPtr fi, FarPtr name)
 
 namespace bifi::engine {
 
-// orig: XP01 1104:0E6C cmdline_option(name, mode) – searches argv[1..argc-1] (DS:005F argc,
-// DS:0061 far argv); each argument is copied to a buffer (bp-8Ah), upper-cased if mode & 1.
-// mode & 2: prefix match, returns argv[i] + strlen(name); otherwise exact match (str_cmp),
-// returns argv[i]. NULL if not found.
-FarPtr Xp01::cmdline_option(FarPtr name, std::uint16_t mode)
+// orig: XP01 1104:0E6C / XP00 1076:0DF9 cmdline_option(name, mode) – searches
+// argv[1..argc-1] (DS:005F argc, DS:0061 far argv; XP00 006B/006D); each argument is copied to
+// a buffer (bp-8Ah), upper-cased if mode & 1. mode & 2: prefix match, returns argv[i] +
+// strlen(name); otherwise exact match (str_cmp), returns argv[i]. NULL if not found.
+FarPtr Program::cmdline_option(FarPtr name, std::uint16_t mode)
 {
     const FarPtr buf{0x0400, core::kScratchSeg};
-    auto n = static_cast<std::int16_t>(ds.u16(0x5F));
-    FarPtr p = ds.ptr(0x61);
+    auto n = static_cast<std::int16_t>(ds.u16(lay_.argc));
+    FarPtr p = ds.ptr(static_cast<std::uint16_t>(lay_.argc + 2));
     while (--n > 0) {
         p = p + 4;
         str_copy(ptr(p, 0), buf);
@@ -641,31 +641,34 @@ void Xp01::version_check()
     fatal_exit(0x04C0);
 }
 
-// orig: XP01 2FB8:0270 – install the DOS handlers. Port: only the memory part (DOS block with
-// a table of 20h-byte entries, atexit 2FB8:0362); saving/setting INT 1Bh/23h/24h and Ctrl-Break
-// off (INT 21h 35h/25h/3301h) have no counterpart (docs/modules/heap.md).
-std::uint16_t Xp01::dos_handlers_install(std::uint16_t table_size)
+// orig: XP01 2FB8:0270 / XP00 1CB1:026E – install the DOS handlers. Port: only the memory part
+// (DOS block with a table of 20h-byte entries, atexit 2FB8:0362 / 1CB1:0360); saving/setting
+// INT 1Bh/23h/24h and Ctrl-Break off (INT 21h 35h/25h/3301h) have no counterpart
+// (docs/modules/heap.md). XP00: same code, all CS variables 2 bytes lower (ProgramLayout).
+std::uint16_t Program::dos_handlers_install(std::uint16_t table_size)
 {
-    const std::uint16_t cs = core::ghidra_seg(0x2FB8);
-    std::uint16_t flags = mem.u16(cs, 0x114);
-    if (flags & 2) {
-        mem.set16(cs, 0x114, static_cast<std::uint16_t>(flags & ~2u));
-        return 0;
+    const std::uint16_t cs = core::ghidra_seg(lay_.doshlp);
+    const auto v = [&](std::uint16_t off) { return static_cast<std::uint16_t>(off + lay_.doshlp_shift); };
+    std::uint16_t flags = mem.u16(cs, v(0x114));
+    if (flags & 2) { // returns AX = the cleared flags
+        flags = static_cast<std::uint16_t>(flags & ~2u);
+        mem.set16(cs, v(0x114), flags);
+        return flags;
     }
-    if (flags & 1)
-        return 0;
-    mem.set16(cs, 0x11C, 0x3031); // SS of the Turbo C start-up
-    mem.set16(cs, 0x11E, ds.seg());
+    if (flags & 1) // returns AX = flags
+        return flags;
+    mem.set16(cs, v(0x11C), core::ghidra_seg(lay_.startup_ss)); // SS of the Turbo C start-up
+    mem.set16(cs, v(0x11E), ds.seg());
     std::uint16_t bx = table_size;
     if (bx >= 0x20) {
         bx = static_cast<std::uint16_t>(bx & ~0x1Fu);
         std::uint16_t seg = 0, blocks = static_cast<std::uint16_t>(bx >> 4);
         if (heap.dos().alloc(seg, blocks) == 0) {
-            mem.set16(cs, 0xE8, seg);
-            mem.set16(cs, 0xE6, 0);
-            mem.set16(cs, 0xEA, 0);
-            mem.set16(cs, 0xEC, seg);
-            mem.set16(cs, 0x11A, bx);
+            mem.set16(cs, v(0xE8), seg);
+            mem.set16(cs, v(0xE6), 0);
+            mem.set16(cs, v(0xEA), 0);
+            mem.set16(cs, v(0xEC), seg);
+            mem.set16(cs, v(0x11A), bx);
             std::uint16_t di = 0;
             do {
                 mem.set16(seg, di, 0x10);
@@ -677,13 +680,14 @@ std::uint16_t Xp01::dos_handlers_install(std::uint16_t table_size)
             mem.set16(seg, static_cast<std::uint16_t>(di - 0x1C), 0);
         }
     }
-    // 2FB8:1558 = tc_atexit(2FB8:0362): table DGROUP:2FA8, count DS:18BC (at most 20h)
-    const std::uint16_t n = ds.u16(0x18BC);
+    // 2FB8:1558 / 1CB1:123D = tc_atexit(2FB8:0362 / 1CB1:0360): table DGROUP:2FA8 / 1470,
+    // count DS:18BC / 105A (at most 20h)
+    const std::uint16_t n = ds.u16(lay_.atexit_cnt);
     if (n != 0x20) {
-        ds.set_ptr(static_cast<std::uint16_t>(0x2FA8 + n * 4), {0x0362, cs});
-        ds.set16(0x18BC, static_cast<std::uint16_t>(n + 1));
+        ds.set_ptr(static_cast<std::uint16_t>(lay_.atexit_tab + n * 4), {v(0x0362), cs});
+        ds.set16(lay_.atexit_cnt, static_cast<std::uint16_t>(n + 1));
     }
-    mem.set16(cs, 0x114, 1);
+    mem.set16(cs, v(0x114), 1);
     return 0;
 }
 

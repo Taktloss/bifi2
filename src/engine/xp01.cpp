@@ -6,7 +6,7 @@
 namespace bifi::engine {
 
 Xp01::Xp01(core::DosMemory& m, core::Dos* d)
-    : Program(m, d, kDosFilesXp01), ds(m, core::ghidra_seg(0x350A)), heap(m),
+    : Program(m, d, kLayoutXp01),
       dirty(m.span({0, core::ghidra_seg(0x2C3C)}, 0x2000).data())
 {
 }
@@ -68,24 +68,9 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:1045"] = [this](const auto& a) { return static_cast<std::uint16_t>(file_exists(fp(a, 0))); };
     p["206F:0092"] = [this](const auto& a) { return ret(res_load(fp(a, 0), fp(a, 2))); };
     p["206F:006C"] = [this](const auto& a) { return ret(res_load_tmp(fp(a, 0), fp(a, 2))); };
-    auto sdw = [](const auto& a, std::size_t i) { return static_cast<std::int32_t>(dw(a, i)); };
-    p["1E5C:0009"] = [this](const auto& a) {
-        p2l_open(static_cast<std::int16_t>(a.at(0)), static_cast<std::int16_t>(a.at(1)));
-        return 0u;
-    };
-    p["1E5C:0119"] = [this](const auto&) { p2l_close(); return 0u; };
-    p["1E5C:0191"] = [this, sdw](const auto& a) { return ret(p2l_get_b(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
-    p["1E5C:0210"] = [this, sdw](const auto& a) { return ret(p2l_get_a(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
-    p["1E5C:028F"] = [this, sdw](const auto& a) { return ret(p2l_get_song(sdw(a, 0), fp(a, 2), sdw(a, 4))); };
+    add_p2l_probes(p, "1E5C", 0);
     auto sw = [](const auto& a, std::size_t i) { return static_cast<std::int16_t>(a.at(i)); };
-    p["2EA0:0E1E"] = [this](const auto&) { return ret(sprite_target_state()); };
-    p["2EA0:0E24"] = [this, sw](const auto& a) {
-        sprite_set_target(sw(a, 0), sw(a, 1), sw(a, 2), sw(a, 3), a.at(4), a.at(5), fp(a, 6));
-        return 0u;
-    };
-    p["2EA0:0E5F"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip(sw(a, 0), sw(a, 1), fp(a, 2))); };
-    p["2EA0:0EC3"] = [this, sw](const auto& a) { return static_cast<std::uint16_t>(sprite_draw_clip_tr(sw(a, 0), sw(a, 1), fp(a, 2))); };
-    p["2EA0:0F16"] = [this, sw](const auto& a) { sprite_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
+    add_sprite_probes(p, "2EA0");
     p["1E40:000C"] = [this](const auto& a) { actions_set_global(fp(a, 0)); return 0u; };
     p["1E40:0031"] = [this](const auto& a) { actions_set_room(fp(a, 0)); return 0u; };
     p["1E40:009C"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(actions_dispatch(a.at(0)))); };
@@ -142,32 +127,14 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
         scale_block(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), sw(a, 7), sw(a, 8), a.at(9));
         return 0u;
     };
-    auto b8 = [](const auto& a, std::size_t i) { return static_cast<std::uint8_t>(a.at(i)); };
-    p["2B72:0008"] = [this](const auto& a) { surf_get_image(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
-    p["2B72:0048"] = [this](const auto& a) { surf_put_image(a.at(0), a.at(1), fp(a, 2)); return 0u; };
-    p["2B72:0082"] = [this](const auto& a) {
-        surf_put_image_part(a.at(0), a.at(1), fp(a, 2), a.at(4), a.at(5), a.at(6), a.at(7));
-        return 0u;
-    };
-    p["2B72:00D2"] = [this, b8](const auto& a) { surf_fill_rect(a.at(0), a.at(1), a.at(2), a.at(3), b8(a, 4)); return 0u; };
-    p["2B72:010A"] = [this, b8](const auto& a) { surf_clear(b8(a, 0)); return 0u; };
-    p["2B72:0140"] = [this, b8](const auto& a) { surf_hline(a.at(0), a.at(1), a.at(2), b8(a, 3)); return 0u; };
-    p["2B72:0170"] = [this, b8](const auto& a) { surf_vline(a.at(0), a.at(1), a.at(2), b8(a, 3)); return 0u; };
-    p["2B72:019A"] = [this](const auto& a) { surf_get(fp(a, 0)); return 0u; };
-    p["2B72:01BA"] = [this](const auto& a) {
-        surf_blit_to_screen(a.at(0), a.at(1), a.at(2), a.at(3), a.at(4), a.at(5));
-        return 0u;
-    };
-    p["2B72:0224"] = [this](const auto& a) { surf_set(fp(a, 0)); return 0u; };
-    p["2B72:026A"] = [this, b8](const auto& a) { surf_frame_rect(a.at(0), a.at(1), a.at(2), a.at(3), b8(a, 4)); return 0u; };
+    add_surf_probes(p, "2B72");
     p["10D7:0008"] = [this](const auto& a) { vga_set_palette(fp(a, 0), a.at(2), a.at(3)); return 0u; };
     p["10D7:002B"] = [this](const auto& a) { pal_scale(fp(a, 0), fp(a, 2), a.at(4), a.at(5)); return 0u; };
     p["1104:08D1"] = [this](const auto& a) { pal_set(fp(a, 0), a.at(2), a.at(3)); return 0u; };
     p["1104:090E"] = [this](const auto& a) { pal_load(fp(a, 0)); return 0u; };
     p["12AF:01A0"] = [this](const auto& a) { pal_ramp_build(a.at(0), a.at(1), a.at(2)); return 0u; };
     p["12AF:01EF"] = [this](const auto& a) { pal_ramp_apply(fp(a, 0), fp(a, 2), a.at(4)); return 0u; };
-    p["1DE4:004E"] = [this](const auto& a) { return static_cast<std::uint32_t>(rect_lerp(fp(a, 0), a.at(2))); };
-    p["1DE4:00A0"] = [this](const auto& a) { span_image_blit(fp(a, 0), fp(a, 2)); return 0u; };
+    add_img_probes(p, "1DE4", 0);
     p["1DE4:00D7"] = [this](const auto& a) { checker_fill(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
     p["1DE4:0123"] = [this](const auto& a) { rect_set_bit7(a.at(0), a.at(1), a.at(2), a.at(3), fp(a, 4)); return 0u; };
     p["1DE4:0158"] = [this](const auto& a) { image_to_grey(fp(a, 0), a.at(2), fp(a, 3), fp(a, 5)); return 0u; };
@@ -187,60 +154,13 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     };
     p["1B7E:0215"] = [this](const auto& a) { room_transition(a.at(0)); return 0u; };
     p["1B7E:039F"] = [this](const auto&) { screen_curtain_in(); return 0u; };
-    p["1B7E:053C"] = [this](const auto&) { clip_reset_full(); return 0u; };
     p["1B7E:0C80"] = [this](const auto&) { screen_bands_in(); return 0u; };
     p["1B7E:0D39"] = [this](const auto&) { screen_bands_out(); return 0u; };
-    auto u = [](std::uint16_t v) { return static_cast<std::uint32_t>(v); };
-    p["2819:0000"] = [this, sw](const auto& a) { cursor_set_pos(sw(a, 0), sw(a, 1)); return 0u; };
-    p["2819:01A2"] = [this](const auto&) { return ret(input_peek_event()); };
-    p["2819:01B0"] = [this](const auto&) { return ret(input_get_event()); };
-    p["2819:0210"] = [this](const auto& a) { zone_remove(fp(a, 0)); return 0u; };
-    p["2819:0233"] = [this](const auto& a) { zone_drop_first(a.at(0)); return 0u; };
-    p["2819:03CA"] = [this](const auto& a) { cursor_save_bg_from(fp(a, 0), fp(a, 2)); return 0u; };
-    p["2819:0409"] = [this](const auto& a) { cursor_draw_to(fp(a, 0), fp(a, 2)); return 0u; };
-    p["2819:0544"] = [this](const auto&) { kbd_restore(); return 0u; };
-    p["2819:055F"] = [this](const auto& a) { kbd_set_keymap(fp(a, 0)); return 0u; };
-    p["2819:0590"] = [this, sw, u](const auto& a) { return u(static_cast<std::uint16_t>(kbd_gamekeys_mode(sw(a, 0)))); };
-    p["2819:07E9"] = [this, u](const auto&) { return u(kbd_peek()); };
-    p["2819:0843"] = [this, u](const auto&) { return u(kbd_get()); };
-    p["2819:0847"] = [this](const auto&) { kbd_flush(); return 0u; };
-    p["2819:099D"] = [this](const auto&) { kbd_flush(); return 0u; };
-    p["2819:0987"] = [this, u](const auto&) { return u(key_peek_event()); };
-    p["2819:098D"] = [this, u](const auto&) { return u(key_next_event()); };
-    p["2819:09A1"] = [this, u](const auto& a) { return u(key_translate(a.at(0))); };
-    p["2819:09B0"] = [this, u](const auto& a) { return u(zone_remove_checked(fp(a, 0))); };
-    p["2819:0AB0"] = [this, u](const auto&) { return u(cursor_show()); };
-    p["2819:0B02"] = [this, u](const auto&) { return u(cursor_hide()); };
-    p["2819:0B2A"] = [this, u](const auto& a) {
-        return u(static_cast<std::uint16_t>(cursor_hide_in_rect(a.at(0), a.at(1), a.at(2), a.at(3))));
-    };
-    p["2819:0B8A"] = [this, u](const auto&) { return u(cursor_freeze()); };
-    p["2819:0B9A"] = [this, u](const auto&) { return u(cursor_unfreeze()); };
-    p["2819:0BE0"] = [this](const auto& a) { cursor_define_shape(fp(a, 0), fp(a, 2)); return 0u; };
-    p["2819:0C80"] = [this, u](const auto&) { return u(input_init()); };
-    p["2819:0CEE"] = [this](const auto&) { input_shutdown(); return 0u; };
-    p["2819:0D10"] = [this](const auto& a) { input_timer_slot(a.at(0)); return 0u; };
-    p["2819:1297"] = [this](const auto&) { cursor_refresh_shape(); return 0u; };
-    p["2819:15B1"] = [this](const auto&) { input_reset(); return 0u; };
-    // test helpers: keyboard IRQ (scancode, BIOS word); mouse hardware lives in the probe
-    p["KEY:0000"] = [this](const auto& a) { kbd_irq(static_cast<std::uint8_t>(a.at(0)), a.at(1)); return 0u; };
-    p["MOUSE:0000"] = [this](const auto& a) {
-        mouse.mx = static_cast<std::int16_t>(mouse.mx + static_cast<std::int16_t>(a.at(0)));
-        mouse.my = static_cast<std::int16_t>(mouse.my + static_cast<std::int16_t>(a.at(1)));
-        mouse.buttons = a.at(2);
-        return 0u;
-    };
+    add_input_probes(p); // 2819 (engine/program.cpp)
     p["12AF:0217"] = [this](const auto& a) {
         pal_ramp_apply3(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), a.at(7));
         return 0u;
     };
-    p["2EA0:0F74"] = [this, sw](const auto& a) { text_draw_char(sw(a, 0), sw(a, 1), static_cast<std::uint8_t>(a.at(2))); return 0u; };
-    p["2EA0:0F8F"] = [this, sw](const auto& a) { text_draw(sw(a, 0), sw(a, 1), fp(a, 2)); return 0u; };
-    p["2EA0:100D"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(text_width(fp(a, 0)))); };
-    p["2EA0:1062"] = [this](const auto& a) {
-        return static_cast<std::uint32_t>(static_cast<std::uint16_t>(char_width(static_cast<std::uint8_t>(a.at(0)))));
-    };
-    p["2EA0:1175"] = [this](const auto& a) { sprite_recolor(fp(a, 0), static_cast<std::uint8_t>(a.at(2))); return 0u; };
     p["173C:0007"] = [this](const auto&) { panels_load(); return 0u; };
     p["173C:012D"] = [this](const auto& a) { panels_palette(a.at(0)); return 0u; };
     p["1751:000D"] = [this](const auto&) { panel_init(); return 0u; };
@@ -309,46 +229,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["1104:07E9"] = [this](const auto&) { snd_stop_music(); return 0u; };
     p["1104:080B"] = [this](const auto& a) { snd_play_sfx(fp(a, 0), a.at(2), a.at(3)); return 0u; };
     p["1104:0837"] = [this](const auto&) { snd_stop_sfx(); return 0u; };
-    p["2975:0283"] = [this](const auto& a) { return static_cast<std::uint32_t>(psm_mus_init(fp(a, 0), a.at(2))); };
-    p["2975:02D4"] = [this](const auto&) { psm_mus_shutdown(); return 0u; };
-    for (std::uint16_t i = 0; i < 15; ++i) { // MUS stubs (jmp far into the linked module)
-        char key[16];
-        const auto off = static_cast<std::uint16_t>(0x021C + 5 * i);
-        std::snprintf(key, sizeof key, "2975:%04X", off);
-        p[key] = [this, off](const auto& a) { return snd_stub(off, a); };
-    }
-    p["2975:0469"] = [this](const auto& a) {
-        return static_cast<std::uint32_t>(psm_dma_init(fp(a, 0), a.at(2), a.at(3), a.at(4), a.at(5)));
-    };
-    p["2975:050B"] = [this](const auto&) { psm_dma_shutdown(); return 0u; };
-    for (std::uint16_t i = 0; i < 25; ++i) { // DMA stubs (jmp far into the linked module)
-        char key[16];
-        const auto off = static_cast<std::uint16_t>(0x03DC + 5 * i);
-        std::snprintf(key, sizeof key, "2975:%04X", off);
-        p[key] = [this, off](const auto& a) { return snd_stub(off, a); };
-    }
-    p["HWTIME:0000"] = [this](const auto& a) { // test step: device time += ticks (lo, hi), IRQs at the block ends
-        if (!pchw)
-            throw std::logic_error("HWTIME without emulated hardware");
-        pchw->sb.run_until(pchw->sb.now() + (a.at(0) | static_cast<std::uint64_t>(a.at(1)) << 16));
-        return 0u;
-    };
-    p["SERVICE:0000"] = [this](const auto& a) { // service chain with registers AX BX CX DX ES DI
-        DrvRegs r;
-        r.ax = a.at(0);
-        r.bx = a.at(1);
-        r.cx = a.at(2);
-        r.dx = a.at(3);
-        r.es = a.at(4);
-        r.di = a.at(5);
-        psm_service(r);
-        return static_cast<std::uint32_t>(r.ax | r.cx << 16);
-    };
-    // MUS timer routine, called like the timer core does (CS = module segment from the stub)
-    p["MUSTICK:0000"] = [this](const auto&) {
-        mus_timer(mem.u16(core::ghidra_seg(0x2975), 0x021F));
-        return 0u;
-    };
+    add_psm_probes(p, "2975");
     auto u32 = [](std::uint32_t v) { return v; };
     p["1E17:002D"] = [this, u32](const auto& a) { return u32(text_expand(fp(a, 0), fp(a, 2), fp(a, 4), a.at(6))); };
     p["1E17:00B5"] = [this, u32](const auto& a) { return u32(text_copy_to_cr(fp(a, 0), fp(a, 2), a.at(4))); };
@@ -509,14 +390,7 @@ const std::map<std::string, Xp01::ProbeFn>& Xp01::probe_functions()
     p["2746:01FE"] = [this](const auto&) { maze_init(); return 0u; };
     p["2746:0226"] = [this](const auto&) { maze_room_main(); return 0u; };
     p["2746:02DE"] = [this](const auto& a) { room79_dialog_event(a.at(0), a.at(1)); return 0u; };
-    p["1B7E:0570"] = [this](const auto& a) {
-        text_draw_centered(static_cast<std::int16_t>(a.at(0)), static_cast<std::int16_t>(a.at(1)), fp(a, 2));
-        return 0u;
-    };
-    p["1B7E:059C"] = [this](const auto& a) {
-        text_draw_centered_xy(static_cast<std::int16_t>(a.at(0)), static_cast<std::int16_t>(a.at(1)), fp(a, 2));
-        return 0u;
-    };
+    add_fx_probes(p, "1B7E", 0);
     p["1C5E:0009"] = [this](const auto&) { options_draw_frame(); return 0u; };
     p["1C5E:00BD"] = [this](const auto& a) { return static_cast<std::uint32_t>(options_confirm(fp(a, 0))); };
     p["1C5E:0436"] = [this](const auto&) { return static_cast<std::uint32_t>(options_menu()); };

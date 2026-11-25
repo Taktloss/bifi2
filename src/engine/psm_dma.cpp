@@ -2,8 +2,9 @@
 // output for the Sound Blaster 16 (stereo). Ported 1:1 on the module's memory; the hardware is
 // the emulated one of core/pchw.h. Doc: docs/modules/dma.md, docs/modules/pchw.md.
 // Addresses: "DMA3 XXXX" = offset in the unpacked module (its own segment after linking).
+// Shared by XP00 and XP01 (engine::Program): both load the same PSMDRV.DAT.
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 #include <array>
 #include <cstdio>
@@ -14,13 +15,12 @@ namespace bifi::engine {
 
 namespace {
 
-const std::uint16_t kSeg2975 = core::ghidra_seg(0x2975);
 constexpr std::uint16_t kDmaStubs = 0x03D2; // stub header DMA 1.02 (stubs from 03DC)
 
 struct Dma {
-    Xp01& x;
+    Program& x;
     std::uint16_t c;
-    using R = Xp01::DrvRegs;
+    using R = Program::DrvRegs;
 
     std::uint8_t b(std::uint16_t o) const { return x.mem.u8(c, o); }
     std::uint16_t w(std::uint16_t o) const { return x.mem.u16(c, o); }
@@ -1637,7 +1637,7 @@ struct Dma {
 // orig: XP01 2975:0469 psm_dma_init(module, port, a7, dma, voices) – shut down a linked DMA
 // module, link the new one (stub header 2975:03D2, CS:03D0 = DS after linking), entry 0 with
 // the 6 words; on failure unlink again. Returns entry 0's AX.
-std::uint16_t Xp01::psm_dma_init(FarPtr module, std::uint16_t port, std::uint16_t a7, std::uint16_t dma,
+std::uint16_t Program::psm_dma_init(FarPtr module, std::uint16_t port, std::uint16_t a7, std::uint16_t dma,
                                  std::uint16_t voices)
 {
     psm_dma_shutdown();
@@ -1654,7 +1654,7 @@ std::uint16_t Xp01::psm_dma_init(FarPtr module, std::uint16_t port, std::uint16_
 }
 
 // orig: XP01 2975:050B psm_dma_shutdown – entry 2 of a linked DMA module, then unlink.
-void Xp01::psm_dma_shutdown()
+void Program::psm_dma_shutdown()
 {
     if (mem.u16(kSeg2975, 0x03D0) == 0)
         return;
@@ -1663,7 +1663,7 @@ void Xp01::psm_dma_shutdown()
     mem.set16(kSeg2975, 0x03D0, 0);
 }
 
-std::uint32_t Xp01::dma_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args)
+std::uint32_t Program::dma_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args)
 {
     Dma d{*this, c};
     auto arg = [&](std::size_t i) -> std::uint16_t { return i < args.size() ? args[i] : 0; };
@@ -1694,7 +1694,7 @@ std::uint32_t Xp01::dma_entry(std::uint16_t c, std::uint16_t off, const std::vec
 // orig: DMA3 1D2C – service chain handler: 8006h → MUS callback (ES:DI = 27C8, DX = 20A6,
 // CX − 1); 02xxh with BH = CS:0262: 0202h → port/calibration (0F1B), 0206h with AX = port →
 // callback, 0204h with AX = port and CX ≠ 0 → 0A2F, DX |= 1; everything else to the next.
-void Xp01::dma_service(std::uint16_t c, DrvRegs& r)
+void Program::dma_service(std::uint16_t c, DrvRegs& r)
 {
     Dma d{*this, c};
     const auto bh = static_cast<std::uint8_t>(r.bx >> 8), bl = static_cast<std::uint8_t>(r.bx);
@@ -1730,14 +1730,14 @@ void Xp01::dma_service(std::uint16_t c, DrvRegs& r)
 }
 
 // orig: DMA3 0A49 – buffer interrupt of the card
-void Xp01::dma_irq(std::uint16_t c)
+void Program::dma_irq(std::uint16_t c)
 {
     Dma d{*this, c};
     d.irq();
 }
 
 // orig: DMA3 27C8 – music callback for the MUS module (BX = function 0/2/4/6)
-void Xp01::dma_music_callback(std::uint16_t c, DrvRegs& r)
+void Program::dma_music_callback(std::uint16_t c, DrvRegs& r)
 {
     Dma d{*this, c};
     d.music_callback(r);
@@ -1745,7 +1745,7 @@ void Xp01::dma_music_callback(std::uint16_t c, DrvRegs& r)
 
 // orig: DMA3 0D14…0D4F – IRQ handlers of the IRQ search: hit bit to CS:0D12 (master) or
 // CS:0D13 (slave), acknowledge at the DSP, EOI.
-void Xp01::dma_isr(std::uint16_t c, std::uint16_t off)
+void Program::dma_isr(std::uint16_t c, std::uint16_t off)
 {
     Dma d{*this, c};
     std::uint16_t at = 0x0D12;
@@ -1770,14 +1770,14 @@ void Xp01::dma_isr(std::uint16_t c, std::uint16_t off)
 
 // ---------------------------------------------------------------- hardware glue (not original)
 
-void Xp01::attach_pchw(core::PcHw* hw)
+void Program::attach_pchw(core::PcHw* hw)
 {
     pchw = hw;
     if (hw)
         hw->pic.on_irq = [this](std::uint8_t v) { irq_dispatch(v); };
 }
 
-std::uint8_t Xp01::io_in(std::uint16_t port)
+std::uint8_t Program::io_in(std::uint16_t port)
 {
     if (!pchw)
         throw std::logic_error("io_in without emulated hardware");
@@ -1789,7 +1789,7 @@ std::uint8_t Xp01::io_in(std::uint16_t port)
     return v;
 }
 
-void Xp01::io_out(std::uint16_t port, std::uint8_t v)
+void Program::io_out(std::uint16_t port, std::uint8_t v)
 {
     if (!pchw)
         throw std::logic_error("io_out without emulated hardware");
@@ -1800,16 +1800,16 @@ void Xp01::io_out(std::uint16_t port, std::uint8_t v)
     pchw->out(port, v);
 }
 
-void Xp01::io_if(bool on)
+void Program::io_if(bool on)
 {
     if (pchw)
         pchw->pic.set_if(on);
 }
 
-bool Xp01::io_if_state() const { return pchw ? pchw->pic.if_flag() : true; }
+bool Program::io_if_state() const { return pchw ? pchw->pic.if_flag() : true; }
 
 // An interrupt from the emulated PIC: the handler in the vector table (only ported handlers).
-void Xp01::irq_dispatch(std::uint8_t vector)
+void Program::irq_dispatch(std::uint8_t vector)
 {
     if (hw_devlog)
         hw_devlog(6, vector, 0, 0);
@@ -1818,7 +1818,7 @@ void Xp01::irq_dispatch(std::uint8_t vector)
     drv_far_call(h, r);
 }
 
-std::uint16_t Xp01::bios_tick_read()
+std::uint16_t Program::bios_tick_read()
 {
     if (test_stubs) { // the test bench rule (tests/re/xp01diff.py)
         if (++bios_tick_reads_ % 16 == 0)

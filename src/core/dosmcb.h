@@ -20,9 +20,9 @@ public:
 
     explicit DosMcb(DosMemory& mem) : mem_(mem) {}
 
-    // Chain as after the Turbo C start-up of XP01 in DOSBox-X: environment 07C9 (49h), program
-    // 0813 (`program_paras`), the rest free up to kTopSeg.
-    void reset(std::uint16_t program_paras);
+    // Chain as after the Turbo C start-up in DOSBox-X: environment 07C9 (49h), program 0813
+    // (`program_paras`), both named after the program ("XP01", "XP00"), the rest free up to kTopSeg.
+    void reset(std::uint16_t program_paras, const char* name = "XP01");
 
     // Results: 0 = ok, otherwise the DOS error code (CF set). `blocks` as BX afterwards.
     std::uint16_t alloc(std::uint16_t& seg, std::uint16_t& blocks);  // 48h

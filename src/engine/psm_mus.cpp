@@ -2,8 +2,9 @@
 // music player for OPL2/OPL3. Ported 1:1 on the module's memory (all state at the original
 // offsets of the module segment). Doc: docs/modules/sound.md.
 // Addresses: "MUS XXXX" = offset in the unpacked module (its own segment after linking).
+// Shared by XP00 and XP01 (engine::Program): both load the same PSMDRV.DAT.
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 #include <stdexcept>
 
@@ -19,9 +20,9 @@ constexpr std::uint16_t kTrack = 0x0796;  // track pointer per channel (0 = ende
 constexpr std::uint16_t kNext = 0x07A8;   // next event row per channel
 
 struct Mus {
-    Xp01& x;
+    Program& x;
     std::uint16_t c;
-    using R = Xp01::DrvRegs;
+    using R = Program::DrvRegs;
 
     std::uint8_t b(std::uint16_t o) const { return x.mem.u8(c, o); }
     std::uint16_t w(std::uint16_t o) const { return x.mem.u16(c, o); }
@@ -504,7 +505,7 @@ struct Mus {
 
 } // namespace
 
-std::uint32_t Xp01::mus_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& a)
+std::uint32_t Program::mus_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& a)
 {
     Mus m{*this, c};
     auto arg = [&a](std::size_t i) -> std::uint16_t { return i < a.size() ? a[i] : 0; };
@@ -770,7 +771,7 @@ std::uint32_t Xp01::mus_entry(std::uint16_t c, std::uint16_t off, const std::vec
     }
 }
 
-void Xp01::mus_timer(std::uint16_t c)
+void Program::mus_timer(std::uint16_t c)
 {
     Mus m{*this, c};
     m.tick();
@@ -779,7 +780,7 @@ void Xp01::mus_timer(std::uint16_t c)
 // orig: MUS 0F21 mus_service – BX = 0100h…0102h: answer with port/calibration/waits; 0103h
 // (AL ≠ 0, DX = own port, 9 channels): give up channel 8; 8009h: callback = ES:DI; 800Ah:
 // default callback; everything (also 0103h/8009h/800Ah) is passed on to the next handler.
-void Xp01::mus_service(std::uint16_t c, DrvRegs& r)
+void Program::mus_service(std::uint16_t c, DrvRegs& r)
 {
     Mus m{*this, c};
     const auto bh = static_cast<std::uint8_t>(r.bx >> 8), bl = static_cast<std::uint8_t>(r.bx);

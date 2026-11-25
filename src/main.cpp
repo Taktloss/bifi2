@@ -40,6 +40,7 @@ void usage()
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
                 "  --engine        portierte Engine ab xp01_main (Optionsmenü, dann Spielstand)\n"
+                "  --xp00          portiertes XP00 (Entwicklung): bisher nur der Systemstart\n"
                 "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
                 "                  endet beim Raumwechsel oder an nicht portierten Stellen\n"
                 "  --entry ID      mit --engine-room: Eingang (Ausgangskennung, z. B. 0x6E;\n"
@@ -102,6 +103,7 @@ int main(int argc, char** argv)
     int room = 1;
     int engine_room = 0;
     bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
+    bool xp00 = false;        // --xp00: XP00 (development: system start)
     int engine_entry = bifi::engine::kEntryDefault;
     double mouse_scale = 4;
     bool lenient = false;
@@ -134,6 +136,8 @@ int main(int argc, char** argv)
         } else if (!std::strcmp(argv[i], "--engine")) {
             engine_room = 0;
             engine_full = true;
+        } else if (!std::strcmp(argv[i], "--xp00")) {
+            xp00 = true;
         } else if (!std::strcmp(argv[i], "--engine-room") && i + 1 < argc) {
             engine_room = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
@@ -209,6 +213,18 @@ int main(int argc, char** argv)
             };
             o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
             bifi::engine::run_room_dev(m, vfs, o);
+        };
+    }
+    if (xp00) {
+        logic = [&](bifi::core::Machine& m) {
+            bifi::engine::RunOptions o;
+            o.mouse_scale = mouse_scale;
+            o.sound = sound;
+            o.script = script;
+            o.on_unported = [](const std::string& fn) {
+                std::fprintf(stderr, "bifi2: Ende der portierten Teile: %s\n", fn.c_str());
+            };
+            bifi::engine::run_xp00_dev(m, vfs, o);
         };
     }
     bifi::core::Machine machine;

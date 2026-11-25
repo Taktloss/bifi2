@@ -8,7 +8,7 @@
 // original keeps it: data in DGROUP (DS:0394…04A0, 1980…19BC), the keyboard ring, key
 // states and maps in the code segment (CS:0450…04C2, 06D0…0713).
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 namespace bifi::engine {
 
@@ -35,24 +35,26 @@ enum : std::uint16_t {
 
 } // namespace
 
-class Xp01::Input {
+class Program::Input {
 public:
-    explicit Input(Xp01& x) : x_(x), cs_(core::ghidra_seg(0x2819)), dseg_(x.ds.seg()) {}
+    explicit Input(Program& x) : x_(x), cs_(core::ghidra_seg(x.lay_.input)), dseg_(x.ds.seg()) {}
 
-    // ---- memory ----
-    std::uint16_t dw(std::uint16_t o) const { return x_.mem.u16(dseg_, o); }
-    std::uint8_t db(std::uint16_t o) const { return x_.mem.u8(dseg_, o); }
-    void sdw(std::uint16_t o, std::uint16_t v) { x_.mem.set16(dseg_, o, v); }
-    void sdb(std::uint16_t o, std::uint8_t v) { x_.mem.set8(dseg_, o, v); }
-    std::uint16_t cw(std::uint16_t o) const { return x_.mem.u16(cs_, o); }
-    std::uint8_t cb(std::uint16_t o) const { return x_.mem.u8(cs_, o); }
-    void scw(std::uint16_t o, std::uint16_t v) { x_.mem.set16(cs_, o, v); }
-    void scb(std::uint16_t o, std::uint8_t v) { x_.mem.set8(cs_, o, v); }
+    // ---- memory: DGROUP and code-segment offsets are written as in XP01 2819 and translated
+    // for the running program (Program::in_ds/in_cs) ----
+    std::uint16_t dw(std::uint16_t o) const { return x_.mem.u16(dseg_, x_.in_ds(o)); }
+    std::uint8_t db(std::uint16_t o) const { return x_.mem.u8(dseg_, x_.in_ds(o)); }
+    void sdw(std::uint16_t o, std::uint16_t v) { x_.mem.set16(dseg_, x_.in_ds(o), v); }
+    void sdb(std::uint16_t o, std::uint8_t v) { x_.mem.set8(dseg_, x_.in_ds(o), v); }
+    std::uint16_t cw(std::uint16_t o) const { return x_.mem.u16(cs_, x_.in_cs(o)); }
+    std::uint8_t cb(std::uint16_t o) const { return x_.mem.u8(cs_, x_.in_cs(o)); }
+    void scw(std::uint16_t o, std::uint16_t v) { x_.mem.set16(cs_, x_.in_cs(o), v); }
+    void scb(std::uint16_t o, std::uint8_t v) { x_.mem.set8(cs_, x_.in_cs(o), v); }
+    std::uint16_t code(std::uint16_t o) const { return x_.in_cs(o); } // stored near pointer
     std::uint16_t mw(std::uint16_t s, std::uint16_t o) const { return x_.mem.u16(s, o); }
     std::uint8_t mb(std::uint16_t s, std::uint16_t o) const { return x_.mem.u8(s, o); }
     void smb(std::uint16_t s, std::uint16_t o, std::uint8_t v) { x_.mem.set8(s, o, v); }
     void smw(std::uint16_t s, std::uint16_t o, std::uint16_t v) { x_.mem.set16(s, o, v); }
-    FarPtr dptr(std::uint16_t o) const { return x_.mem.ptr(dseg_, o); }
+    FarPtr dptr(std::uint16_t o) const { return x_.mem.ptr(dseg_, x_.in_ds(o)); }
 
     // ---- 00C0 cursor_anim_reset ----
     void anim_reset()
@@ -79,7 +81,7 @@ public:
         for (int i = 0; i < 8; i += 2)
             sdw(u16(0x19AC + i), dw(u16(0x486 + i)));
         FarPtr z = dptr(0x49A);
-        x_.ds.set_ptr(0x19B8, z);
+        x_.ds.set_ptr(x_.in_ds(0x19B8), z);
         std::uint16_t dx, cx;
         if (!z.null()) {
             dx = mw(z.seg, u16(z.off + 4));
@@ -162,7 +164,7 @@ public:
     // 09E0 zone_find_prev: target dx:bx. Found: CF = 0, previous node cx:di, node es:si.
     bool find_prev(std::uint16_t dx, std::uint16_t bx, std::uint16_t& cx, std::uint16_t& di)
     {
-        std::uint16_t es = dseg_, si = 0x496;
+        std::uint16_t es = dseg_, si = x_.in_ds(0x496);
         for (;;) {
             cx = mw(es, u16(si + 2));
             di = mw(es, si);
@@ -214,7 +216,7 @@ public:
             si = last_off_;
         } else {
             es = dseg_;
-            si = 0x496;
+            si = x_.in_ds(0x496);
             for (;;) {
                 std::uint16_t ax = mw(es, u16(si + 2)), di = mw(es, si);
                 if ((ax | di) == 0)
@@ -265,7 +267,7 @@ public:
             std::uint16_t bx = dw(0x458);
             set_lo(bx, lo(bx) ^ 4);
             sdb(0x458, lo(bx));
-            dst = x_.mem.ptr(dseg_, u16(bx + 0x45A));
+            dst = x_.mem.ptr(dseg_, x_.in_ds(u16(bx + 0x45A)));
         }
         FarPtr f = dptr(0x3CC);
         std::uint16_t w = mw(f.seg, f.off), h = mw(f.seg, u16(f.off + 2));
@@ -447,7 +449,7 @@ public:
     {
         std::uint16_t bx = dw(0x458);
         set_lo(bx, lo(bx) ^ 4);
-        FarPtr b = x_.mem.ptr(dseg_, u16(bx + 0x45A));
+        FarPtr b = x_.mem.ptr(dseg_, x_.in_ds(u16(bx + 0x45A)));
         Clip c = clip(b.seg, b.off, cx, dx);
         if (c.cf)
             return;
@@ -456,7 +458,7 @@ public:
     // 03B8 cursor_restore_bg_cur: the current buffer at the current position.
     void restore_bg_cur()
     {
-        FarPtr b = x_.mem.ptr(dseg_, u16(dw(0x458) + 0x45A));
+        FarPtr b = x_.mem.ptr(dseg_, x_.in_ds(u16(dw(0x458) + 0x45A)));
         Clip c = clip(b.seg, b.off, dw(0x48E), dw(0x490));
         if (c.cf)
             return;
@@ -488,7 +490,7 @@ public:
         std::uint16_t si = 0;
         std::uint16_t bx;
         FarPtr di;
-        auto buf = [&](std::uint16_t b) { return x_.mem.ptr(dseg_, u16(b + 0x45A)); };
+        auto buf = [&](std::uint16_t b) { return x_.mem.ptr(dseg_, x_.in_ds(u16(b + 0x45A))); };
         auto h_of = [&](FarPtr p) { return mw(p.seg, u16(p.off + 2)); };
         if (s16(cx) < s16(ax)) { // 12DE: old left of new
             bx = dw(0x458);
@@ -850,7 +852,7 @@ public:
             bx = u16(g.off + bx - 0x80);
         } else {
             es = dseg_;
-            bx = u16(bx + 0x3D4);
+            bx = u16(bx + x_.in_ds(0x3D4));
         }
         sdw(0x3D0, bx);
         sdw(0x3D2, es);
@@ -861,7 +863,7 @@ public:
         ax = u16(mw(es, u16(bx + 0xA)) << 2);
         FarPtr frames = x_.mem.ptr(es, bx);
         FarPtr f = x_.mem.ptr(frames.seg, u16(frames.off + ax));
-        x_.ds.set_ptr(0x3CC, f);
+        x_.ds.set_ptr(x_.in_ds(0x3CC), f);
         sdw(0x3C0, 0);
         sdw(0x3C2, 0);
         sdw(0x3C4, 0);
@@ -978,7 +980,7 @@ public:
                 if (z == prev) {
                     to_fcc = true;
                 } else {
-                    x_.ds.set_ptr(0x49A, z);
+                    x_.ds.set_ptr(x_.in_ds(0x49A), z);
                     std::uint16_t sh = mw(z.seg, u16(z.off + 6));
                     bool use = true;
                     if (sh == 0) {
@@ -1002,7 +1004,7 @@ public:
                     }
                 }
             } else {
-                x_.ds.set_ptr(0x49A, {});
+                x_.ds.set_ptr(x_.in_ds(0x49A), {});
             }
             if (!to_fcc && dw(0x3BC) >= 0x80) { // 0FAE
                 sdw(0x3C6, 0);
@@ -1125,7 +1127,7 @@ public:
                 sdw(0x3C2, ax);
                 ax = u16(ax + mw(shp.seg, u16(shp.off + 0xA)));
                 FarPtr frames = x_.mem.ptr(shp.seg, shp.off);
-                x_.ds.set_ptr(0x3CC, x_.mem.ptr(frames.seg, u16(frames.off + (ax << 2))));
+                x_.ds.set_ptr(x_.in_ds(0x3CC), x_.mem.ptr(frames.seg, u16(frames.off + (ax << 2))));
                 si |= 4;
             }
             break;
@@ -1215,9 +1217,9 @@ public:
     // Near hooks DS:049E/04A0: 0D0E (ret) or 05C2 (kbd_cursor_keys).
     void near_hook(std::uint16_t addr)
     {
-        if (addr == 0x0D0E)
+        if (addr == code(0x0D0E))
             return;
-        if (addr == 0x05C2) {
+        if (addr == code(0x05C2)) {
             cursor_keys();
             return;
         }
@@ -1348,29 +1350,29 @@ public:
     void buffered_install() // 07A1
     {
         call_199c();
-        sdw(0x199C, 0x07BF);
-        scw(0x454, 0x0720);
+        sdw(0x199C, code(0x07BF));
+        scw(0x454, code(0x0720));
     }
     void call_199c()
     {
         std::uint16_t h = dw(0x199C);
-        if (h == 0x07BF) {
+        if (h == code(0x07BF)) {
             scw(0x710, 0);
             scw(0x712, 0);
-        } else if (h != 0x0543) {
+        } else if (h != code(0x0543)) {
             throw std::logic_error("2819: unknown hook DS:199C");
         }
     }
     void buffered_flush() // 07B3
     {
-        if (cw(0x454) != 0x0720)
+        if (cw(0x454) != code(0x0720))
             buffered_install();
         scw(0x710, 0);
         scw(0x712, 0);
     }
     std::uint16_t peek_near() // 07CA
     {
-        if (cw(0x454) != 0x0720)
+        if (cw(0x454) != code(0x0720))
             buffered_install();
         std::uint16_t bx = cw(0x710);
         if (cw(0x712) == bx)
@@ -1379,7 +1381,7 @@ public:
     }
     std::uint16_t get_near() // 0818
     {
-        if (cw(0x454) != 0x0720)
+        if (cw(0x454) != code(0x0720))
             buffered_install();
         std::uint16_t bx = cw(0x710);
         if (cw(0x712) == bx)
@@ -1491,7 +1493,7 @@ public:
     std::uint16_t cs_seg() const { return cs_; }
 
 private:
-    Xp01& x_;
+    Program& x_;
     std::uint16_t cs_, dseg_;
     std::uint16_t last_seg_ = 0, last_off_ = 0;
 };
@@ -1499,159 +1501,159 @@ private:
 // ---- far entry points ----
 
 // orig: XP01 2819:0000 cursor_set_pos(x, y) – clamped to DS:03AA…03B0, redrawn when shown.
-void Xp01::cursor_set_pos(std::int16_t x, std::int16_t y)
+void Program::cursor_set_pos(std::int16_t x, std::int16_t y)
 {
     Input in(*this);
     in.reset();
     std::int16_t cx = x, dx = y;
-    if (!(s16(ds.u16(0x3AA)) < cx))
-        cx = s16(ds.u16(0x3AA));
-    else if (!(s16(ds.u16(0x3AE)) >= cx))
-        cx = s16(ds.u16(0x3AE));
-    if (!(s16(ds.u16(0x3AC)) < dx))
-        dx = s16(ds.u16(0x3AC));
-    else if (!(s16(ds.u16(0x3B0)) >= dx))
-        dx = s16(ds.u16(0x3B0));
-    std::uint16_t st = ds.u16(0x3B6);
+    if (!(s16(ds.u16(in_ds(0x3AA))) < cx))
+        cx = s16(ds.u16(in_ds(0x3AA)));
+    else if (!(s16(ds.u16(in_ds(0x3AE))) >= cx))
+        cx = s16(ds.u16(in_ds(0x3AE)));
+    if (!(s16(ds.u16(in_ds(0x3AC))) < dx))
+        dx = s16(ds.u16(in_ds(0x3AC)));
+    else if (!(s16(ds.u16(in_ds(0x3B0))) >= dx))
+        dx = s16(ds.u16(in_ds(0x3B0)));
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
     if (st & 1) {
-        ds.set16(0x3B6, 0xFFFF);
-        ds.set16(0x47E, 0);
-        ds.set16(0x480, 0);
-        std::uint16_t ox = ds.u16(0x486), oy = ds.u16(0x488);
-        ds.set16(0x486, u16(cx));
-        ds.set16(0x488, u16(dx));
+        ds.set16(in_ds(0x3B6), 0xFFFF);
+        ds.set16(in_ds(0x47E), 0);
+        ds.set16(in_ds(0x480), 0);
+        std::uint16_t ox = ds.u16(in_ds(0x486)), oy = ds.u16(in_ds(0x488));
+        ds.set16(in_ds(0x486), u16(cx));
+        ds.set16(in_ds(0x488), u16(dx));
         if (ox != u16(cx) || oy != u16(dx)) {
-            std::uint16_t px = ds.u16(0x48E), py = ds.u16(0x490);
-            ds.set16(0x48A, u16(ds.u16(0x486) + ds.u16(0x3A2)));
-            ds.set16(0x48C, u16(ds.u16(0x488) + ds.u16(0x3A4)));
-            in.zones_and_anim(ds.u16(0x396) | 3);
+            std::uint16_t px = ds.u16(in_ds(0x48E)), py = ds.u16(in_ds(0x490));
+            ds.set16(in_ds(0x48A), u16(ds.u16(in_ds(0x486)) + ds.u16(in_ds(0x3A2))));
+            ds.set16(in_ds(0x48C), u16(ds.u16(in_ds(0x488)) + ds.u16(in_ds(0x3A4))));
+            in.zones_and_anim(ds.u16(in_ds(0x396)) | 3);
             in.save_bg();
             in.move_overlap(px, py);
             in.draw();
             in.restore_bg(px, py);
-            ds.set16(0x396, 0);
+            ds.set16(in_ds(0x396), 0);
         }
-        ds.set16(0x3B6, st);
+        ds.set16(in_ds(0x3B6), st);
     } else {
-        ds.set16(0x486, u16(cx));
-        ds.set16(0x488, u16(dx));
-        ds.set16(0x47E, 0);
-        ds.set16(0x480, 0);
-        in.zones_and_anim(ds.u16(0x396) | 3);
+        ds.set16(in_ds(0x486), u16(cx));
+        ds.set16(in_ds(0x488), u16(dx));
+        ds.set16(in_ds(0x47E), 0);
+        ds.set16(in_ds(0x480), 0);
+        in.zones_and_anim(ds.u16(in_ds(0x396)) | 3);
     }
 }
 
 // orig: XP01 2819:01A2 input_peek_event – DS:19A6 without taking a key.
-FarPtr Xp01::input_peek_event()
+FarPtr Program::input_peek_event()
 {
     Input(*this).build_event();
-    return {0x19A6, ds.seg()};
+    return {in_ds(0x19A6), ds.seg()};
 }
 
 // orig: XP01 2819:01B0 input_get_event – with keys (translated, then the mapping table).
-FarPtr Xp01::input_get_event()
+FarPtr Program::input_get_event()
 {
     Input(*this).get_event();
-    return {0x19A6, ds.seg()};
+    return {in_ds(0x19A6), ds.seg()};
 }
 
 // orig: XP01 2819:0210 zone_remove – despite the name it (re)links the zone at the front.
-void Xp01::zone_remove(FarPtr z)
+void Program::zone_remove(FarPtr z)
 {
-    std::uint16_t st = ds.u16(0x3B6);
-    ds.set16(0x3B6, 0xFFFF);
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), 0xFFFF);
     Input(*this).push_front(z.seg, z.off);
-    ds.set16(0x396, 0xFFFF);
-    ds.set16(0x3B6, st);
+    ds.set16(in_ds(0x396), 0xFFFF);
+    ds.set16(in_ds(0x3B6), st);
 }
 
 // orig: XP01 2819:0233 zone_drop_first(n) – the list starts after the first n entries.
-void Xp01::zone_drop_first(std::uint16_t n)
+void Program::zone_drop_first(std::uint16_t n)
 {
-    std::uint16_t st = ds.u16(0x3B6);
-    ds.set16(0x3B6, 0xFFFF);
-    ds.set16(0x396, 0xFFFF);
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), 0xFFFF);
+    ds.set16(in_ds(0x396), 0xFFFF);
     std::uint16_t cx = u16(n + 1);
-    FarPtr p{0x496, ds.seg()};
+    FarPtr p{in_ds(0x496), ds.seg()};
     do {
         p = mem.ptr(p.seg, p.off);
         --cx;
     } while (cx != 0 && !p.null());
-    ds.set_ptr(0x496, p);
-    ds.set16(0x3B6, st);
+    ds.set_ptr(in_ds(0x496), p);
+    ds.set16(in_ds(0x3B6), st);
 }
 
 // orig: XP01 2819:03CA cursor_save_bg_from(dst, src) – background under the cursor from a
 // buffer laid out like the screen (src + DS:0492).
-void Xp01::cursor_save_bg_from(FarPtr dst, FarPtr src) { Input(*this).save_bg_from(false, src, dst); }
+void Program::cursor_save_bg_from(FarPtr dst, FarPtr src) { Input(*this).save_bg_from(false, src, dst); }
 
 // orig: XP01 2819:0409 cursor_draw_to(img, dst)
-void Xp01::cursor_draw_to(FarPtr img, FarPtr dst) { Input(*this).draw_to(img, dst); }
+void Program::cursor_draw_to(FarPtr img, FarPtr dst) { Input(*this).draw_to(img, dst); }
 
 // orig: XP01 2819:0544 kbd_restore
-void Xp01::kbd_restore()
+void Program::kbd_restore()
 {
     Input in(*this);
     const std::uint16_t cs = in.cs_seg();
-    if (mem.u16(cs, 0x454) == 0x053E)
+    if (mem.u16(cs, in_cs(0x454)) == in_cs(0x053E))
         return;
     in.call_199c();
-    mem.set16(cs, 0x454, 0x053E);
-    ds.set16(0x199C, 0x0543);
+    mem.set16(cs, in_cs(0x454), in_cs(0x053E));
+    ds.set16(in_ds(0x199C), in_cs(0x0543));
 }
 
 // orig: XP01 2819:055F kbd_set_keymap(scancodes[12]) – CS:0462 + scancode = key 1..12; a
 // scancode of 60h reaches CS:04C2 (the game-keys switch), as in the original.
-void Xp01::kbd_set_keymap(FarPtr p)
+void Program::kbd_set_keymap(FarPtr p)
 {
-    const std::uint16_t cs = core::ghidra_seg(0x2819);
+    const std::uint16_t cs = core::ghidra_seg(lay_.input);
     for (std::uint16_t i = 0; i < 0x60; ++i)
-        mem.set8(cs, u16(0x462 + i), 0);
+        mem.set8(cs, in_cs(u16(0x462 + i)), 0);
     for (std::uint16_t k = 1; k <= 12; ++k) {
         std::uint8_t sc = b(p, k - 1);
         if (sc <= 0x60)
-            mem.set8(cs, u16(0x462 + sc), static_cast<std::uint8_t>(k));
+            mem.set8(cs, in_cs(u16(0x462 + sc)), static_cast<std::uint8_t>(k));
     }
 }
 
 // orig: XP01 2819:0590 kbd_gamekeys_mode(on) – < 0 only queries; 0 also clears the states.
-std::int16_t Xp01::kbd_gamekeys_mode(std::int16_t on)
+std::int16_t Program::kbd_gamekeys_mode(std::int16_t on)
 {
-    const std::uint16_t cs = core::ghidra_seg(0x2819);
-    std::int16_t old = static_cast<std::int8_t>(mem.u8(cs, 0x4C2));
+    const std::uint16_t cs = core::ghidra_seg(lay_.input);
+    std::int16_t old = static_cast<std::int8_t>(mem.u8(cs, in_cs(0x4C2)));
     if (on < 0)
         return old;
     if (on > 0) {
-        mem.set8(cs, 0x4C2, 1);
+        mem.set8(cs, in_cs(0x4C2), 1);
         return old;
     }
-    mem.set8(cs, 0x4C2, 0);
+    mem.set8(cs, in_cs(0x4C2), 0);
     for (int i = 0; i < 12; ++i)
-        mem.set8(cs, u16(0x456 + i), 0);
+        mem.set8(cs, in_cs(u16(0x456 + i)), 0);
     return old;
 }
 
-std::uint16_t Xp01::kbd_peek() { return Input(*this).peek_near(); } // orig: XP01 2819:07E9
-std::uint16_t Xp01::kbd_get() { return Input(*this).get_near(); }   // orig: XP01 2819:0843
-void Xp01::kbd_flush() { Input(*this).buffered_flush(); }           // orig: XP01 2819:0847 / 099D
+std::uint16_t Program::kbd_peek() { return Input(*this).peek_near(); } // orig: XP01 2819:07E9
+std::uint16_t Program::kbd_get() { return Input(*this).get_near(); }   // orig: XP01 2819:0843
+void Program::kbd_flush() { Input(*this).buffered_flush(); }           // orig: XP01 2819:0847 / 099D
 
 // orig: XP01 2819:07ED kbd_wait – spins with interrupts enabled until a key is in the ring.
-std::uint16_t Xp01::kbd_wait()
+std::uint16_t Program::kbd_wait()
 {
     Input in(*this);
     const std::uint16_t cs = in.cs_seg();
-    if (mem.u16(cs, 0x454) != 0x0720)
+    if (mem.u16(cs, in_cs(0x454)) != in_cs(0x0720))
         in.buffered_install();
-    while (mem.u16(cs, 0x710) == mem.u16(cs, 0x712))
+    while (mem.u16(cs, in_cs(0x710)) == mem.u16(cs, in_cs(0x712)))
         cpu_spin();
     return in.get_near();
 }
 
-std::uint16_t Xp01::key_peek_event() { return Input(*this).key_peek_event(); } // orig: XP01 2819:0987
-std::uint16_t Xp01::key_next_event() { return Input(*this).key_next_event(); } // orig: XP01 2819:098D
+std::uint16_t Program::key_peek_event() { return Input(*this).key_peek_event(); } // orig: XP01 2819:0987
+std::uint16_t Program::key_next_event() { return Input(*this).key_next_event(); } // orig: XP01 2819:098D
 
 // orig: XP01 2819:0993 key_wait_event
-std::uint16_t Xp01::key_wait_event()
+std::uint16_t Program::key_wait_event()
 {
     for (;;) {
         std::uint16_t ax = Input(*this).key_next_event();
@@ -1662,126 +1664,126 @@ std::uint16_t Xp01::key_wait_event()
 }
 
 // orig: XP01 2819:09A1 key_translate_far
-std::uint16_t Xp01::key_translate(std::uint16_t key) { return Input(*this).translate(key); }
+std::uint16_t Program::key_translate(std::uint16_t key) { return Input(*this).translate(key); }
 
 // orig: XP01 2819:09B0 zone_remove_checked – 1 = was in the list.
-std::uint16_t Xp01::zone_remove_checked(FarPtr z)
+std::uint16_t Program::zone_remove_checked(FarPtr z)
 {
-    std::uint16_t st = ds.u16(0x3B6);
-    ds.set16(0x3B6, 0xFFFF);
-    ds.set16(0x396, 0xFFFF);
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), 0xFFFF);
+    ds.set16(in_ds(0x396), 0xFFFF);
     bool found = Input(*this).unlink(z.seg, z.off);
-    ds.set16(0x3B6, st);
+    ds.set16(in_ds(0x3B6), st);
     return found ? 1 : 0;
 }
 
 // orig: XP01 2819:0A35 zone_append / 0A67 / 0A8E (near; reachable only inside the module)
-void Xp01::zone_append(FarPtr z) { Input(*this).append(z.seg, z.off); }
-void Xp01::zone_insert_before(FarPtr z, FarPtr n) { Input(*this).insert_before(z.seg, z.off, n.seg, n.off); }
-void Xp01::zone_insert_after(FarPtr z, FarPtr n) { Input(*this).insert_after(z.seg, z.off, n.seg, n.off); }
+void Program::zone_append(FarPtr z) { Input(*this).append(z.seg, z.off); }
+void Program::zone_insert_before(FarPtr z, FarPtr n) { Input(*this).insert_before(z.seg, z.off, n.seg, n.off); }
+void Program::zone_insert_after(FarPtr z, FarPtr n) { Input(*this).insert_after(z.seg, z.off, n.seg, n.off); }
 
 // orig: XP01 2819:0AB0 cursor_show – returns the previous "shown" bit.
-std::uint16_t Xp01::cursor_show()
+std::uint16_t Program::cursor_show()
 {
     Input in(*this);
-    std::uint16_t ax = ds.u16(0x3B6);
+    std::uint16_t ax = ds.u16(in_ds(0x3B6));
     if (ax & 0x8000) {
-        std::uint16_t bx = ds.u16(0x3B8);
+        std::uint16_t bx = ds.u16(in_ds(0x3B8));
         if (bx) {
             bx = u16(bx << 1);
-            if (!(s16(bx) < s16(ds.u16(0x464))))
+            if (!(s16(bx) < s16(ds.u16(in_ds(0x464)))))
                 in.reset();
-            in.tick(!(ds.u8(0x3B6) & 1));
-            ax = ds.u16(0x3B6);
+            in.tick(!(ds.u8(in_ds(0x3B6)) & 1));
+            ax = ds.u16(in_ds(0x3B6));
         }
     }
     if (!(ax & 1)) {
-        ds.set16(0x3B6, 0xFFFF);
+        ds.set16(in_ds(0x3B6), 0xFFFF);
         in.save_bg();
         in.draw();
     }
-    ds.set16(0x3B6, u16((ax & 0x7FFF) | 1));
+    ds.set16(in_ds(0x3B6), u16((ax & 0x7FFF) | 1));
     return ax & 1;
 }
 
 // orig: XP01 2819:0B02 cursor_hide – returns the previous "shown" bit; sets the freeze bit.
-std::uint16_t Xp01::cursor_hide()
+std::uint16_t Program::cursor_hide()
 {
-    std::uint16_t ax = ds.u16(0x3B6);
+    std::uint16_t ax = ds.u16(in_ds(0x3B6));
     if (ax & 1) {
-        ds.set16(0x3B6, 0xFFFF);
+        ds.set16(in_ds(0x3B6), 0xFFFF);
         Input(*this).restore_bg_cur();
     }
-    ds.set16(0x3B6, u16((ax & 0xFFFE) | 0x8000));
+    ds.set16(in_ds(0x3B6), u16((ax & 0xFFFE) | 0x8000));
     return ax & 1;
 }
 
 // orig: XP01 2819:0B2A cursor_hide_in_rect(x, y, w, h) – hides the cursor if it overlaps
 // the rectangle (returns 1), else −1; both set the freeze bit.
-std::int16_t Xp01::cursor_hide_in_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht)
+std::int16_t Program::cursor_hide_in_rect(std::uint16_t x, std::uint16_t y, std::uint16_t wd, std::uint16_t ht)
 {
-    std::uint16_t ax = u16(ds.u16(0x3B6) | 0x8000);
+    std::uint16_t ax = u16(ds.u16(in_ds(0x3B6)) | 0x8000);
     if (ax & 1) {
-        ds.set16(0x3B6, 0xFFFF);
-        FarPtr f = ds.ptr(0x3CC);
+        ds.set16(in_ds(0x3B6), 0xFFFF);
+        FarPtr f = ds.ptr(in_ds(0x3CC));
         auto overlap = [](std::uint16_t a, std::uint16_t c, std::uint16_t len_a, std::uint16_t len_c) {
             if (a < c) // "sub; jb": add the rectangle's length, overlap if it carries
                 return static_cast<std::uint32_t>(u16(a - c)) + len_a > 0xFFFF;
             return u16(a - c) < len_c;
         };
-        bool ox = overlap(x, ds.u16(0x48E), wd, w(f));
-        bool oy = ox && overlap(y, ds.u16(0x490), ht, w(f, 2));
+        bool ox = overlap(x, ds.u16(in_ds(0x48E)), wd, w(f));
+        bool oy = ox && overlap(y, ds.u16(in_ds(0x490)), ht, w(f, 2));
         if (!oy) {
-            ds.set16(0x3B6, ax);
+            ds.set16(in_ds(0x3B6), ax);
             return -1;
         }
         Input(*this).restore_bg_cur();
     }
-    ds.set16(0x3B6, ax & 0xFFFE);
+    ds.set16(in_ds(0x3B6), ax & 0xFFFE);
     return static_cast<std::int16_t>(ax & 1);
 }
 
 // orig: XP01 2819:0B8A cursor_freeze – returns the previous freeze bit.
-std::uint16_t Xp01::cursor_freeze()
+std::uint16_t Program::cursor_freeze()
 {
-    std::uint16_t ax = ds.u16(0x3B6);
-    ds.set16(0x3B6, ax | 0x8000);
+    std::uint16_t ax = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), ax | 0x8000);
     return ax & 0x8000;
 }
 
 // orig: XP01 2819:0B9A cursor_unfreeze – catches up on the timer ticks that were skipped.
-std::uint16_t Xp01::cursor_unfreeze()
+std::uint16_t Program::cursor_unfreeze()
 {
     Input in(*this);
-    std::uint16_t ax = ds.u16(0x3B6);
+    std::uint16_t ax = ds.u16(in_ds(0x3B6));
     if (ax & 0x8000) {
-        std::uint16_t bx = ds.u16(0x3B8);
+        std::uint16_t bx = ds.u16(in_ds(0x3B8));
         if (bx) {
-            if (!(s16(bx) < s16(ds.u16(0x464))))
+            if (!(s16(bx) < s16(ds.u16(in_ds(0x464)))))
                 in.reset();
-            in.tick(!(ds.u8(0x3B6) & 1));
-            ax = ds.u16(0x3B6);
+            in.tick(!(ds.u8(in_ds(0x3B6)) & 1));
+            ax = ds.u16(in_ds(0x3B6));
         }
     }
-    ds.set16(0x3B6, ax & 0x7FFF);
+    ds.set16(in_ds(0x3B6), ax & 0x7FFF);
     return ax & 0x8000;
 }
 
 // orig: XP01 2819:0BE0 cursor_define_shape(src, dst) – 32-byte shape definition.
-void Xp01::cursor_define_shape(FarPtr src, FarPtr dst)
+void Program::cursor_define_shape(FarPtr src, FarPtr dst)
 {
     Input in(*this);
     in.reset();
-    std::uint16_t st = ds.u16(0x3B6);
-    ds.set16(0x3B6, 0xFFFF);
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), 0xFFFF);
     const bool shown = st & 1;
     if (shown)
         in.restore_bg_cur();
     for (int i = 0; i < 0x20; i += 2)
         setw(dst, i, w(src, i));
-    if (dst.off == ds.u16(0x3D0) && dst.seg == ds.u16(0x3D2)) {
-        ds.set16(0x47E, 0);
-        ds.set16(0x480, 0);
+    if (dst.off == ds.u16(in_ds(0x3D0)) && dst.seg == ds.u16(in_ds(0x3D2))) {
+        ds.set16(in_ds(0x47E), 0);
+        ds.set16(in_ds(0x480), 0);
         in.zones_and_anim(7);
     }
     in.select_shape();
@@ -1789,106 +1791,106 @@ void Xp01::cursor_define_shape(FarPtr src, FarPtr dst)
         in.save_bg();
         in.draw();
     }
-    ds.set16(0x3B6, st);
+    ds.set16(in_ds(0x3B6), st);
 }
 
 // orig: XP01 2819:0C80 input_init – mouse present (INT 33h vector and reset), state, then
 // the module's init table (2818:0000: keyboard hook 04C3, ring 0714). Returns DS:0394.
-std::uint16_t Xp01::input_init()
+std::uint16_t Program::input_init()
 {
     Input in(*this);
-    ds.set16(0x49E, 0x0D0E);
-    ds.set16(0x4A0, 0x0D0E);
+    ds.set16(in_ds(0x49E), in_cs(0x0D0E));
+    ds.set16(in_ds(0x4A0), in_cs(0x0D0E));
     std::uint16_t ax = 0;
     if ((mem.u16(0, 0xCC) | mem.u16(0, 0xCE)) && mouse_reset()) { // INT 33h vector, AX = 0
         mouse_read_mickeys();                                     // 2 (hide), 0Bh (discard)
         ax = 1;
     }
-    ds.set16(0x394, ax);
-    ds.set16(0x3B6, 0);
-    ds.set16(0x3C4, 0);
-    ds.set16(0x3C6, 0);
+    ds.set16(in_ds(0x394), ax);
+    ds.set16(in_ds(0x3B6), 0);
+    ds.set16(in_ds(0x3C4), 0);
+    ds.set16(in_ds(0x3C6), 0);
     in.select_shape();
-    ds.set16(0x396, 0xFFFF);
+    ds.set16(in_ds(0x396), 0xFFFF);
     in.zones_and_anim(0xFFFF);
     // 04C3 with ZF = 1: hook INT 9 once (DS:198A): old vector to CS:0450, handler 050A
     // (INT 21h/35h, 25h on the interrupt table), cursor keys on.
-    if (ds.u16(0x198A) == 0) {
-        ds.set16(0x198A, 0xFFFF);
-        mem.set16(in.cs_seg(), 0x450, mem.u16(0, 0x24));
-        mem.set16(in.cs_seg(), 0x452, mem.u16(0, 0x26));
-        mem.set16(0, 0x24, 0x050A);
+    if (ds.u16(in_ds(0x198A)) == 0) {
+        ds.set16(in_ds(0x198A), 0xFFFF);
+        mem.set16(in.cs_seg(), in_cs(0x450), mem.u16(0, 0x24));
+        mem.set16(in.cs_seg(), in_cs(0x452), mem.u16(0, 0x26));
+        mem.set16(0, 0x24, in_cs(0x050A));
         mem.set16(0, 0x26, in.cs_seg());
-        ds.set16(0x49E, 0x05C2);
+        ds.set16(in_ds(0x49E), in_cs(0x05C2));
     }
     // 0714 with ZF = 1: empty ring.
-    mem.set16(in.cs_seg(), 0x710, 0);
-    mem.set16(in.cs_seg(), 0x712, 0);
-    return ds.u16(0x394);
+    mem.set16(in.cs_seg(), in_cs(0x710), 0);
+    mem.set16(in.cs_seg(), in_cs(0x712), 0);
+    return ds.u16(in_ds(0x394));
 }
 
 // orig: XP01 2819:0CEE input_shutdown – table with ZF = 0: INT 9 back (DS:198A).
-void Xp01::input_shutdown()
+void Program::input_shutdown()
 {
-    if (ds.u16(0x198A) == 0xFFFF) {
-        const std::uint16_t cs = core::ghidra_seg(0x2819);
-        ds.set16(0x198A, 0);
-        mem.set16(0, 0x24, mem.u16(cs, 0x450));
-        mem.set16(0, 0x26, mem.u16(cs, 0x452));
+    if (ds.u16(in_ds(0x198A)) == 0xFFFF) {
+        const std::uint16_t cs = core::ghidra_seg(lay_.input);
+        ds.set16(in_ds(0x198A), 0);
+        mem.set16(0, 0x24, mem.u16(cs, in_cs(0x450)));
+        mem.set16(0, 0x26, mem.u16(cs, in_cs(0x452)));
     }
 }
 
 // orig: XP01 2819:0D10 input_timer_slot(ticks) – timer slot 0 (50 Hz).
-void Xp01::input_timer_slot(std::uint16_t ticks)
+void Program::input_timer_slot(std::uint16_t ticks)
 {
-    ds.set16(0x3B8, u16(ds.u16(0x3B8) + ticks));
-    ds.set16(0x466, u16(ds.u16(0x466) + ticks));
-    std::uint16_t st = ds.u16(0x3B6);
+    ds.set16(in_ds(0x3B8), u16(ds.u16(in_ds(0x3B8)) + ticks));
+    ds.set16(in_ds(0x466), u16(ds.u16(in_ds(0x466)) + ticks));
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
     if (s16(st) < 0)
         return;
     Input(*this).tick(st == 0);
 }
 
 // orig: XP01 2819:1297 cursor_refresh_shape
-void Xp01::cursor_refresh_shape()
+void Program::cursor_refresh_shape()
 {
     Input in(*this);
-    std::uint16_t st = ds.u16(0x3B6);
-    ds.set16(0x3B6, st | 0x8000);
-    std::uint16_t ax = ds.u16(0x3BC);
+    std::uint16_t st = ds.u16(in_ds(0x3B6));
+    ds.set16(in_ds(0x3B6), st | 0x8000);
+    std::uint16_t ax = ds.u16(in_ds(0x3BC));
     if (ax == 0x40) {
         ax = 0xFFFF;
-        ds.set16(0x396, 0xFFFF);
+        ds.set16(in_ds(0x396), 0xFFFF);
     }
-    ds.set16(0x3C6, ax);
+    ds.set16(in_ds(0x3C6), ax);
     in.select_shape();
     in.reset();
-    ds.set16(0x3B6, st);
+    ds.set16(in_ds(0x3B6), st);
 }
 
 // orig: XP01 2819:15B1 input_reset_far
-void Xp01::input_reset() { Input(*this).reset(); }
+void Program::input_reset() { Input(*this).reset(); }
 
 // Keyboard interrupt (IRQ 1) with a make/break scancode: the game-keys handler (050A) takes
 // mapped keys; otherwise the chain (CS:0454) goes to the BIOS (053E) or to the buffered
 // handler (0720), which blocks Pause, Ctrl+Break/ScrollLock and Ctrl+Alt+Del, lets the BIOS
 // store the key and moves the BIOS buffer into the ring CS:06D0. `bios_word` is the word the
 // BIOS would store (scancode << 8 | character, 0 = none), see core::bios_key_word.
-void Xp01::kbd_irq(std::uint8_t scancode, std::uint16_t bios_word)
+void Program::kbd_irq(std::uint8_t scancode, std::uint16_t bios_word)
 {
-    const std::uint16_t cs = core::ghidra_seg(0x2819);
-    if (mem.u16(0, 0x24) != 0x050A || mem.u16(0, 0x26) != cs) { // handler not installed
+    const std::uint16_t cs = core::ghidra_seg(lay_.input);
+    if (mem.u16(0, 0x24) != in_cs(0x050A) || mem.u16(0, 0x26) != cs) { // handler not installed
         bios_int9(scancode, bios_word);
         return;
     }
-    if (mem.u8(cs, 0x4C2) && (scancode & 0x7F) < 0x60) {
-        std::uint8_t k = mem.u8(cs, u16(0x462 + (scancode & 0x7F)));
+    if (mem.u8(cs, in_cs(0x4C2)) && (scancode & 0x7F) < 0x60) {
+        std::uint8_t k = mem.u8(cs, in_cs(u16(0x462 + (scancode & 0x7F))));
         if (k != 0) {
-            mem.set8(cs, u16(0x456 + k - 1), (scancode & 0x80) ? 0 : 1);
+            mem.set8(cs, in_cs(u16(0x456 + k - 1)), (scancode & 0x80) ? 0 : 1);
             return;
         }
     }
-    const bool buffered = mem.u16(cs, 0x454) == 0x0720;
+    const bool buffered = mem.u16(cs, in_cs(0x454)) == in_cs(0x0720);
     if (buffered) {
         if (scancode == 0xE1)
             return;
@@ -1899,13 +1901,13 @@ void Xp01::kbd_irq(std::uint8_t scancode, std::uint16_t bios_word)
     bios_int9(scancode, bios_word);
     if (!buffered)
         return;
-    std::uint16_t si = mem.u16(cs, 0x712);
+    std::uint16_t si = mem.u16(cs, in_cs(0x712));
     std::uint16_t bx = mem.u16(0x40, 0x1A);
     while (bx != mem.u16(0x40, 0x1C)) {
-        mem.set16(cs, u16(0x6D0 + si), mem.u16(0x40, bx));
+        mem.set16(cs, in_cs(u16(0x6D0 + si)), mem.u16(0x40, bx));
         si = u16((si + 2) & 0x3E);
-        if (mem.u16(cs, 0x710) != si)
-            mem.set16(cs, 0x712, si);
+        if (mem.u16(cs, in_cs(0x710)) != si)
+            mem.set16(cs, in_cs(0x712), si);
         bx = u16(bx + 2);
         if (!(bx < mem.u16(0x40, 0x82)))
             bx = mem.u16(0x40, 0x80);
@@ -1915,7 +1917,7 @@ void Xp01::kbd_irq(std::uint8_t scancode, std::uint16_t bios_word)
 
 // Minimal BIOS INT 9: shift states in 0040:0017 and the key word in the BIOS ring
 // (0040:001A head, 001C tail, 0080/0082 bounds). The platform computes the word.
-void Xp01::bios_int9(std::uint8_t scancode, std::uint16_t word)
+void Program::bios_int9(std::uint8_t scancode, std::uint16_t word)
 {
     std::uint8_t sh = mem.u8(0x40, 0x17);
     const bool up = scancode & 0x80;

@@ -33,7 +33,7 @@ FarPtr huge_sub(FarPtr p, std::uint32_t v)
 
 // orig: XP01 1000:02F2 huge_add_assign (Turbo C PADA@) – *p += v, result normalised; a
 // negative v goes to the subtraction path (and vice versa in 1000:0336).
-FarPtr Xp01::huge_add_assign(FarPtr p, std::int32_t v)
+FarPtr Program::huge_add_assign(FarPtr p, std::int32_t v)
 {
     return v < 0 ? huge_sub(p, 0u - static_cast<std::uint32_t>(v)) : huge_add(p, static_cast<std::uint32_t>(v));
 }

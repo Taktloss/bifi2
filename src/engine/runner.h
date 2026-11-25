@@ -46,4 +46,8 @@ struct RunOptions {
 // docs/modules/runner.md. Throws on calls into functions that are not ported yet.
 void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt);
 
+// Development mode XP00: loaded like DOS does, the ported system start 1076:0002 runs (intro and
+// menu are not ported yet). Environment BIFI_DUMP_SYSINIT=file: 1 MiB memory after the start.
+void run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt);
+
 } // namespace bifi::engine

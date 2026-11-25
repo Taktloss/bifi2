@@ -221,6 +221,31 @@ struct ProbeDos {
     }
 };
 
+// Device log as in tests/re/xp01diff.py: 8-byte entries <kind, a, b, c> (OPL writes, timer
+// driver API, port accesses and interrupts of the emulated sound hardware, fresh per run like
+// Xp01Diff.enable_pchw per call sequence).
+void attach_devices(bifi::engine::Program& x, std::vector<std::uint16_t>& devlog, bifi::core::PcHw& pchw)
+{
+    x.hw_opl_write = [&devlog](std::uint16_t port, std::uint8_t reg, std::uint8_t val) {
+        devlog.insert(devlog.end(), {1, port, reg, val});
+    };
+    x.hw_tdrv_log = [&devlog](std::uint16_t kind, bifi::core::FarPtr p, std::uint16_t ax) {
+        devlog.insert(devlog.end(), {kind, p.seg, p.off, ax});
+    };
+    x.attach_pchw(&pchw);
+    x.hw_devlog = [&devlog](std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c) {
+        devlog.insert(devlog.end(), {kind, a, b, c});
+    };
+}
+
+void write_devlog(std::ofstream& o, const std::vector<std::uint16_t>& devlog)
+{
+    for (std::uint16_t v : devlog) {
+        const char le[2] = {static_cast<char>(v), static_cast<char>(v >> 8)};
+        o.write(le, 2);
+    }
+}
+
 // Generic engine call: load a memory snapshot (DosMemory::kSize bytes), call one or more
 // ported XP01 functions by their Ghidra address with word arguments ("--" separates calls),
 // write the memory back, print DX:AX per call. With BIFI_DATA set, DOS file services work on
@@ -249,21 +274,9 @@ int probe_call(int argc, char** argv)
     // Same stubs as tests/re/xp01diff.py: each watchdog call in a busy-wait loop lets 1/100 s
     // pass (DS:1CF6 += 1); the retrace wait returns at once.
     x.test_stubs = true;
-    // Device log as in tests/re/xp01diff.py: 8-byte entries <kind, a, b, c>.
     std::vector<std::uint16_t> devlog;
-    x.hw_opl_write = [&devlog](std::uint16_t port, std::uint8_t reg, std::uint8_t val) {
-        devlog.insert(devlog.end(), {1, port, reg, val});
-    };
-    x.hw_tdrv_log = [&devlog](std::uint16_t kind, bifi::core::FarPtr p, std::uint16_t ax) {
-        devlog.insert(devlog.end(), {kind, p.seg, p.off, ax});
-    };
-    // Emulated sound hardware (fresh per run, like Xp01Diff.enable_pchw per call sequence):
-    // port accesses and interrupts go to the device log.
     bifi::core::PcHw pchw(mem);
-    x.attach_pchw(&pchw);
-    x.hw_devlog = [&devlog](std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c) {
-        devlog.insert(devlog.end(), {kind, a, b, c});
-    };
+    attach_devices(x, devlog, pchw);
     // Click countdown (scratch D000:0F18, also in xp01diff.py): when not 0, each watchdog call
     // decrements it; reaching 0 sets the left-press bit in DS:0474 (as the mouse callback does).
     x.hw_watchdog = [&x] {
@@ -343,10 +356,7 @@ int probe_call(int argc, char** argv)
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
     o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());
-    for (std::uint16_t v : devlog) {
-        const char le[2] = {static_cast<char>(v), static_cast<char>(v >> 8)};
-        o.write(le, 2);
-    }
+    write_devlog(o, devlog);
     return 0;
 }
 
@@ -365,6 +375,14 @@ int probe_call00(int argc, char** argv)
     pd.init(mem);
     bifi::engine::Xp00 x(mem, pd.dos.get());
     x.dac = dac;
+    const bifi::core::FarPtr mhw{0x0F00, bifi::core::kScratchSeg}; // mouse hardware, as in probe_call
+    x.mouse.present = x.w(mhw) != 0;
+    x.test_stubs = true;
+    std::vector<std::uint16_t> devlog;
+    bifi::core::PcHw pchw(mem);
+    attach_devices(x, devlog, pchw);
+    // watchdog stub as in xp01diff.py: 1/100 s passes (XP00 counter block DS:13D6, +0Eh)
+    x.hw_watchdog = [&x] { x.ds.set16(0x13E4, static_cast<std::uint16_t>(x.ds.u16(0x13E4) + 1)); };
     for (int i = 4; i < argc;) {
         const std::string name = argv[i++];
         std::vector<std::uint16_t> args;
@@ -376,17 +394,30 @@ int probe_call00(int argc, char** argv)
             std::fprintf(stderr, "unknown function %s\n", name.c_str());
             return 2;
         }
+        x.mouse.mx = static_cast<std::int16_t>(x.w(mhw, 2));
+        x.mouse.my = static_cast<std::int16_t>(x.w(mhw, 4));
+        x.mouse.buttons = x.w(mhw, 6);
+        pchw.pic.set_if(true); // each call starts with IF set (as Emu.call_far)
         try {
             std::printf("%08x\n", it->second(args));
+            if (name != "POKE:0000") {
+                x.setw(mhw, 2, static_cast<std::uint16_t>(x.mouse.mx));
+                x.setw(mhw, 4, static_cast<std::uint16_t>(x.mouse.my));
+                x.setw(mhw, 6, x.mouse.buttons);
+            }
         } catch (const bifi::engine::FatalExit& e) {
             std::printf("fatal\n");
             std::fprintf(stderr, "fatal_exit: %s\n", e.what());
             break;
         }
     }
+    x.setw(mhw, 2, static_cast<std::uint16_t>(x.mouse.mx));
+    x.setw(mhw, 4, static_cast<std::uint16_t>(x.mouse.my));
+    x.setw(mhw, 6, x.mouse.buttons);
     std::ofstream o(argv[3], std::ios::binary);
     o.write(reinterpret_cast<const char*>(&mem.b(0)), bifi::core::DosMemory::kSize);
     o.write(reinterpret_cast<const char*>(x.dac.data()), x.dac.size());
+    write_devlog(o, devlog);
     return 0;
 }
 

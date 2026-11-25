@@ -17,7 +17,6 @@
 #include "core/dos.h"
 #include "core/dosmem.h"
 #include "core/heap.h"
-#include "core/pchw.h"
 #include "core/vtime.h"
 #include "engine/dosfiles.h"
 #include "engine/program.h"
@@ -33,36 +32,30 @@ class Xp01 : public Program {
 public:
     Xp01(core::DosMemory& mem, core::Dos* dos = nullptr);
 
-    core::Segment ds; // DGROUP (Ghidra 350A)
-    core::Heap heap;  // 307D (see core/heap.h)
     gfx::DirtyMap dirty; // 2C3C, state in its code segment (flags CS:0000, spans CS:0FA0)
 
     // Memory helpers and the functions shared with XP00 (10D7, 306F, 3044, ptrlist_append):
     // engine/program.h.
 
     // ---- 3044: strings (assembler; uses a DGROUP table) ----
-    FarPtr str_upper(FarPtr s);                                            // 3044:0272
 
 
     // ---- 1104 / 10D7: files, groups, allocation with abort ----
     FarPtr unpack_in_memory(FarPtr src, std::uint32_t srclen, FarPtr dst, std::uint32_t dstmax); // 1104:09C0
-    void path_make(FarPtr name, FarPtr dst, std::uint16_t max);           // 1104:0CE7
+    void path_make(FarPtr name, FarPtr dst, std::uint16_t max) override;  // 1104:0CE7
     std::uint32_t file_load_into(FarPtr name, FarPtr buf, std::uint32_t max); // 1104:0D58
     void file_save(FarPtr name, FarPtr buf, std::uint32_t n);             // 1104:0E0D
-    FarPtr xalloc(std::uint32_t size);                                    // 1104:0F42
+    FarPtr xalloc(std::uint32_t size) override;                           // 1104:0F42
     void sys_init();                                                      // 1104:000A
-    std::uint16_t dos_handlers_install(std::uint16_t table_size);        // 2FB8:0270 (memory part)
     FarPtr res_load_from_group(FarPtr group, std::uint16_t i);            // 1104:109C (near)
     void version_check();                                                 // 1104:10F1 (near)
     void file_seek_or_die(FarPtr name, std::uint16_t handle, std::uint32_t pos); // 1104:106B
     FarPtr fgroup_open(FarPtr name, FarPtr fg);                           // 1104:11A9
     FarPtr fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t max); // 1104:1556
-    void fgroup_close_file(FarPtr fg);                                    // 1104:16FC
     std::uint32_t memgroup_size(FarPtr table, std::uint16_t i);           // 1104:172F
     FarPtr memgroup_get(FarPtr table, std::uint16_t i, FarPtr buf, std::uint32_t max); // 1104:175E
     std::uint16_t memgroup_reloc(FarPtr table);                            // 1104:17A5
     // ---- 1000: Turbo C runtime ----
-    static FarPtr huge_add_assign(FarPtr p, std::int32_t v);              // 1000:02F2
     static FarPtr huge_sub_assign(FarPtr p, std::int32_t v);              // 1000:0336
     static std::uint32_t tc_lxlsh(std::uint32_t v, std::uint8_t cl);      // 1000:0290
     static std::uint32_t tc_lxmul(std::uint32_t a, std::uint32_t b);      // 1000:01C8
@@ -76,9 +69,6 @@ public:
     std::int16_t tc_vsprintf(FarPtr buf, FarPtr fmt, FarPtr args);        // 3177:0068
     std::int16_t tc_sprintf(FarPtr buf, FarPtr fmt, std::span<const std::uint16_t> args); // 3177:0040
     std::uint32_t far_call(FarPtr fn, const std::vector<std::uint16_t>& args); // lcall [ptr]
-    // Differential tests only: far_call to an unported address holding "mov ax, imm16; retf"
-    // (B8 lo hi CB) returns imm16 (test stubs written by the harness). Off in the game.
-    bool test_stubs = false;
     // Development mode only (not original behaviour): far calls to unported functions are
     // reported through `on_unported` and return 0 instead of throwing.
     bool lenient_unported = false;
@@ -92,7 +82,6 @@ public:
     void room_samples_free();                                             // 1EC8:0187
     void global_samples_load();                                           // 1EC8:01CC
 
-    FarPtr cmdline_option(FarPtr name, std::uint16_t mode);               // 1104:0E6C
 
     // ---- 1060: main program ----
     FarPtr optname_decode(FarPtr dst, FarPtr src);                        // 1060:05BA (near)
@@ -103,7 +92,6 @@ public:
     void main_special_state();                                            // 1060:04BF
     void main_room_repeat(std::uint16_t cx);                              // 1060:054A (near)
     void main_room_back();                                                // 1060:05A3 (near)
-    std::uint16_t timer_set_base_rate(std::uint16_t divisor);             // 29C8:166D
     std::uint16_t parse_uint(FarPtr s);                                   // 300F:0026
     FarPtr utoa_static(std::uint16_t v);                                  // 302C:000E
     FarPtr itoa_static(std::int16_t v);                                   // 302C:0036
@@ -144,16 +132,14 @@ public:
     std::int16_t dirty_to_tilemap(FarPtr map, std::int16_t tw, std::int16_t th, std::int16_t cols, std::int16_t rows); // 2C3C:23C0
 
     // ---- palette: 10D7 (DAC), 1104 (shadow DS:19E8), 12AF (ramps CS:00A0) ----
-    void pal_set(FarPtr rgb, std::uint16_t start, std::uint16_t count);                     // 1104:08D1
-    void pal_load(FarPtr p);                                                                // 1104:090E
+    void pal_set(FarPtr rgb, std::uint16_t start, std::uint16_t count) override;            // 1104:08D1
+    void pal_load(FarPtr p) override;                                                       // 1104:090E
     void pal_ramp_build(std::uint16_t ramp, std::uint16_t start, std::uint16_t n);          // 12AF:01A0
     void pal_ramp_apply(FarPtr src, FarPtr dst, std::uint16_t count);                       // 12AF:01EF
     void pal_ramp_apply3(FarPtr src, FarPtr dst, std::uint16_t r, std::uint16_t g, std::uint16_t b,
                          std::uint16_t count);                                                  // 12AF:0217
 
     // ---- 1DE4: image effects ----
-    std::uint16_t rect_lerp(FarPtr r, std::uint16_t t);                                     // 1DE4:004E
-    void span_image_blit(FarPtr img, FarPtr surf);                                          // 1DE4:00A0
     void checker_fill(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr surf); // 1DE4:00D7
     void rect_set_bit7(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr surf); // 1DE4:0123
     void image_to_grey(FarPtr rgb, std::uint16_t base, FarPtr src, FarPtr dst);             // 1DE4:0158
@@ -166,8 +152,6 @@ public:
     // ---- 1B7E: screen output and effects (engine buffer *DS:1D24, screen *DS:02C4) ----
     void screen_present();                                                                  // 1B7E:000E
     void palette_fade_out();                                                                // 1B7E:0A70
-    void text_draw_centered(std::int16_t x, std::int16_t y, FarPtr s);                      // 1B7E:0570
-    void text_draw_centered_xy(std::int16_t x, std::int16_t y, FarPtr s);                   // 1B7E:059C
     void outro_play();                                                                      // 1D84:0008
     void gfx_state_save(FarPtr buf);                                                        // 1B7E:00F0
     void gfx_state_restore(FarPtr buf);                                                     // 1B7E:013B
@@ -175,89 +159,15 @@ public:
                          std::uint16_t bw, std::uint16_t bh);                               // 1B7E:0186
     void room_transition(std::uint16_t mask);                                               // 1B7E:0215
     void screen_curtain_in();                                                               // 1B7E:039F
-    void clip_reset_full();                                                                 // 1B7E:053C
     void screen_bands_in();                                                                 // 1B7E:0C80
     void screen_bands_out();                                                                // 1B7E:0D39
 
-    // ---- 2819: input and mouse cursor (state DS:0394…04A0, 1980…19BC; ring CS:06D0) ----
-    void cursor_set_pos(std::int16_t x, std::int16_t y);                                   // 2819:0000
-    FarPtr input_peek_event();                                                             // 2819:01A2
-    FarPtr input_get_event();                                                              // 2819:01B0
-    void zone_remove(FarPtr z);                                                            // 2819:0210
-    void zone_drop_first(std::uint16_t n);                                                 // 2819:0233
-    void cursor_save_bg_from(FarPtr dst, FarPtr src);                                      // 2819:03CA
-    void cursor_draw_to(FarPtr img, FarPtr dst);                                           // 2819:0409
-    void kbd_restore();                                                                    // 2819:0544
-    void kbd_set_keymap(FarPtr scancodes);                                                 // 2819:055F
-    std::int16_t kbd_gamekeys_mode(std::int16_t on);                                       // 2819:0590
-    std::uint16_t kbd_peek();                                                              // 2819:07E9
-    std::uint16_t kbd_wait();                                                              // 2819:07ED
-    std::uint16_t kbd_get();                                                               // 2819:0843
-    void kbd_flush();                                                                      // 2819:0847, 099D
-    std::uint16_t key_peek_event();                                                        // 2819:0987
-    std::uint16_t key_next_event();                                                        // 2819:098D
-    std::uint16_t key_wait_event();                                                        // 2819:0993
-    std::uint16_t key_translate(std::uint16_t key);                                        // 2819:09A1
-    std::uint16_t zone_remove_checked(FarPtr z);                                           // 2819:09B0
-    void zone_append(FarPtr z);                                                            // 2819:0A35 (near)
-    void zone_insert_before(FarPtr z, FarPtr n);                                           // 2819:0A67 (near)
-    void zone_insert_after(FarPtr z, FarPtr n);                                            // 2819:0A8E (near)
-    std::uint16_t cursor_show();                                                           // 2819:0AB0
-    std::uint16_t cursor_hide();                                                           // 2819:0B02
-    std::int16_t cursor_hide_in_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h); // 2819:0B2A
-    std::uint16_t cursor_freeze();                                                         // 2819:0B8A
-    std::uint16_t cursor_unfreeze();                                                       // 2819:0B9A
-    void cursor_define_shape(FarPtr src, FarPtr dst);                                      // 2819:0BE0
-    std::uint16_t input_init();                                                            // 2819:0C80
-    void input_shutdown();                                                                 // 2819:0CEE
-    void input_timer_slot(std::uint16_t ticks);                                            // 2819:0D10
-    void cursor_refresh_shape();                                                           // 2819:1297
-    void input_reset();                                                                    // 2819:15B1
-    // Keyboard IRQ: scancode from port 60h; `bios_word` = what the BIOS INT 9 stores.
-    void kbd_irq(std::uint8_t scancode, std::uint16_t bios_word);
+    // ---- 2819: input and mouse cursor, mouse hardware: engine/program.h ----
 
-    // ---- mouse hardware (INT 33h driver model; the platform fills it) ----
-    struct MouseHw {
-        bool present = false;
-        std::int16_t mx = 0, my = 0;  // mickeys since the last INT 33h/0Bh
-        std::uint16_t buttons = 0;    // INT 33h/05h AX
-    } mouse;
-    bool mouse_reset() { return mouse.present; }                          // INT 33h/00h
-    std::pair<std::int16_t, std::int16_t> mouse_read_mickeys()            // INT 33h/0Bh
-    {
-        auto r = std::pair{mouse.mx, mouse.my};
-        mouse.mx = mouse.my = 0;
-        return r;
-    }
-    std::uint16_t mouse_buttons() const { return mouse.buttons; }         // INT 33h/05h
-
-    // ---- 2B72: drawing surface (state CS:02EE far pixels, CS:02F2 w/pitch, CS:02F4 h) ----
-    void surf_get_image(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, FarPtr dst); // 2B72:0008
-    void surf_put_image(std::uint16_t x, std::uint16_t y, FarPtr img);                     // 2B72:0048
-    void surf_put_image_part(std::uint16_t x, std::uint16_t y, FarPtr img, std::uint16_t sx, std::uint16_t sy,
-                             std::uint16_t w, std::uint16_t h);                            // 2B72:0082
-    void surf_fill_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, std::uint8_t c); // 2B72:00D2
-    void surf_clear(std::uint8_t c);                                                       // 2B72:010A
-    void vga_wait_vretrace();                                                              // 2B72:0130
-    void surf_hline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c);  // 2B72:0140
-    void surf_vline(std::uint16_t x, std::uint16_t y, std::uint16_t len, std::uint8_t c);  // 2B72:0170
-    void surf_get(FarPtr desc);                                                            // 2B72:019A
-    void surf_blit_to_screen(std::uint16_t sx, std::uint16_t sy, std::uint16_t w, std::uint16_t h, std::uint16_t dx,
-                             std::uint16_t dy);                                            // 2B72:01BA
-    void surf_set(FarPtr desc);                                                            // 2B72:0224
-    void surf_frame_rect(std::uint16_t x, std::uint16_t y, std::uint16_t w, std::uint16_t h, std::uint8_t c); // 2B72:026A
+    // ---- 2B72: drawing surface: engine/program.h ----
 
     // ---- hardware waits: the platform (core::Machine) lets virtual time pass; the
     // differential tests install the same stubs on both sides ----
-    core::VirtualPit* pit = nullptr;   // timer core 29C8 (set by the runner; tests: none)
-    std::function<bool()> hw_vga_present;          // 2B72:02AC vga_detect
-    std::function<std::uint16_t()> hw_set_mode13;  // 2B72:020E (returns the old mode)
-    std::function<std::uint16_t()> hw_card_detect; // 2975:0343 (> FFh = no card; unset: none)
-    std::function<void()> hw_vretrace; // 2B72:0130 (port: next frame boundary)
-    std::function<void()> hw_watchdog; // 29C8:1965 inside busy-wait loops (port: virtual CPU time)
-    void timer_watchdog() { if (hw_watchdog) hw_watchdog(); } // 29C8:1965
-    std::function<void()> hw_spin;     // busy loops without a call (port: virtual CPU time)
-    void cpu_spin() { if (hw_spin) hw_spin(); else throw std::logic_error("busy wait without time source"); }
 
     // ---- 16E3: drawing the room ----
     void sprite_draw_entry(FarPtr e);                                     // 16E3:0005 (near)
@@ -267,22 +177,9 @@ public:
 
     // ---- 27C7: scaling ----
     std::uint16_t sprite_scale(FarPtr src, FarPtr dst, std::uint16_t max, std::int16_t sx, std::int16_t sy); // 27C7:0470
-    void scale_block(FarPtr src, FarPtr dst, std::uint16_t sw, std::uint16_t sh, std::uint16_t spitch,
-                     std::int16_t dw, std::int16_t dh, std::uint16_t dpitch); // 27C7:0430
+    // scale_block 27C7:0430: engine/program.h
 
-    // ---- 2EA0: sprites ----
-    FarPtr sprite_target_state() const;                                   // 2EA0:0E1E
-    void sprite_set_target(std::int16_t cx, std::int16_t cy, std::int16_t cw, std::int16_t ch, std::uint16_t pitch,
-                           std::uint16_t u, FarPtr dst);                  // 2EA0:0E24
-    std::int16_t sprite_draw_clip(std::int16_t x, std::int16_t y, FarPtr spr);    // 2EA0:0E5F
-    std::int16_t sprite_draw_clip_tr(std::int16_t x, std::int16_t y, FarPtr spr); // 2EA0:0EC3
-    void sprite_draw(std::int16_t x, std::int16_t y, FarPtr spr);                 // 2EA0:0F16
-    void text_draw_char(std::int16_t x, std::int16_t y, std::uint8_t c);         // 2EA0:0F74
-    void text_draw(std::int16_t x, std::int16_t y, FarPtr s);                    // 2EA0:0F8F
-    std::int16_t text_width(FarPtr s);                                           // 2EA0:100D
-    std::int16_t char_width(std::uint8_t c);                                     // 2EA0:1062
-    FarPtr font_state() const;                                                   // 2EA0:108C
-    void sprite_recolor(FarPtr spr, std::uint8_t delta);                         // 2EA0:1175
+    // ---- 2EA0: sprites and font: engine/program.h ----
 
     // ---- 13F7: sprite animation, ANIS interpreter ----
     void sprite_mark_dirty(FarPtr spr);                                   // 13F7:0001
@@ -643,62 +540,7 @@ public:
     void snd_stop_music();                                                // 1104:07E9
     void snd_play_sfx(FarPtr sfx, std::uint16_t a2, std::uint16_t arg);   // 1104:080B (a2 unused)
     void snd_stop_sfx();                                                  // 1104:0837
-    // Driver stub 2975:<off>: "jmp far" into a linked module (PSMDRV.DAT), otherwise
-    // 2975:0110 "xor ax,ax; cdq; retf" (DX:AX 0).
-    std::uint32_t snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args);
-
-    // ---- 2975: PSM driver linkage (docs/modules/sound.md) ----
-    // Registers of the register-based driver interfaces (service chain, callbacks).
-    struct DrvRegs {
-        std::uint16_t ax = 0, bx = 0, cx = 0, dx = 0, si = 0, di = 0, es = 0;
-    };
-    bool psm_link_module(FarPtr module, std::uint16_t stubs, std::uint16_t& ds_after); // 2975:0060
-    void psm_unlink_stubs(std::uint16_t stubs);                           // 2975:00F6
-    std::uint16_t psm_mus_init(FarPtr module, std::uint16_t port);        // 2975:0283
-    void psm_mus_shutdown();                                              // 2975:02D4
-    void psm_service(DrvRegs& r);                                         // 2975:0006
-    // Far call into a driver (callback, chain handler, timer routine): the module is identified
-    // by its header at seg:0000 (modules are aligned to a paragraph when linked).
-    void drv_far_call(FarPtr fn, DrvRegs& r);
-    // ---- PSMDRV module 5 "MUS 1.00" (src/engine/psm_mus.cpp), c = module segment ----
-    std::uint32_t mus_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args);
-    void mus_timer(std::uint16_t c);                                      // MUS 0A71
-    void mus_service(std::uint16_t c, DrvRegs& r);                        // MUS 0F21
-    // Hardware: OPL write (index port, register, value); the wait loops have no counterpart.
-    std::function<void(std::uint16_t port, std::uint8_t reg, std::uint8_t val)> hw_opl_write;
-    // ---- 29C8: driver API of the timer core, as used by the PSM drivers ----
-    std::uint16_t timer_is_installed();                                   // 29C8:1958
-    std::uint16_t timer_calibrate();                                      // 29C8:184F
-    void tdrv_set_stack(FarPtr stack);                                    // 29C8:11BE
-    void tdrv_set_periodic_stack(FarPtr cb, std::uint16_t ticks);         // 29C8:10EE
-    // Differential tests: driver API calls are logged instead of executed (kind 2 = 11BE,
-    // 3 = 10EE).
-    std::function<void(std::uint16_t kind, FarPtr p, std::uint16_t ax)> hw_tdrv_log;
-    // ---- PSMDRV module 3 "DMA 1.02" (SB16 stereo, src/engine/psm_dma.cpp) ----
-    std::uint16_t psm_dma_init(FarPtr module, std::uint16_t port, std::uint16_t a7, std::uint16_t dma,
-                               std::uint16_t voices);                     // 2975:0469
-    void psm_dma_shutdown();                                              // 2975:050B
-    std::uint32_t dma_entry(std::uint16_t c, std::uint16_t off, const std::vector<std::uint16_t>& args);
-    void dma_service(std::uint16_t c, DrvRegs& r);                        // DMA3 1D2C
-    void dma_irq(std::uint16_t c);                                        // DMA3 0A49
-    void dma_music_callback(std::uint16_t c, DrvRegs& r);                 // DMA3 27C8
-    void dma_isr(std::uint16_t c, std::uint16_t off);                     // DMA3 0D14…0D4F
-    // Emulated hardware of the drivers (core/pchw.h); IRQs go through irq_dispatch to the
-    // handler in the interrupt vector table.
-    core::PcHw* pchw = nullptr;
-    void attach_pchw(core::PcHw* hw);
-    std::uint8_t io_in(std::uint16_t port);
-    void io_out(std::uint16_t port, std::uint8_t v);
-    void io_if(bool on);   // sti / cli
-    bool io_if_state() const;
-    void irq_dispatch(std::uint8_t vector);
-    // BIOS tick 0040:006C as read by a driver wait loop (port: virtual time passes; tests: the
-    // test bench rule – every 16th read is one tick later).
-    std::uint16_t bios_tick_read();
-    unsigned bios_tick_reads_ = 0;
-    // Differential tests: I/O and interrupts (kind 4 = OUT port, value; 5 = IN port, value;
-    // 6 = interrupt vector).
-    std::function<void(std::uint16_t kind, std::uint16_t a, std::uint16_t b, std::uint16_t c)> hw_devlog;
+    // Driver stubs 2975, PSM drivers, timer driver API, emulated hardware: engine/program.h
 
     // ---- 173C / 1751: panel (verbs, inventory, status line) ----
     void panels_load();                                                   // 173C:0007
@@ -719,27 +561,17 @@ public:
     std::uint16_t inv_has(std::uint16_t item);                            // 1751:0ACD
     FarPtr panel_text(FarPtr s, std::uint16_t align);                     // 1751:0B06
 
-    // ---- 1E5C: PSMP2L.DAT ----
-    void p2l_open(std::int16_t music, std::int16_t samples);              // 1E5C:0009
-    void p2l_close();                                                     // 1E5C:0119
-    void p2l_free(FarPtr p);                                              // 1E5C:0176
-    FarPtr p2l_get_b(std::int32_t idx, FarPtr buf, std::int32_t max);     // 1E5C:0191
-    FarPtr p2l_get_a(std::int32_t idx, FarPtr buf, std::int32_t max);     // 1E5C:0210
-    FarPtr p2l_get_song(std::int32_t idx, FarPtr buf, std::int32_t max);  // 1E5C:028F
-    FarPtr p2l_get_c2(std::int32_t idx, FarPtr buf, std::int32_t max);    // 1E5C:049A
-    FarPtr p2l_load_entry(FarPtr entry, FarPtr buf);                      // 1E5C:056C
-    FarPtr p2l_read_at(std::uint32_t pos, std::uint32_t size, FarPtr buf, std::uint32_t alloc); // 1E5C:05E2
+    // ---- 1E5C: PSMP2L.DAT: engine/program.h ----
 
     void file_load(FarPtr fileinfo);                                      // 1104:0AE4
     void fileinfo_alloc(FarPtr p, std::uint32_t size);                    // 1104:0C81
     void fileinfo_free(FarPtr p);                                         // 1104:0CAB
-    std::int16_t file_exists(FarPtr name);                                // 1104:1045
     void res_load_named(FarPtr fi, FarPtr prefix, FarPtr name);           // 206F:0004
     FarPtr res_load(FarPtr fi, FarPtr name);                              // 206F:0092
     FarPtr res_load_tmp(FarPtr fi, FarPtr name);                          // 206F:006C
     // orig: XP01 1104:084E fatal_exit – shuts everything down and prints the message; the port
     // throws FatalExit (message = format string from memory, see m1104.cpp).
-    [[noreturn]] void fatal_exit(std::uint16_t fmt_off, FarPtr arg = {});
+    [[noreturn]] void fatal_exit(std::uint16_t fmt_off, FarPtr arg = {}) override;
     [[noreturn]] void fatal_exit_far(FarPtr fmt, FarPtr arg = {});
 
     // ---- 2FF3 / 3017: DOS file wrappers (assembler) ----
@@ -749,17 +581,12 @@ public:
     FarPtr mem_alloc(std::uint16_t size) { return heap.alloc(size); }                 // 307D:0750
     FarPtr mem_alloc_fill(std::uint16_t size) { return heap.alloc_fill(size); }       // 307D:0790
     FarPtr mem_alloc_huge_fill(std::uint32_t size) { return heap.alloc_huge_fill(size); } // 307D:07D0
-    int mem_free(FarPtr p) { return heap.free(p); }                                   // 307D:0720
-    int mem_free2(FarPtr p) { return heap.free2(p); }                                 // 307D:0840
     std::uint32_t mem_max_free() { return heap.max_free(); }                          // 307D:0870
 
     // ---- differential tests: call a ported function by name with word arguments ----
-    using ProbeFn = std::function<std::uint32_t(const std::vector<std::uint16_t>&)>;
     const std::map<std::string, ProbeFn>& probe_functions();
 
 private:
-    class Scaler;
-    class Input;
     class Anim;
     std::uint16_t text_len_codes(FarPtr s);                               // 1E17:000A (near)
     std::uint32_t text_copy_until(FarPtr src, FarPtr dst, std::uint16_t max, bool stop_lf, bool stop_space);
@@ -790,23 +617,13 @@ private:
     std::uint16_t anis_caller_di = 0; // DI of sprites_update when anis_run starts (see m13f7.cpp)
     std::int16_t parts_x = 0, parts_px = 0, parts_si = 0; // stale locals of anis_update_parts
     std::uint16_t parts_kind = 0;
-    void bios_int9(std::uint8_t scancode, std::uint16_t word);
-    FarPtr surf_state() const;
     void engine_buffer_reset();
     void panel_items_draw(std::uint16_t mask);
-    FarPtr surf_at(std::uint16_t x, std::uint16_t y) const;
-    void rep_movs(FarPtr& src, FarPtr& dst, std::uint16_t n);
-    void rep_stos(FarPtr& dst, std::uint8_t v, std::uint16_t n);
     std::uint8_t* screen_ptr(FarPtr p);
     FarPtr room_entry(std::int16_t room) const;
     void room_reloc_mbx(FarPtr m);
     void room_set_nod(FarPtr n);
     FarPtr actions_state() const;
-    FarPtr sprite_state_ptr(std::uint16_t off) const;
-    gfx::SpriteTarget sprite_target();
-    std::span<const std::uint8_t> sprite_bytes(FarPtr p);
-    FarPtr p2l_get_ab(std::uint16_t flag, std::uint16_t count, std::uint16_t tab, std::int32_t idx, FarPtr buf,
-                      std::int32_t max);
     std::map<std::string, ProbeFn> probes_;
 };
 

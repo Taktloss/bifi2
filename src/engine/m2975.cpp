@@ -1,8 +1,9 @@
 // Bi-Fi 2 source port – XP01 module 2975 (assembler, PSM 2.00): linkage of the sound driver
 // modules from PSMDRV.DAT, service chain, and the timer driver API they use.
-// Doc: docs/modules/sound.md, docs/formats/psmdrv.md.
+// Doc: docs/modules/sound.md, docs/formats/psmdrv.md. XP00 1AB4 is byte-identical (same offsets,
+// segment from ProgramLayout); its timer core 1B07 has the 29C8 entry points at the same offsets.
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "engine/xp01.h"
+#include "engine/program.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -10,7 +11,6 @@
 namespace bifi::engine {
 
 namespace {
-const std::uint16_t kSeg2975 = core::ghidra_seg(0x2975);
 constexpr std::uint16_t kMusStubs = 0x0212;  // stub header MUS 1.00 (stubs from 021C)
 constexpr std::uint16_t kNullStub = 0x0110;  // xor ax, ax; cdq; retf
 constexpr std::uint16_t kChainEnd = 0x005F;  // retf (end of the service chain)
@@ -30,7 +30,7 @@ bool module_is(const core::DosMemory& mem, std::uint16_t seg, const char (&id)[5
 // 0…0Fh is taken as such a gap), then the stubs become "jmp far" to the entry offsets and the
 // import table behind the stubs is copied to the module (+18h + 2·entries). `ds_after` is DS
 // on return (the 2975 segment when imports were copied, otherwise the module segment).
-bool Xp01::psm_link_module(FarPtr module, std::uint16_t stubs, std::uint16_t& ds_after)
+bool Program::psm_link_module(FarPtr module, std::uint16_t stubs, std::uint16_t& ds_after)
 {
     std::uint16_t ds = module.seg, si = module.off, bx = si;
     ds_after = ds;
@@ -90,7 +90,7 @@ bool Xp01::psm_link_module(FarPtr module, std::uint16_t stubs, std::uint16_t& ds
 
 // orig: XP01 2975:00F6 psm_unlink_stubs (near; ES:DI = stub header) – every stub becomes
 // "jmp far 2975:0110" (the original stubs were near jumps; the bytes differ from the image).
-void Xp01::psm_unlink_stubs(std::uint16_t stubs)
+void Program::psm_unlink_stubs(std::uint16_t stubs)
 {
     std::uint16_t di = static_cast<std::uint16_t>(stubs + 10);
     for (std::uint16_t n = mem.u16(kSeg2975, static_cast<std::uint16_t>(stubs + 6)); n != 0; --n) {
@@ -104,7 +104,7 @@ void Xp01::psm_unlink_stubs(std::uint16_t stubs)
 // orig: XP01 2975:0283 psm_mus_init(module, port) – shut down a linked MUS, link the new one
 // (CS:0210 = DS after linking, i.e. the 2975 segment), call entry 0 with (module, port);
 // on failure unlink again. Returns entry 0's AX (0 = failed).
-std::uint16_t Xp01::psm_mus_init(FarPtr module, std::uint16_t port)
+std::uint16_t Program::psm_mus_init(FarPtr module, std::uint16_t port)
 {
     psm_mus_shutdown();
     std::uint16_t ds_after = 0;
@@ -120,7 +120,7 @@ std::uint16_t Xp01::psm_mus_init(FarPtr module, std::uint16_t port)
 }
 
 // orig: XP01 2975:02D4 psm_mus_shutdown – entry 1 of a linked MUS, then unlink.
-void Xp01::psm_mus_shutdown()
+void Program::psm_mus_shutdown()
 {
     if (mem.u16(kSeg2975, 0x0210) == 0)
         return;
@@ -133,7 +133,7 @@ void Xp01::psm_mus_shutdown()
 // next segment) with handler DX enters at the head CS:0000; BX = 1: node ES:DI leaves the
 // chain; otherwise the message goes to the head handler (ljmp cs:[2]); each handler answers
 // or passes it on, the last one (2975:005F) is a bare retf.
-void Xp01::psm_service(DrvRegs& r)
+void Program::psm_service(DrvRegs& r)
 {
     if (r.bx == 0) {
         r.ax = r.di;
@@ -163,7 +163,7 @@ void Xp01::psm_service(DrvRegs& r)
     drv_far_call({mem.u16(kSeg2975, 2), mem.u16(kSeg2975, 4)}, r);
 }
 
-void Xp01::drv_far_call(FarPtr fn, DrvRegs& r)
+void Program::drv_far_call(FarPtr fn, DrvRegs& r)
 {
     if (fn.seg == kSeg2975 && fn.off == kChainEnd)
         return;
@@ -207,7 +207,7 @@ void Xp01::drv_far_call(FarPtr fn, DrvRegs& r)
     throw std::logic_error(buf);
 }
 
-std::uint32_t Xp01::snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args)
+std::uint32_t Program::snd_stub(std::uint16_t off, const std::vector<std::uint16_t>& args)
 {
     if (mem.u8(kSeg2975, off) != 0xEA)
         return 0;
@@ -225,15 +225,15 @@ std::uint32_t Xp01::snd_stub(std::uint16_t off, const std::vector<std::uint16_t>
 
 // orig: XP01 29C8:1958 timer_is_installed – CS:0086 ≠ 0 once timer_init ran. Port: the virtual
 // timer is installed with the logic thread (in the tests: the harness stub returns 1).
-std::uint16_t Xp01::timer_is_installed() { return (pit != nullptr || test_stubs) ? 1 : 0; }
+std::uint16_t Program::timer_is_installed() { return (pit != nullptr || test_stubs) ? 1 : 0; }
 
 // orig: XP01 29C8:184F timer_calibrate – loop passes per 4000h PIT ticks (CPU dependent).
 // Port: the value measured in DOSBox-X (docs/modules/sound.md), only stored by the MUS module.
-std::uint16_t Xp01::timer_calibrate() { return 7; }
+std::uint16_t Program::timer_calibrate() { return 7; }
 
 // orig: XP01 29C8:11BE tdrv_set_stack(ES:BX) – stack for the periodic driver callback.
 // Port: callbacks run on the logic thread's stack; only "set" (ES:BX ≠ 0) is passed on.
-void Xp01::tdrv_set_stack(FarPtr stack)
+void Program::tdrv_set_stack(FarPtr stack)
 {
     if (hw_tdrv_log) {
         hw_tdrv_log(2, stack, 0);
@@ -246,7 +246,7 @@ void Xp01::tdrv_set_stack(FarPtr stack)
 // orig: XP01 29C8:10EE tdrv_set_periodic_stack(ES:BX, AX) – driver callback every AX PIT ticks
 // (AX = 0 or no stack: off), see core::VirtualPit::drv_set_periodic. The callback is a far call
 // into the module with AL = catch-up counter.
-void Xp01::tdrv_set_periodic_stack(FarPtr cb, std::uint16_t ticks)
+void Program::tdrv_set_periodic_stack(FarPtr cb, std::uint16_t ticks)
 {
     if (hw_tdrv_log) {
         hw_tdrv_log(3, cb, ticks);

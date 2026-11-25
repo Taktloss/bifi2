@@ -140,8 +140,8 @@ constexpr std::uint16_t kRoomCount = 0x5C;
 std::uint16_t room_off(std::uint16_t n) { return static_cast<std::uint16_t>(n * 0x44); }
 } // namespace
 
-// orig: XP01 29C8:166D timer_set_base_rate (see core/vtime.h; without a PIT: no effect)
-std::uint16_t Xp01::timer_set_base_rate(std::uint16_t divisor)
+// orig: XP01 29C8:166D / XP00 1B07:166D timer_set_base_rate (see core/vtime.h; without a PIT: no effect)
+std::uint16_t Program::timer_set_base_rate(std::uint16_t divisor)
 {
     return pit ? pit->set_base_rate(divisor) : 0; // previous base rate CS:0098
 }

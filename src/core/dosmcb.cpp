@@ -12,7 +12,7 @@ constexpr std::uint16_t kFree = 0;
 constexpr std::uint16_t kErrMcbDestroyed = 7, kErrNoMemory = 8, kErrBadAddress = 9;
 } // namespace
 
-void DosMcb::reset(std::uint16_t program_paras)
+void DosMcb::reset(std::uint16_t program_paras, const char* name)
 {
     const std::uint16_t env = kFirstMcb, prog = kPspSeg - 1;
     set_type(env, 'M');
@@ -22,9 +22,11 @@ void DosMcb::reset(std::uint16_t program_paras)
     set_owner(prog, kPspSeg);
     set_size(prog, program_paras);
     for (std::uint16_t m : {env, prog}) {
-        static constexpr char kName[8] = {'X', 'P', '0', '1', 0, 0, 0, 0};
-        for (std::uint16_t i = 0; i < 8; ++i)
-            mem_.set8(m, static_cast<std::uint16_t>(8 + i), static_cast<std::uint8_t>(kName[i]));
+        bool end = false;
+        for (std::uint16_t i = 0; i < 8; ++i) {
+            end = end || name[i] == 0;
+            mem_.set8(m, static_cast<std::uint16_t>(8 + i), end ? 0 : static_cast<std::uint8_t>(name[i]));
+        }
     }
     const auto rest = static_cast<std::uint16_t>(kPspSeg + program_paras);
     set_type(rest, 'Z');

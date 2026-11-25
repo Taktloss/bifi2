@@ -169,11 +169,25 @@ void Xp01::screen_curtain_in()
     engine_buffer_reset();
 }
 
-// orig: XP01 1B7E:053C clip_reset_full – clip block *DS:19E4 = 0, 0, 320, 200, pitch 320,
-// height 200, target A000:0000.
-void Xp01::clip_reset_full()
+// orig: XP01 1B7E:04E2 / XP00 1248:039F screen_reset – screen off, surface back to the
+// screen and black, DAC black, then the CMBMOU palette *DS:19DC and clip_reset_full.
+void Program::screen_reset()
 {
-    FarPtr c = ds.ptr(0x19E4);
+    const FarPtr black{0x0700, core::kScratchSeg}; // bp-300h (dead before pal_load uses 0700 too)
+    // 10D7:02BB / 11E8:02B7 video_disable (port: no effect)
+    surf_set({});
+    surf_clear(0);
+    mem_set(black, 0, 0x300);
+    pal_set(black, 0, 0x100);
+    pal_load(ds.ptr(cmb(0x19DC)));
+    clip_reset_full();
+}
+
+// orig: XP01 1B7E:053C / XP00 1248:03F9 clip_reset_full – clip block *DS:19E4 = 0, 0, 320, 200,
+// pitch 320, height 200, target A000:0000.
+void Program::clip_reset_full()
+{
+    FarPtr c = ds.ptr(cmb(0x19E4));
     setw(c, 0, 0);
     setw(c, 2, 0);
     setw(c, 4, 0x140);
@@ -244,16 +258,17 @@ void Xp01::palette_fade_out()
     pal_set(pal, 0, 0x100);
 }
 
-// orig: XP01 1B7E:0570 text_draw_centered(x, y, s) – horizontally centred on x
-void Xp01::text_draw_centered(std::int16_t x, std::int16_t y, FarPtr s)
+// orig: XP01 1B7E:0570 / XP00 1248:042D text_draw_centered(x, y, s) – horizontally centred on x
+void Program::text_draw_centered(std::int16_t x, std::int16_t y, FarPtr s)
 {
     text_draw(static_cast<std::int16_t>(x - (text_width(s) >> 1)), y, s);
 }
 
-// orig: XP01 1B7E:059C text_draw_centered_xy(x, y, s) – also vertically (font height / 2)
-void Xp01::text_draw_centered_xy(std::int16_t x, std::int16_t y, FarPtr s)
+// orig: XP01 1B7E:059C / XP00 1248:0459 text_draw_centered_xy(x, y, s) – also vertically (font
+// height / 2)
+void Program::text_draw_centered_xy(std::int16_t x, std::int16_t y, FarPtr s)
 {
-    const auto top = static_cast<std::int16_t>(y - (w(ds.ptr(0x19E0), 2) >> 1));
+    const auto top = static_cast<std::int16_t>(y - (w(ds.ptr(cmb(0x19E0)), 2) >> 1));
     text_draw(static_cast<std::int16_t>(x - (text_width(s) >> 1)), top, s);
 }
 

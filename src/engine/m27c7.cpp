@@ -1,4 +1,5 @@
-// Bi-Fi 2 source port – XP01 module 27C7 (assembler): scaling raw images. Transferred
+// Bi-Fi 2 source port – XP01 module 27C7 / XP00 1840 (assembler, byte-identical up to 046Fh):
+// scaling raw images. Transferred
 // instruction by instruction (registers as variables, carry flags explicit); the work values
 // stay where the original keeps them, in the module's code segment:
 //   CS:00 source pitch, 02 destination pitch, 04 source width, 06 source height,
@@ -19,9 +20,9 @@ struct Regs {
 
 } // namespace
 
-class Xp01::Scaler {
+class Program::Scaler {
 public:
-    explicit Scaler(Xp01& x) : x_(x), cs_{0, core::ghidra_seg(0x27C7)} {}
+    explicit Scaler(Program& x) : x_(x), cs_{0, core::ghidra_seg(x.lay_.scale)} {}
 
     std::uint16_t cw(int o) const { return x_.w(cs_, o); }
     void scw(int o, std::uint16_t v) { x_.setw(cs_, o, v); }
@@ -317,7 +318,7 @@ public:
     }
 
 private:
-    Xp01& x_;
+    Program& x_;
     FarPtr cs_;
 };
 
@@ -374,8 +375,8 @@ std::uint16_t Xp01::sprite_scale(FarPtr src, FarPtr dst, std::uint16_t max, std:
     return size;
 }
 
-// orig: XP01 27C7:0430 scale_block(src, dst, sw, sh, spitch, dw, dh, dpitch)
-void Xp01::scale_block(FarPtr src, FarPtr dst, std::uint16_t sw, std::uint16_t sh, std::uint16_t spitch,
+// orig: XP01 27C7:0430 / XP00 1840:0430 scale_block(src, dst, sw, sh, spitch, dw, dh, dpitch)
+void Program::scale_block(FarPtr src, FarPtr dst, std::uint16_t sw, std::uint16_t sh, std::uint16_t spitch,
                        std::int16_t dw, std::int16_t dh, std::uint16_t dpitch)
 {
     Scaler s(*this);
