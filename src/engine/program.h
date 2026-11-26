@@ -368,12 +368,6 @@ public:
     }
     std::uint16_t mouse_buttons() const { return mouse.buttons; }         // INT 33h/05h
 
-protected:
-    class Scaler; // engine/m27c7.cpp (also used by Xp01::sprite_scale)
-
-private:
-    class Input;
-    void bios_int9(std::uint8_t scancode, std::uint16_t word);
     // XP01 offsets of module 2819 → this program (identity for XP01)
     std::uint16_t in_ds(std::uint16_t o) const
     {
@@ -383,6 +377,13 @@ private:
     {
         return static_cast<std::uint16_t>(o - (o < 0x09A1 ? lay_.in_cs_lo : lay_.in_cs_hi));
     }
+
+protected:
+    class Scaler; // engine/m27c7.cpp (also used by Xp01::sprite_scale)
+
+private:
+    class Input;
+    void bios_int9(std::uint8_t scancode, std::uint16_t word);
     // P2L: DGROUP variable / message relative to the layout
     std::uint16_t v_(std::uint16_t o) const { return static_cast<std::uint16_t>(lay_.p2l_vars + o); }
     std::uint16_t m_(std::uint16_t o) const { return static_cast<std::uint16_t>(lay_.p2l_msg + o); }

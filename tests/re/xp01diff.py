@@ -197,6 +197,16 @@ class Dos:
                     out[UC_X86_REG_BX] = blocks
             else:
                 out[UC_X86_REG_AX] = es
+        elif ah == 0x3A:  # remove directory: none, as core/dos.cpp
+            fail(3)
+        elif ah == 0x41:  # delete: files written in this sequence; game files are read-only
+            path = self._path(emu, ds, dx)
+            if path in self.vfiles:
+                del self.vfiles[path]
+            elif os.path.isfile(path):
+                fail(5)
+            else:
+                fail(2)
         elif ah == 0x59:
             out[UC_X86_REG_AX], out[UC_X86_REG_BX], out[UC_X86_REG_CX] = self.err, 0, 0
         else:
@@ -510,13 +520,14 @@ class Xp01Diff:
         self.pit2_reads = 0
         self.hw = None  # enable_pchw()
         self.skip_extra = []  # further linear ranges [lo, hi) left out of the comparison (per test)
+        self.max_insns = 200_000_000  # instruction limit of one original call (long sequences: more)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
         self.emu.uc.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
         # Stubs for hardware waits, identical in the probe (tests/probe.cpp): the timer
         # watchdog (29C8:1965) inside busy-wait loops lets 1/100 s pass (DS:1CF6 += 1).
         self.stubs = {}
-        if prog is not XP01:  # XP00: watchdog lets 1/100 s pass (no mouse/event script yet)
-            self.stub(prog.addr("29C8:1965"), self._watchdog_ticks)
+        if prog is not XP01:  # XP00: watchdog as for XP01 (ticks, click countdown, event script)
+            self.stub(prog.addr("29C8:1965"), self._watchdog)
             self.stub("11E8:02A7", lambda: 0)  # video_enable/video_disable as below
             self.stub("11E8:02B7", lambda: 0)
         if prog is XP01:
@@ -576,8 +587,7 @@ class Xp01Diff:
 
     def _watchdog(self):
         ds = self.emu.dgroup
-        v = struct.unpack("<H", bytes(self.emu.uc.mem_read(ds * 16 + 0x1CF6, 2)))[0]
-        self.emu.write(ds, 0x1CF6, struct.pack("<H", (v + 1) & 0xFFFF))
+        self._watchdog_ticks()
         n = struct.unpack("<H", self.emu.read(SCRATCH, CLICK_COUNT, 2))[0]
         if n:  # click countdown: reaching 0 sets the left-press bit DS:0474 |= 10h
             self.emu.write(SCRATCH, CLICK_COUNT, struct.pack("<H", n - 1))
@@ -793,7 +803,8 @@ class Xp01Diff:
                 self.irq(9)
                 ax, dx = 0, 0
             else:
-                ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR)
+                ax, dx = self.emu.call_far(self.emu.seg(seg), off, args, near=addr in NEAR,
+                                           max_insns=self.max_insns)
                 if self.fatal is None and not self._returned(self.emu.seg(seg), addr in NEAR):
                     # instruction limit reached (endless or extremely long loop in the original):
                     # the step is skipped, memory back to the state before it
