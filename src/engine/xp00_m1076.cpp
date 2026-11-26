@@ -22,6 +22,7 @@ const FarPtr kFileHdr8{0x0270, core::kScratchSeg}; // file_load: 8-byte header (
 const FarPtr kFgPath{0x0200, core::kScratchSeg};   // fgroup_open: path (bp-66h, 51h bytes), as XP01
 const FarPtr kFgHdr8{0x0260, core::kScratchSeg};   // fgroup_open: 8-byte entry header (bp-16h), as XP01
 const FarPtr kVersionFi{0x0E00, core::kScratchSeg}; // version_check: fileinfo bp-6Ah, as XP01 kSysFi
+const FarPtr kMainPath{0x0E80, core::kScratchSeg};  // xp00_main: path *SAVEGAME.SAV (bp-5Eh, 50h)
 bool lt(std::uint32_t a, std::uint32_t b) { return static_cast<std::int32_t>(a) < static_cast<std::int32_t>(b); }
 } // namespace
 
@@ -569,6 +570,42 @@ FarPtr Xp00::fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t
     if (unp)
         rib_unpack(buf, size, need);
     return buf;
+}
+
+// orig: XP00 105C:0008 xp00_main – system start, configuration, "/?" → help (fatal_exit
+// DS:0EB3), with music (DS:0098 ≠ 0) "/JUKEBOX" (DS:096E) → third menu entry DS:09D4; DS:10BC =
+// *SAVEGAME.SAV (DS:07AA) exists; P2L open; intro and menu: 1 (new game) deletes the saved game
+// (1D03:0150, result ignored) and 2 (continue) give errorlevel 0, otherwise (end) with
+// "/JUKEBOX" first the jukebox, errorlevel FFFFh; P2L closed. The original ends with
+// fatal_exit(NULL) → tc_exit(DS:00A6); the port returns DS:00A6 instead (the shutdown of
+// fatal_exit has no effect in the port).
+std::uint16_t Xp00::xp00_main()
+{
+    bool jukebox_on = false; // si
+    sys_start();
+    load_cfg();
+    if (!cmdline_option({0x0EB0, ds.seg()}, 1).null())
+        fatal_exit(0x0EB3);
+    if (ds.u16(0x0098) != 0) {
+        jukebox_on = !cmdline_option({0x096E, ds.seg()}, 1).null();
+        if (jukebox_on)
+            ds.set32(0x09D0, (static_cast<std::uint32_t>(ds.seg()) << 16) | 0x09D4);
+    }
+    path_make({0x07AA, ds.seg()}, kMainPath, 0x50);
+    ds.set8(0x10BC, static_cast<std::uint8_t>(file_exists(kMainPath)));
+    p2l_open(static_cast<std::int16_t>(ds.u16(0x0098)), static_cast<std::int16_t>(ds.u16(0x009C)));
+    const std::uint16_t res = intro_sequence();
+    if (res == 1 || res == 2) {
+        if (res == 1)
+            files.remove(kMainPath);
+        ds.set16(0x00A6, 0);
+    } else {
+        if (jukebox_on)
+            jukebox_run();
+        ds.set16(0x00A6, 0xFFFF);
+    }
+    p2l_close();
+    return ds.u16(0x00A6);
 }
 
 } // namespace bifi::engine

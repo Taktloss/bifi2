@@ -67,12 +67,17 @@ const std::map<std::string, Xp00::ProbeFn>& Xp00::probe_functions()
     p["1311:0134"] = [this](const auto& a) { intro_play_frames(fp(a, 0)); return 0u; };
     p["1311:0243"] = [this, s16](const auto& a) { intro_show_still(fp(a, 0), fp(a, 2), a.at(4), s16(a, 5)); return 0u; };
     p["1311:02C1"] = [this, s16](const auto& a) { intro_show_entry(fp(a, 0), a.at(2), a.at(3), s16(a, 4)); return 0u; };
+    p["1311:0342"] = [this](const auto&) { return static_cast<std::uint32_t>(main_menu()); };
+    p["1311:059D"] = [this](const auto&) { return static_cast<std::uint32_t>(intro_sequence()); };
+    p["1311:0789"] = [this](const auto&) { jukebox(); return 0u; };
+    p["1311:0BB5"] = [this](const auto&) { jukebox_run(); return 0u; };
     p["1840:0430"] = [this](const auto& a) {
         scale_block(fp(a, 0), fp(a, 2), a.at(4), a.at(5), a.at(6), static_cast<std::int16_t>(a.at(7)),
                     static_cast<std::int16_t>(a.at(8)), a.at(9));
         return 0u;
     };
     p["1D03:0007"] = [this](const auto& a) { return static_cast<std::uint32_t>(dos_file_size(fp(a, 0))); };
+    p["1D03:0150"] = [this](const auto& a) { return static_cast<std::uint32_t>(static_cast<std::uint16_t>(files.remove(fp(a, 0)))); };
     p["1076:1136"] = [this](const auto& a) { return ret(fgroup_open(fp(a, 0), fp(a, 2))); };
     p["1076:1496"] = [this](const auto& a) { return ret(fgroup_load(fp(a, 0), a.at(2), fp(a, 3), dw(a, 5))); };
     p["1076:161E"] = [this](const auto& a) { fgroup_close_file(fp(a, 0)); return 0u; };

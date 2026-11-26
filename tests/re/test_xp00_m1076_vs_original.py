@@ -109,6 +109,15 @@ def main():
         d.check_seq([("1076:0C74", [0, s, 0, cfg, 0x50], 0), ("1CEC:0038", [0, cfg, 0], 0xFFFF), ("1CEC:00BC", [5, 0x100, cfg, size], 0xFFFF),
                      ("1CEC:006F", [5], 0xFFFF), ("105C:00E4", [], 0)],
                     "load_cfg Tempo %d Länge %X" % (speed, size))
+    # dos_remove 1D03:0150 (xp00_main, "new game" deletes *SAVEGAME.SAV): a file written in the
+    # same sequence (removed, then again: not found), a missing one, a game file (read only)
+    cstr(e, s, 0, b"*SAVEGAME.SAV")
+    d.check_seq([("1076:0C74", [0, s, 0, cfg, 0x50], 0), ("1CEC:0038", [0, cfg, 0], 0xFFFF),
+                 ("1CEC:00BC", [5, 0x100, cfg, 4], 0xFFFF), ("1CEC:006F", [5], 0xFFFF),
+                 ("1D03:0150", [0, cfg], 0xFFFF), ("1D03:0150", [0, cfg], 0xFFFF)], "dos_remove geschrieben, zweimal")
+    for name in (b"FEHLT.SAV", b"RESOURCE\\INTROS.DAT"):
+        cstr(e, s, 0, name)
+        d.check("1D03:0150", [0, s], "dos_remove %s" % name.decode(), 0xFFFF)
     # cursor_style: styles 0…5 (1…4 copy a shape over DS:01BE with 1888:0AF0)
     d.check("1888:0B90", [], "input_init (ohne Maus)")  # near hooks DS:028A/028C as in the start
     for n in (1, 2, 3, 4, 0, 5, 0xFFFF, 2):

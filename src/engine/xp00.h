@@ -47,6 +47,7 @@ public:
     std::uint16_t cursor_style(std::uint16_t n);                                            // 1076:05FE
     void sys_start();                                                                       // 1076:0002
     void load_cfg();                                                                        // 105C:00E4 (near)
+    std::uint16_t xp00_main();                                                              // 105C:0008 (result: errorlevel)
     void snd_play_music(FarPtr song, std::int16_t mode);                                    // 1076:065A
     void snd_fade_music(std::int16_t speed);                                                // 1076:0756
     void snd_stop_music();                                                                  // 1076:07A7
@@ -63,6 +64,10 @@ public:
     void intro_play_frames(FarPtr tab);                                                     // 1311:0134
     void intro_show_still(FarPtr img, FarPtr pal, std::uint16_t wait, std::int16_t step);   // 1311:0243
     void intro_show_entry(FarPtr fg, std::uint16_t i, std::uint16_t wait, std::int16_t step); // 1311:02C1
+    std::uint16_t main_menu();                                                              // 1311:0342
+    std::uint16_t intro_sequence();                                                         // 1311:059D
+    void jukebox();                                                                         // 1311:0789
+    void jukebox_run();                                                                     // 1311:0BB5
 
     // Differential tests: ported functions by Ghidra address, word arguments as pushed for the
     // original (cdecl, far pointers off, seg); result DX:AX.
