@@ -325,9 +325,14 @@
    virtuell. Intro-Hilfen `1311:0002…02C1` und `1248:09CD` portiert (`engine/xp00_m1311.cpp`,
    32 Fälle, 0 Abw.). `tests/re/run_all.sh` führt die `--xp00`-Varianten mit aus. Nur von der
    nie aufgerufenen Entwicklerfunktion `1311:0E38` benutzt (nicht portiert): `1454`,
-   `19D4:00D4/0142/018C`, `1248:092D`. Offen: `main_menu` `0342`, `intro_sequence` `059D`,
-   `jukebox` `0789`/`jukebox_run` `0BB5`, Rest von `xp00_main` (`/?`, `/JUKEBOX`, SAVEGAME.SAV,
-   P2L), Runner-Ablauf wie `BIFI.BAT`.
+   `19D4:00D4/0142/018C`, `1248:092D`. 2026-11-26 (Fortsetzung): Modul `1311` vollständig –
+   `main_menu`, `intro_sequence`, `jukebox`, `jukebox_run` (`test_xp00_m1311` 65 Fälle, 0 Abw.;
+   Stapelreste nach dem Menü als Abweichung dokumentiert, xp00.md); `xp00_main` (`105C:0008`)
+   mit `/?`, `/JUKEBOX`, SAVEGAME.SAV (Löschen über `DosFiles::remove` `1D03:0150`, DOS
+   3Ah/41h im nachgebildeten DOS, nur Nutzerdateien); `bifi2 --xp00` = Ablauf wie `BIFI.BAT`
+   (XP00, bei errorlevel 0 frischer Speicher und XP01 über `run_room_dev`). Intro bis Menü im
+   Lauf gesehen. Offen: Abschaltung in `fatal_exit` (Timer/Eingabe/Treiber) nicht portiert,
+   Übergang XP00 → XP01 nicht am Original geprüft; `/JUKEBOX` nur aus dem Listing.
 7. Später (Nutzerrückmeldung 2026-11-25, Demo `--engine-room 4`): Maus im Fenster wirkt sehr
    schnell. Zu prüfen: Standard `--mouse-scale 4` (Mickeys je Fensterpixel, `src/main.cpp`)
    gegen das Verhalten in DOSBox-X (Mickey-Verhältnis INT 33h, Fenstervergrößerung).
