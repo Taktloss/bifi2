@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <span>
+#include <algorithm>
 #include <vector>
 
 namespace bifi::data {
@@ -51,6 +52,8 @@ public:
 
     // Copy the unpacked program image to kLoadSeg and apply its relocations (+kLoadSeg).
     void load_program(const data::DosImage& img);
+    // All memory zero again (next program of a batch file: "fresh memory").
+    void clear() { std::fill(m_.begin(), m_.end(), std::uint8_t{0}); }
 
     std::uint8_t& b(std::uint32_t lin) { return m_.at(lin); }
     std::uint8_t b(std::uint32_t lin) const { return m_.at(lin); }

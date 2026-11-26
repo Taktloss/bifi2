@@ -31,6 +31,9 @@ public:
     std::optional<std::vector<std::uint8_t>> read(std::string_view dos_path) const;
     // Files written by the game go to the user directory (only the file name is kept).
     bool write(std::string_view dos_path, const std::vector<std::uint8_t>& data);
+    // Delete a file the game wrote (user directory). Files of the PAK cannot be deleted.
+    enum class RemoveResult { Removed, NotFound, ReadOnly };
+    RemoveResult remove(std::string_view dos_path);
 
 private:
     std::shared_ptr<const data::PakArchive> pak_;

@@ -83,4 +83,15 @@ bool Vfs::write(std::string_view dos_path, const std::vector<std::uint8_t>& data
     return static_cast<bool>(f);
 }
 
+Vfs::RemoveResult Vfs::remove(std::string_view dos_path)
+{
+    std::string k = key(dos_path);
+    std::error_code ec;
+    if (user_file_name(k) == k && std::filesystem::is_regular_file(user_dir_ / k, ec)) {
+        std::filesystem::remove(user_dir_ / k, ec);
+        return ec ? RemoveResult::ReadOnly : RemoveResult::Removed;
+    }
+    return exists(dos_path) ? RemoveResult::ReadOnly : RemoveResult::NotFound;
+}
+
 } // namespace bifi::core

@@ -222,4 +222,25 @@ std::int32_t DosFiles::file_size(FarPtr name)
     return static_cast<std::int32_t>(mem_.u32(tmp.seg, static_cast<std::uint16_t>(tmp.off + 0x1A)));
 }
 
+// orig: XP00 1D03:0150 dos_remove(name) – DOS 3Ah (remove directory); on error 3 or 5 DOS 41h
+// (delete file). Result 0 or −error code; the error routine is not called.
+std::int16_t DosFiles::remove(FarPtr name)
+{
+    core::Regs r;
+    r.ax = 0x3A00;
+    r.ds = name.seg;
+    r.dx = name.off;
+    r = call21(r);
+    if (!r.cf)
+        return 0;
+    if (r.ax != 5 && r.ax != 3)
+        return static_cast<std::int16_t>(-r.ax);
+    r = core::Regs{};
+    r.ax = 0x4100;
+    r.ds = name.seg;
+    r.dx = name.off;
+    r = call21(r);
+    return r.cf ? static_cast<std::int16_t>(-r.ax) : 0;
+}
+
 } // namespace bifi::engine

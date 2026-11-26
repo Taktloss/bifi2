@@ -38,6 +38,7 @@ public:
     std::int16_t write_line(std::uint16_t handle, FarPtr s);            // 2FF3:0150  –
     std::int32_t seek(std::uint16_t handle, std::int32_t pos);          // 2FF3:01AA  1CEC:014C
     std::int32_t file_size(FarPtr name);                                // 3017:0015  1D03:0007
+    std::int16_t remove(FarPtr name);                                   // –          1D03:0150
 
 private:
     std::uint16_t seg() const { return core::ghidra_seg(lay_.code); }

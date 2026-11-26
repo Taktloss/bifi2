@@ -7,7 +7,7 @@
 namespace bifi::core {
 
 namespace {
-constexpr std::uint16_t kFileNotFound = 2, kTooManyFiles = 4, kAccessDenied = 5, kBadHandle = 6,
+constexpr std::uint16_t kFileNotFound = 2, kPathNotFound = 3, kTooManyFiles = 4, kAccessDenied = 5, kBadHandle = 6,
                         kNoMoreFiles = 18, kInvalidFunction = 1;
 }
 
@@ -120,6 +120,19 @@ void Dos::int21(Regs& r)
         f->pos = static_cast<std::uint32_t>(np);
         r.ax = static_cast<std::uint16_t>(f->pos);
         r.dx = static_cast<std::uint16_t>(f->pos >> 16);
+        return;
+    }
+    case 0x3A: // remove directory: the virtual file system has none
+        return fail(r, kPathNotFound); // UNVERIFIED: code DOS gives for a file name (3 or 5)
+    case 0x41: { // delete file
+        switch (vfs_.remove(read_asciiz(r.ds, r.dx))) {
+        case Vfs::RemoveResult::Removed:
+            return;
+        case Vfs::RemoveResult::NotFound:
+            return fail(r, kFileNotFound);
+        case Vfs::RemoveResult::ReadOnly:
+            return fail(r, kAccessDenied);
+        }
         return;
     }
     case 0x4E: { // find first: exact names only (the game asks for single files)
