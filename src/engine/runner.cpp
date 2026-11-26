@@ -416,9 +416,10 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
 
 namespace bifi::engine {
 
-// Development mode XP00: loaded like DOS does (start state as in DOSBox-X), system start
-// 1076:0002; the intro/menu (1311) is not ported yet. BIFI_DUMP_SYSINIT: memory after the start.
-void run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
+// XP00 loaded like DOS does (start state as in DOSBox-X), xp00_main 105C:0008 (system start,
+// intro, menu, jukebox); result = errorlevel. BIFI_DUMP_SYSINIT: only the system start, memory
+// dumped, errorlevel 255.
+int run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
 {
     auto exe = vfs.read("XP00.EXE");
     if (!exe)
@@ -430,10 +431,27 @@ void run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     Xp00 x(m.mem, &dos);
     setenvp(m, x, kStartXp00);
     connect_platform(m, x, opt);
-    x.sys_start();
-    dump_after_start(x);
-    if (opt.on_unported)
-        opt.on_unported("XP00 105C:0014 (nach dem Systemstart: xp00_load_cfg, Intro, Menü)");
+    if (std::getenv("BIFI_DUMP_SYSINIT")) {
+        x.sys_start();
+        dump_after_start(x);
+        return 255;
+    }
+    const int level = x.xp00_main() & 0xFF;
+    m.hw.pic.on_irq = {}; // the Xp00 object ends here
+    return level;
+}
+
+// BIFI.BAT: XP00; errorlevel ≥ 1 ends, otherwise XP01 with fresh memory (the development
+// mode run_room_dev for now). UNVERIFIED: the hardware shutdown of fatal_exit (timer, input,
+// sound driver 1AB4) is not ported; the sound card state carries over as on real hardware.
+int run_bifi_bat(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
+{
+    const int level = run_xp00_dev(m, vfs, opt);
+    if (level >= 1)
+        return level;
+    m.mem.clear();
+    run_room_dev(m, vfs, opt);
+    return 0;
 }
 
 } // namespace bifi::engine

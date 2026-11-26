@@ -40,7 +40,8 @@ void usage()
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
                 "  --engine        portierte Engine ab xp01_main (Optionsmenü, dann Spielstand)\n"
-                "  --xp00          portiertes XP00 (Entwicklung): bisher nur der Systemstart\n"
+                "  --xp00          Ablauf wie BIFI.BAT: portiertes XP00 (Intro, Menü, Jukebox),\n"
+                "                  danach bei Neues Spiel/Fortsetzen die Engine wie --engine\n"
                 "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
                 "                  endet beim Raumwechsel oder an nicht portierten Stellen\n"
                 "  --entry ID      mit --engine-room: Eingang (Ausgangskennung, z. B. 0x6E;\n"
@@ -219,12 +220,15 @@ int main(int argc, char** argv)
         logic = [&](bifi::core::Machine& m) {
             bifi::engine::RunOptions o;
             o.mouse_scale = mouse_scale;
+            o.lenient = lenient;
             o.sound = sound;
             o.script = script;
             o.on_unported = [](const std::string& fn) {
-                std::fprintf(stderr, "bifi2: Ende der portierten Teile: %s\n", fn.c_str());
+                std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
             };
-            bifi::engine::run_xp00_dev(m, vfs, o);
+            o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
+            const int level = bifi::engine::run_bifi_bat(m, vfs, o);
+            std::fprintf(stderr, "bifi2: XP00 errorlevel %d\n", level);
         };
     }
     bifi::core::Machine machine;
