@@ -325,23 +325,30 @@ std::string cp437_utf8(std::uint8_t c)
     return std::string(1, static_cast<char>(c));
 }
 
-// Option texts of the open dialog menu (development aid): DS:1EC6 strings, 0-terminated, in
-// the slot 0 buffer (DS:1E38, slot +20h); each option is followed by an empty string.
+// Option texts of the open dialog menu (development aid): menu DS:058A (menu_add_option
+// 1D22:048B): +0 lines, +0Ch far option number per line, +14h far text per line (wrapped
+// options span several lines with the same number).
 std::vector<std::string> menu_texts(Program& x)
 {
     std::vector<std::string> out;
-    FarPtr t = x.ds.ptr(0x1E38);
-    for (int k = 0; static_cast<int>(out.size()) < static_cast<std::int16_t>(x.ds.u16(0x1EC6)) && k < 40; ++k) {
-        std::string line;
-        for (int n = 0; n < 300; ++n) {
+    const FarPtr num = x.ds.ptr(0x596);
+    const FarPtr lines = x.ds.ptr(0x59E);
+    for (int i = 0; i < static_cast<std::int16_t>(x.ds.u16(0x58A)) && i < 50; ++i) {
+        const std::uint16_t n = x.w(num, 2 * i);
+        if (n == 0 || n > 50)
+            continue;
+        if (out.size() < n)
+            out.resize(n);
+        FarPtr t = x.ptr(lines, 4 * i);
+        if (!out[n - 1].empty())
+            out[n - 1] += ' ';
+        for (int k = 0; k < 300 && !t.null(); ++k) {
             const std::uint8_t c = x.b(t);
             t.off = static_cast<std::uint16_t>(t.off + 1);
             if (c == 0)
                 break;
-            line += cp437_utf8(c);
+            out[n - 1] += cp437_utf8(c);
         }
-        if (!line.empty())
-            out.push_back(line);
     }
     return out;
 }
@@ -417,9 +424,29 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 st->tol_x = st->tol_y = 0;
                 break;
             case Cmd::Click: {
-                const FarPtr p = find_zone(s.arg);
+                int code = s.arg;
+                if (code >= 0x10000) { // inventory item: its slot (DS:1664… sorted, DS:1663
+                    // first visible, 8 slots from zone 11Eh), scrolling with 115h/116h first
+                    const int item = code & 0xFFFF;
+                    int idx = -1;
+                    for (int i = 0; i < x.ds.u8(0x1662) && i < 48 && idx < 0; ++i)
+                        if (x.ds.u8(static_cast<std::uint16_t>(0x1664 + i)) == item)
+                            idx = i;
+                    if (idx < 0) {
+                        std::fprintf(stderr, "Eingabeskript %.2f s: Gegenstand %X fehlt\n", s.t, item);
+                        return false;
+                    }
+                    const int first = x.ds.u8(0x1663);
+                    if (idx < first || idx >= first + 8) {
+                        code = idx < first ? 0x115 : 0x116;
+                        --st->script_pos; // the item click again after scrolling
+                    } else {
+                        code = 0x11E + idx - first;
+                    }
+                }
+                const FarPtr p = find_zone(code);
                 if (p.null()) {
-                    std::fprintf(stderr, "Eingabeskript %.2f s: keine aktive Zone %X\n", s.t, s.arg);
+                    std::fprintf(stderr, "Eingabeskript %.2f s: keine aktive Zone %X\n", s.t, code);
                     return false;
                 }
                 start_click(static_cast<std::int16_t>(x.w(p, 8) + (x.w(p, 0x0C) >> 1)),
@@ -446,6 +473,10 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                     f->number = 0;
                     opt.on_shot(*f, s.text);
                 }
+                return false;
+            case Cmd::Peek:
+                std::fprintf(stderr, "peek %.2f s: DS:%04X = %04X\n", s.t, s.arg,
+                             x.ds.u16(static_cast<std::uint16_t>(s.arg)));
                 return false;
             case Cmd::Wait:
                 if (!xp01_idle) {
@@ -652,10 +683,14 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
             add(0, {}, C::Zones);
         } else if (std::string f; what == "shot" && ls >> f) {
             add(0, {}, C::Shot, 0, f);
+        } else if (what == "peek" && ls >> std::hex >> a) {
+            add(0, {}, C::Peek, a);
         } else if (what == "wait") {
             add(0, {}, C::Wait);
-        } else if (what == "click" && ls >> std::hex >> a) {
-            add(0, {}, C::Click, a);
+        } else if (std::string z; what == "click" && ls >> z) {
+            // hex zone code, or iN = inventory item N (hex)
+            const bool item = z[0] == 'i';
+            add(0, {}, C::Click, static_cast<int>(std::stoul(z.substr(item ? 1 : 0), nullptr, 16)) | (item ? 0x10000 : 0));
         } else if (std::string arg; what == "choose" && ls >> std::ws && std::getline(ls, arg) && !arg.empty()) {
             // a number, or a text fragment of the option (rest of the line)
             arg.erase(arg.find_last_not_of(" \t\r") + 1);

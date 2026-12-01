@@ -97,7 +97,7 @@ und an XP01.
 |---|---|
 | (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`, `T shot DATEI`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`, `T shot DATEI`, `T peek OFF` (Wort `DS:OFF` nach stderr). Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
 | `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
@@ -119,7 +119,11 @@ erscheint eine Meldung auf stderr und nichts passiert. Solange ein `click`/`choo
 warten die folgenden Skriptereignisse (sie kommen danach sofort, wenn ihre Zeit schon erreicht
 ist); ein einfaches `moveto` hält nichts an, weil es um sein Zielpixel pendeln kann. Codes: Raumobjekte mit gesetztem Bit 15
 (z. B. `C087`), Verbknöpfe `101`…`107`, Inventarfächer `11E`…`125`, Blättern `115`/`116`
-([panel.md](panel.md)). `zones` schreibt alle aktiven Zonen (Code, x, y, Breite, Höhe) nach
+([panel.md](panel.md)). `click iN` klickt den Gegenstand N (hex): Das Fach ergibt sich aus der
+sortierten Liste `DS:1664…` und dem ersten sichtbaren Eintrag `DS:1663`; liegt er außerhalb der
+8 sichtbaren Fächer, wird vorher mit `115`/`116` geblättert (das Spiel blättert selbst, wenn ein
+neuer Gegenstand außerhalb liegt – feste Fachcodes treffen dann einen anderen Gegenstand).
+`zones` schreibt alle aktiven Zonen (Code, x, y, Breite, Höhe) nach
 stderr – zum Nachsehen der Codes beim Schreiben eines Skripts.
 
 `wait` und `choose N` (nur XP01, nicht original): Spieldauern (Laufen, Dialoge) sind schwer
