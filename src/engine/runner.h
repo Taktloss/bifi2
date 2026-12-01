@@ -16,9 +16,12 @@ namespace bifi::engine {
 struct ScriptedInput {
     double t = 0;
     core::InputEvent ev{};
+    bool moveto = false; // development aid: drive the game cursor to (ev.a, ev.b)
 };
 // Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
-// "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC".
+// "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC",
+// "T moveto X Y" (not original: mickeys in a closed loop until the game's own cursor position
+// is X, Y – like tools/dbx/dbx.py moveto; for comparisons with the original).
 std::vector<ScriptedInput> parse_input_script(const std::string& text);
 
 constexpr int kEntryDefault = 0x10000; // the room's first exit
@@ -40,6 +43,9 @@ struct RunOptions {
     std::function<void(const std::string&)> on_unported; // with `lenient`
     std::function<void(int room)> on_room;                // room entered (log)
     std::vector<ScriptedInput> script;                    // injected in addition to host input
+    // Command-line arguments of the program (BIFI.BAT passes %1…%5 to XP00 and XP01), e.g.
+    // "/JUKEBOX"; become the PSP command tail and argv (__setargv).
+    std::vector<std::string> args;
 };
 
 // Development mode (not original code): XP01 is loaded like DOS does, sys_init and the

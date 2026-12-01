@@ -52,7 +52,99 @@ constexpr StartupLayout kStartXp00{0x1DD7, 0x0C, 0x1F26, 0x20, 0x0094, 0x105E, 0
 // Turbo C start-up state and the PC environment the game expects (values seen in DOSBox-X,
 // docs/modules/runner.md): PSP 0814h, DOS 5.0, argc 1. Memory part of the start-up
 // (environment, stack, program block, MCB chain) after 1000:0000 (Turbo C c0).
-void dos_startup(core::DosMemory& mem, const StartupLayout& L = kStartXp01)
+// Command tail as DOSBox-X's COMMAND.COM passes it (seen 2026-12-01, re/private/obs/juke2: "bifi.bat
+// /JUKEBOX" → PSP:80 = 09h " /JUKEBOX" 0Dh; without arguments 00h 0Dh): a space before each
+// argument, trailing empty batch parameters (%2…%5) do not appear.
+std::string command_tail(const std::vector<std::string>& args)
+{
+    std::string t;
+    for (const auto& a : args)
+        t += " " + a;
+    return t;
+}
+
+// orig: XP00 0035:000B / XP01 0037:000F __setargv (Turbo C 2.0, CL.LIB:SETARGV) – program path
+// and command tail onto the stack below SP−2, argument zeros as separators, then the table
+// argv[argc+1] below it. Returns argc; *table = offset of argv in SS.
+std::uint16_t setargv(core::DosMemory& mem, std::uint16_t ss, std::uint16_t sp, const char* path,
+                      const std::string& tail, std::uint16_t* table)
+{
+    const auto name_len = static_cast<std::uint16_t>(std::char_traits<char>::length(path) + 1); // cx
+    const auto tail_cnt = static_cast<std::uint16_t>(tail.size() + 1);                           // bx (incl. 0Dh)
+    sp = static_cast<std::uint16_t>(sp - 2);
+    const auto size = static_cast<std::uint16_t>((1 + tail_cnt + name_len) & 0xFFFE);
+    const auto start = static_cast<std::uint16_t>(sp - size);
+    std::uint16_t di = start;
+    for (std::uint16_t i = 0; i + 1 < name_len; ++i)
+        mem.set8(ss, di++, static_cast<std::uint8_t>(path[i]));
+    mem.set8(ss, di++, 0);
+    // 0035:0076…00C0: AH = previous character, AL = current; a character (or the zero for a
+    // separator) is stored when AX ≠ 0, so separators collapse. '"' switches to quote mode
+    // (spaces kept); \" stands for a quote character.
+    std::string src = tail + '\r';
+    std::size_t si = 0;
+    std::uint16_t cx = tail_cnt, dx = 0, argc = 1;
+    std::uint16_t ax = 0;
+    // 0035:0099: store, fetch the next character. Result: 0 = end (CF), 1 = quote (ZF), 2 = char.
+    auto next = [&]() -> int {
+        if (ax != 0) {
+            ++dx;
+            mem.set8(ss, di++, static_cast<std::uint8_t>(ax));
+            if ((ax & 0xFF) == 0)
+                ++argc;
+        }
+        ax = static_cast<std::uint16_t>((ax & 0xFF) << 8);
+        if (cx == 0)
+            return 0;
+        std::uint8_t al = si < src.size() ? static_cast<std::uint8_t>(src[si]) : 0;
+        ++si;
+        --cx;
+        if (al == '"')
+            return 1; // AL = 0
+        if (al == '\\' && si < src.size() && src[si] == '"') {
+            al = '"';
+            ++si;
+            --cx;
+        }
+        ax = static_cast<std::uint16_t>(ax | al);
+        return 2;
+    };
+    for (;;) {
+        int r = next(); // 0035:007D
+        if (r == 0)
+            break;
+        if (r == 1) { // 0035:0082…0087: inside quotes until the closing quote or the end (both
+            do        // continue at 0089 with AL = 0; the end is noticed by the next call)
+                r = next();
+            while (r == 2);
+        }
+        const auto al = static_cast<std::uint8_t>(ax);
+        if (al == ' ' || al == '\r' || al == '\t') // 0035:0089
+            ax = static_cast<std::uint16_t>(ax & 0xFF00);
+    }
+    // 0035:00C6…0101: argc, table of argc+1 far pointers below the strings, filled by scanning
+    // name_len + dx characters (each string up to its zero), then NULL.
+    std::uint16_t count = static_cast<std::uint16_t>(name_len + dx);
+    auto bp = static_cast<std::uint16_t>(start - (argc + 1) * 4);
+    *table = bp;
+    std::uint16_t s = start;
+    while (count != 0) {
+        mem.set_ptr(ss, bp, {s, ss});
+        bp = static_cast<std::uint16_t>(bp + 4);
+        std::uint8_t c = 1;
+        while (count != 0 && c != 0) {
+            c = mem.u8(ss, s++);
+            --count;
+        }
+        if (c != 0)
+            break;
+    }
+    mem.set_ptr(ss, bp, {});
+    return argc;
+}
+
+void dos_startup(core::DosMemory& mem, const StartupLayout& L = kStartXp01,
+                 const std::vector<std::string>& args = {})
 {
     const std::uint16_t ds = core::ghidra_seg(L.dgroup);
     auto o_ = [&](std::uint16_t xp01) { return static_cast<std::uint16_t>(xp01 + L.off); };
@@ -101,16 +193,18 @@ void dos_startup(core::DosMemory& mem, const StartupLayout& L = kStartXp01)
         mem.set16(ds, o_(0x81), top);
         core::DosMcb(mem).reset(static_cast<std::uint16_t>(top - core::kPspSeg), L.name);
     }
-    // argv as in DOSBox: string 10h bytes below the stack top (SS:(top − SS)·16), table
-    // {string, NULL} 8 bytes below it (XP01 3031:1FF8 → 3031:2000).
-    const auto str = static_cast<std::uint16_t>(((top - ss) << 4) - 0x10);
-    const char* arg0 = kProgramPath;
-    for (std::uint16_t i = 0; i <= std::char_traits<char>::length(arg0); ++i)
-        mem.set8(ss, static_cast<std::uint16_t>(str + i), static_cast<std::uint8_t>(arg0[i]));
-    mem.set_ptr(ss, static_cast<std::uint16_t>(str - 8), {str, ss});
-    mem.set_ptr(ss, static_cast<std::uint16_t>(str - 4), {});
-    mem.set16(ds, o_(0x5F), 1);
-    mem.set_ptr(ds, o_(0x61), {static_cast<std::uint16_t>(str - 8), ss});
+    // Command tail in the PSP (DOSBox-X: count, characters, 0Dh), then argv as __setargv builds
+    // it on the stack, SP = (top − SS)·16 (XP01 without arguments: 3031:1FF8 → 3031:2000).
+    const std::string tail = command_tail(args);
+    mem.set8(core::kPspSeg, 0x80, static_cast<std::uint8_t>(tail.size()));
+    for (std::size_t i = 0; i < tail.size(); ++i)
+        mem.set8(core::kPspSeg, static_cast<std::uint16_t>(0x81 + i), static_cast<std::uint8_t>(tail[i]));
+    mem.set8(core::kPspSeg, static_cast<std::uint16_t>(0x81 + tail.size()), 0x0D);
+    std::uint16_t table = 0;
+    const std::uint16_t argc =
+        setargv(mem, ss, static_cast<std::uint16_t>((top - ss) << 4), kProgramPath, tail, &table);
+    mem.set16(ds, o_(0x5F), argc);
+    mem.set_ptr(ds, o_(0x61), {table, ss});
     mem.set16(ds, o_(0x6F), core::kPspSeg);
     mem.set8(ds, o_(0x71), 5);
     mem.set8(ds, o_(0x72), 0);
@@ -199,7 +293,9 @@ void setenvp(core::Machine& m, X& x, const StartupLayout& L)
 // Platform side of either program: virtual timer, sound card, mouse/keyboard from the host
 // (and the input script), frame output at the retrace waits, time for busy waits.
 // `debug` (optional) runs four times per virtual second in the watchdog.
-void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::function<void()> debug = {})
+// `cursor`: DGROUP offset of the game's cursor position x, y (for the script's moveto).
+void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::uint16_t cursor,
+                      std::function<void()> debug = {})
 {
     x.pit = &m.pit;
     x.hw_card_detect = [&opt]() -> std::uint16_t { return opt.sound ? 0 : 0xFFFF; };
@@ -214,17 +310,40 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         double fx = 0, fy = 0;
         std::size_t script_pos = 0;
         std::uint64_t dbg_next = 0;
+        bool moveto = false;
+        int to_x = 0, to_y = 0;
     };
     auto st = std::make_shared<State>();
     auto next_event = [&m, &opt, st](core::InputEvent& ev) {
         if (st->script_pos < opt.script.size() &&
             static_cast<double>(m.pit.elapsed()) >= opt.script[st->script_pos].t * core::kPitHz) {
-            ev = opt.script[st->script_pos++].ev;
+            const auto& s = opt.script[st->script_pos++];
+            if (s.moveto) {
+                st->moveto = true;
+                st->to_x = s.ev.a;
+                st->to_y = s.ev.b;
+                ev = {core::InputEvent::Type::MouseMove, 0, 0};
+                return true;
+            }
+            ev = s.ev;
             return true;
         }
         return m.poll_input(ev);
     };
-    auto pump = [&x, &opt, st, next_event] {
+    auto pump = [&x, &opt, st, next_event, cursor] {
+        // moveto (not original): as dbx.py, step = clamp(2·distance, ±40) mickeys, next step only
+        // after the game has fetched the last one (INT 33h/0Bh resets the counters).
+        if (st->moveto && x.mouse.mx == 0 && x.mouse.my == 0) {
+            const int dx = st->to_x - static_cast<std::int16_t>(x.ds.u16(cursor));
+            const int dy = st->to_y - static_cast<std::int16_t>(x.ds.u16(static_cast<std::uint16_t>(cursor + 2)));
+            auto step = [](int d) { return static_cast<std::int16_t>(std::clamp(d * 2, -40, 40)); };
+            if (dx == 0 && dy == 0)
+                st->moveto = false;
+            else {
+                x.mouse.mx = step(dx);
+                x.mouse.my = step(dy);
+            }
+        }
         core::InputEvent ev;
         while (next_event(ev)) {
             switch (ev.type) {
@@ -313,6 +432,8 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
         int a = 0, b = 0;
         if (what == "move" && ls >> a >> b) {
             out.push_back({t, {T::MouseMove, a, b}});
+        } else if (what == "moveto" && ls >> a >> b) {
+            out.push_back({t, {T::MouseMove, a, b}, true});
         } else if ((what == "down" || what == "up") && ls >> a) {
             out.push_back({t, {T::MouseButton, a, what == "down"}});
         } else if (what == "key" && ls >> std::hex >> a) {
@@ -334,7 +455,7 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     if (!exe)
         throw std::runtime_error("XP01.EXE fehlt in BIFI.PAK");
     m.mem.load_program(data::unpack_game_exe(*exe));
-    dos_startup(m.mem, kStartXp01);
+    dos_startup(m.mem, kStartXp01, opt.args);
     ensure_psmcfg(m, vfs, kStartXp01.dgroup, 0x04A2);
     core::Dos dos(m.mem, vfs);
     Xp01 x(m.mem, &dos);
@@ -347,7 +468,7 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
                          static_cast<std::int16_t>(x.ds.u16(0x486)), static_cast<std::int16_t>(x.ds.u16(0x488)),
                          x.ds.u16(0x2D38), x.ds.u16(0x2D3A), x.ds.u16(0x2D3C), x.ds.u16(0x49C), x.ds.u16(0x49A), x.ds.u16(0x1ED8));
         };
-    connect_platform(m, x, opt, debug);
+    connect_platform(m, x, opt, 0x0486, debug); // cursor DS:0486/0488
     x.lenient_unported = opt.lenient;
     x.on_unported = opt.on_unported;
 
@@ -430,12 +551,12 @@ int run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     if (!exe)
         throw std::runtime_error("XP00.EXE fehlt in BIFI.PAK");
     m.mem.load_program(data::unpack_game_exe(*exe));
-    dos_startup(m.mem, kStartXp00);
+    dos_startup(m.mem, kStartXp00, opt.args);
     ensure_psmcfg(m, vfs, kStartXp00.dgroup, 0x028C);
     core::Dos dos(m.mem, vfs);
     Xp00 x(m.mem, &dos);
     setenvp(m, x, kStartXp00);
-    connect_platform(m, x, opt);
+    connect_platform(m, x, opt, 0x0270); // cursor DS:0270/0272 (1888:0C89)
     if (std::getenv("BIFI_DUMP_SYSINIT")) {
         x.sys_start();
         dump_after_start(x);

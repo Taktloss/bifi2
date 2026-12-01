@@ -42,6 +42,8 @@ void usage()
                 "  --engine        portierte Engine ab xp01_main (Optionsmenü, dann Spielstand)\n"
                 "  --xp00          Ablauf wie BIFI.BAT: portiertes XP00 (Intro, Menü, Jukebox),\n"
                 "                  danach bei Neues Spiel/Fortsetzen die Engine wie --engine\n"
+                "  --arg TEXT      Argument für das Spiel wie bei BIFI.BAT (z. B. /JUKEBOX),\n"
+                "                  mehrfach möglich\n"
                 "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
                 "                  endet beim Raumwechsel oder an nicht portierten Stellen\n"
                 "  --entry ID      mit --engine-room: Eingang (Ausgangskennung, z. B. 0x6E;\n"
@@ -105,6 +107,7 @@ int main(int argc, char** argv)
     int engine_room = 0;
     bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
     bool xp00 = false;        // --xp00: XP00 (development: system start)
+    std::vector<std::string> game_args; // --arg: command line of the game (BIFI.BAT %1…%5)
     int engine_entry = bifi::engine::kEntryDefault;
     double mouse_scale = 1;
     bool lenient = false;
@@ -139,6 +142,8 @@ int main(int argc, char** argv)
             engine_full = true;
         } else if (!std::strcmp(argv[i], "--xp00")) {
             xp00 = true;
+        } else if (!std::strcmp(argv[i], "--arg") && i + 1 < argc) {
+            game_args.emplace_back(argv[++i]);
         } else if (!std::strcmp(argv[i], "--engine-room") && i + 1 < argc) {
             engine_room = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
@@ -209,6 +214,7 @@ int main(int argc, char** argv)
             o.lenient = lenient;
             o.sound = sound;
             o.script = script;
+            o.args = game_args;
             o.on_unported = [](const std::string& fn) {
                 std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
             };
@@ -223,6 +229,7 @@ int main(int argc, char** argv)
             o.lenient = lenient;
             o.sound = sound;
             o.script = script;
+            o.args = game_args;
             o.on_unported = [](const std::string& fn) {
                 std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
             };
