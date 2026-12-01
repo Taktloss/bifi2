@@ -593,6 +593,7 @@ int run_bifi_bat(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     if (level >= 1)
         return level;
     m.mem.clear();
+    m.pit.set_bios_ticks(m.pit.bios_ticks()); // the BIOS clock 0040:006C runs on under DOS
     RunOptions xp01 = opt;
     xp01.room = 0;
     // The input script continues in virtual time (the PIT keeps counting): XP01 only gets the

@@ -140,10 +140,12 @@ void VirtualPit::init()
         return;
     const std::uint32_t period = period_, to_irq = to_irq_, bios = bios_ticks_;
     const std::uint64_t elapsed = elapsed_;
+    std::uint8_t* const area = bios_area_;
     *this = VirtualPit{};
     period_ = period;
     to_irq_ = to_irq;
     bios_ticks_ = bios;
+    bios_area_ = area;
     elapsed_ = elapsed;
     installed_ = true;
 }
@@ -165,6 +167,30 @@ void VirtualPit::shutdown()
     unhooked_ = true;
 }
 
+// BIOS INT 8: 0040:006C + 1, at midnight (1800B0h) back to 0.
+void VirtualPit::bios_tick()
+{
+    if (++bios_ticks_ >= kMidnight)
+        bios_ticks_ = 0; // UNVERIFIED: midnight flag 0040:0070 not modelled
+    if (bios_area_)
+        for (unsigned i = 0; i < 4; ++i)
+            bios_area_[i] = static_cast<std::uint8_t>(bios_ticks_ >> (8 * i));
+}
+
+void VirtualPit::set_bios_ticks(std::uint32_t t)
+{
+    bios_ticks_ = t;
+    if (bios_area_)
+        for (unsigned i = 0; i < 4; ++i)
+            bios_area_[i] = static_cast<std::uint8_t>(bios_ticks_ >> (8 * i));
+}
+
+void VirtualPit::set_bios_area(std::uint8_t* p)
+{
+    bios_area_ = p;
+    set_bios_ticks(bios_ticks_);
+}
+
 void VirtualPit::advance(std::uint64_t ticks)
 {
     while (ticks >= to_irq_) {
@@ -180,8 +206,7 @@ void VirtualPit::advance(std::uint64_t ticks)
 void VirtualPit::irq()
 {
     if (unhooked_) { // BIOS INT 8 directly (period 65536 after timer_shutdown)
-        if (++bios_ticks_ >= kMidnight)
-            bios_ticks_ = 0; // UNVERIFIED: midnight flag 0040:0070 not modelled
+        bios_tick();
         return;
     }
     const auto ax = static_cast<std::uint16_t>(period_); // CS:0096
@@ -213,8 +238,8 @@ void VirtualPit::irq()
     // BIOS clock: chained old INT 8 every 65536 ticks (0AB6/0ABD).
     std::uint32_t acc = static_cast<std::uint32_t>(bios_acc_) + ax;
     bios_acc_ = static_cast<std::uint16_t>(acc);
-    if (acc > 0xFFFF && ++bios_ticks_ >= kMidnight)
-        bios_ticks_ = 0; // UNVERIFIED: midnight flag 0040:0070 not modelled
+    if (acc > 0xFFFF)
+        bios_tick();
 
     if (drv_active_)
         drv_irq(ax);

@@ -59,7 +59,11 @@ public:
     std::uint32_t irq_period() const { return period_; }
     // BIOS tick counter 0040:006C (incremented each 65536 PIT ticks via the chained old INT 8).
     std::uint32_t bios_ticks() const { return bios_ticks_; }
-    void set_bios_ticks(std::uint32_t t) { bios_ticks_ = t; }
+    void set_bios_ticks(std::uint32_t t);
+    // Where the BIOS keeps the counter (0040:006C, 4 bytes little-endian in the emulated DOS
+    // memory): every change is written there as the BIOS INT 8 does; the game reads it from
+    // memory (savegame seed 1EE6:023F, CFG 1EE6:0371). nullptr = not mirrored (tests).
+    void set_bios_area(std::uint8_t* p);
 
 private:
     struct Slot {
@@ -94,6 +98,8 @@ private:
     std::int8_t tenth_div_ = 10;        // CS:00EC
     std::uint16_t bios_acc_ = 0;        // CS:00E4
     std::uint32_t bios_ticks_ = 0;
+    std::uint8_t* bios_area_ = nullptr;
+    void bios_tick();
     std::uint16_t slot_rest_ = 0;       // CS:0110
     std::array<Slot, 8> slots_{};       // CS:0116, 10 bytes each
     bool unhooked_ = false;             // after timer_shutdown: INT 8 = BIOS again

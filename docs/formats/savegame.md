@@ -47,6 +47,21 @@ Port: `src/engine/m1ee6.cpp` (alle Funktionen des Moduls), Test `tests/re/test_s
 `savegame_write` (`023F`) und `cfg_checksum` (`000E`) sind near; `savegame_save` setzt `DS:180E`
 und `DS:1810` (Spielstand vorhanden) und schreibt sofort. `cfg_write` nur bei `DS:1F2E ≠ 0`.
 
+## Austausch Original ↔ Port (beobachtet 2026-12-01)
+DOSBox-X (`re/private/obs/save1`, `save2`) und Port mit demselben Ablauf: Neues Spiel,
+„Zum Spiel“, Gespräch mit dem Pförtner bis zum Ende, Esc → „Spielstand speichern“ → Ja.
+- Beide Dateien sind 3349 Byte lang. Sie unterscheiden sich nur im Startwert (+0Ah,
+  BIOS-Ticks) und in den Prüfsummen (+0Eh…13h); der Spielzustand ab +14h ist bytegleich.
+- Der Port lädt den Spielstand des Originals (Optionsmenü → „Spielstand laden“ → Ja): Raum 4,
+  gleiches Inventar. Das Original lädt den Spielstand des Ports (Neustart, „Altes Spiel
+  fortsetzen“, Laden) ohne Prüfsummenfehler.
+- Bilder: Hauptmenü mit Spielstand und Optionsmenü pixelgleich; Raum 4 nach dem Laden bis auf
+  18–139 Pixel der animierten Figuren gleich (Zeitversatz, UNVERIFIED wie in xp00.md).
+- Befund dabei: Der Port schrieb Startwert 0, weil der BIOS-Tickzähler nur im `VirtualPit`
+  stand. Jetzt spiegelt `VirtualPit::set_bios_area` ihn nach `0040:006C`
+  (`Machine`), wie das BIOS INT 8; der Port zählt ab 0 beim Start, DOSBox-X ab der Uhrzeit des
+  Rechners (Startwert damit verschieden, die Prüfsummen passen jeweils).
+
 ## SAVEGAME.CFG (0x1D = 29 Byte)
 | Offset | Typ | Inhalt |
 |---|---|---|

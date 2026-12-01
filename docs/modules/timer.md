@@ -3,7 +3,7 @@
 Assembler-Modul aus dem PSM-Soundsystem (N. Schmidt & J. Heß). Es übernimmt INT 8, programmiert
 PIT-Kanal 0 und verteilt die Zeit auf mehrere Abnehmer: Soundtreiber (Register-API), den
 Zählerblock des Spiels, bis zu 8 Slots mit Rückrufen und die BIOS-Uhr (alter INT 8 wird bei
-Überlauf von 65536 aufgelaufenen PIT-Takten angesprungen, BIOS-Tick bleibt also korrekt).
+Überlauf von 65536 aufgelaufenen PIT-Takten angesprungen, BIOS-Tick bleibt also korrekt). Port: `VirtualPit` zählt die BIOS-Ticks und schreibt sie nach `0040:006C` (`set_bios_area`, gesetzt von `Machine`).
 
 Listing mit Interrupt-Code (Ghidra findet ihn nicht):
 `tools/re/segdis.py re/private/unpacked/xp01.unp.exe 29C8 --size 1AA8 --ghidra <funcs> --table 0000:0086 --entry 02AC --entry 02BA --entry 086D --entry 0907 --auto --sweep`

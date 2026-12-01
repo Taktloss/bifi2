@@ -38,7 +38,10 @@ struct InputEvent {
 
 class Machine {
 public:
-    explicit Machine(unsigned frame_rate = 60) : frame_rate_(frame_rate) {}
+    explicit Machine(unsigned frame_rate = 60) : frame_rate_(frame_rate)
+    {
+        pit.set_bios_area(mem.span_linear(0x46C, 4).data()); // BIOS clock 0040:006C
+    }
 
     // ---- used by the game logic thread ----
     DosMemory mem;

@@ -65,6 +65,15 @@ TEST("vpit bios ticks every 65536 PIT ticks")
     pit.advance(65536ull * 100 + 2386 * 3);
     // Each IRQ adds 2386 to a 16-bit accumulator; a carry chains to the BIOS clock.
     CHECK_EQ(pit.bios_ticks(), 100u);
+    // Mirrored into the BIOS data area 0040:006C (the savegame seed reads it from there).
+    std::uint8_t bda[4] = {0xAA, 0xAA, 0xAA, 0xAA};
+    pit.set_bios_area(bda);
+    CHECK_EQ(bda[0], 100);
+    CHECK_EQ(bda[1] | bda[2] | bda[3], 0);
+    pit.set_bios_ticks(0x12FFFF);
+    pit.advance(65536ull);
+    CHECK_EQ(bda[0] | bda[1], 0);
+    CHECK_EQ(bda[2], 0x13);
 }
 
 TEST("vpit driver callback on the IRQ grid (29C8:0C15)")
