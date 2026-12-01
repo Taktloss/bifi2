@@ -103,6 +103,9 @@ cmake --build build
 BIFI_DATA="/pfad/zum/ordner/mit/BIFI.PAK" ./build/bifi_tests   # ohne BIFI_DATA werden Datentests übersprungen
 ./build/bifi2 --data "/pfad/zum/ordner/mit/BIFI.PAK"            # oder ohne Angabe: Ordnerdialog
 ```
+Alternativ mit Presets (Warnungen als Fehler): `cmake --preset debug && cmake --build
+--preset debug` (Verzeichnis `build-debug/`), ebenso `release`, `clang`, `asan`
+(ASan/UBSan mit Clang); `tests/check.sh asan` baut und prüft alles ([TESTING.md](TESTING.md)).
 Ohne weitere Optionen startet das Spiel wie `BIFI.BAT`: Intro, Menü, dann die Engine.
 `--arg /JUKEBOX` gibt den Jukebox-Schalter mit, `--help` zeigt die Entwicklungsoptionen.
 Der gewählte Ordner wird in `bifi2.cfg` im Benutzerverzeichnis gemerkt

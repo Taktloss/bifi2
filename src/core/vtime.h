@@ -76,12 +76,12 @@ private:
     std::uint32_t period_ = 0x10000; // CS:0096 (PIT reload 0 = 65536 until set_base_rate)
     std::uint16_t base_ = 0xFFFF;    // CS:0098 base rate
     std::uint16_t target_ = 0xFFFF;  // CS:009A wanted IRQ period (minimum of the users)
-    // Driver callback (0C15): CS:00EE rate, CS:00F0 remainder, CS:00ED catch-up counter
-    // (0xFF = idle), CS:00F2/F4 stack, CS:00FA callback, CS:0089 bit 0 active.
+    // Driver callback (0C15): CS:00EE rate, CS:00F0 remainder, CS:00F2/F4 stack, CS:00FA
+    // callback, CS:0089 bit 0 active. The catch-up counter CS:00ED is not kept: without
+    // nested IRQs it is FFh between the calls (drv_irq).
     DrvFn drv_fn_;
     std::uint16_t drv_ticks_ = 0xFFFF;
     std::uint16_t drv_rest_ = 1;
-    std::uint8_t drv_pending_ = 0xFF;
     bool drv_stack_ = false;
     bool drv_active_ = false;
     std::uint32_t to_irq_ = 0x10000;

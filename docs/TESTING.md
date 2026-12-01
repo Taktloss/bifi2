@@ -3,6 +3,13 @@
 Ziel: Der Port verhält sich wie das Original – Logik, Zeitverhalten, Zufall, Grafik, Klang.
 Geprüft wird auf drei Ebenen.
 
+Alles mit einem Befehl: `tests/check.sh [PRESET]` (Build über `CMakePresets.json`, Unit-Tests,
+Differenztests, wenn `re/private/` vorhanden ist; `BIFI_DATA=…` für die Datentests). Presets:
+`debug`, `release`, `clang`, `asan` (Clang mit AddressSanitizer + UBSan, Abbruch beim ersten
+Befund). Alle bauen mit Warnungen als Fehler (`BIFI_WERROR`); GCC und Clang ohne Warnung.
+Die ASan-Laufzeit von GCC (`libasan`) ist auf dem Entwicklungsrechner nicht installiert, daher
+Clang mit eigener Laufzeit.
+
 ## 1. Differenztests gegen das emulierte Original (Funktionsebene)
 Einzelne Originalfunktionen laufen in Unicorn (`tools/re/emu.py`, entpacktes `XP01.EXE`
 mit Relokationen bei Segment 1000h); dieselben Eingaben gehen an das Prüfprogramm
