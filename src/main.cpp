@@ -35,13 +35,14 @@ void error_box(const std::string& msg)
 
 void usage()
 {
-    std::printf("Aufruf: bifi2 [--data ORDNER] [--view-room N | --engine | --engine-room N]\n"
+    std::printf("Aufruf: bifi2 [--data ORDNER] [--arg TEXT] [--view-room N | --engine | --engine-room N]\n"
+                "Ohne --view-room/--engine/--engine-room startet das Spiel wie BIFI.BAT: Intro,\n"
+                "Menü und Jukebox (XP00), bei Neues Spiel/Fortsetzen die Engine (XP01).\n"
                 "  --data ORDNER   Ordner mit den Original-Installationsdateien (BIFI.PAK)\n"
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
                 "  --engine        portierte Engine ab xp01_main (Optionsmenü, dann Spielstand)\n"
-                "  --xp00          Ablauf wie BIFI.BAT: portiertes XP00 (Intro, Menü, Jukebox),\n"
-                "                  danach bei Neues Spiel/Fortsetzen die Engine wie --engine\n"
+
                 "  --arg TEXT      Argument für das Spiel wie bei BIFI.BAT (z. B. /JUKEBOX),\n"
                 "                  mehrfach möglich\n"
                 "  --engine-room N portierte Engine (Entwicklung): Raum N betreten und spielen,\n"
@@ -106,7 +107,7 @@ int main(int argc, char** argv)
     int room = 1;
     int engine_room = 0;
     bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
-    bool xp00 = false;        // --xp00: XP00 (development: system start)
+    bool view_room = false;   // --view-room: room viewer instead of the game
     std::vector<std::string> game_args; // --arg: command line of the game (BIFI.BAT %1…%5)
     int engine_entry = bifi::engine::kEntryDefault;
     double mouse_scale = 1;
@@ -137,11 +138,12 @@ int main(int argc, char** argv)
             shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
             room = std::atoi(argv[++i]);
+            view_room = true;
         } else if (!std::strcmp(argv[i], "--engine")) {
             engine_room = 0;
             engine_full = true;
         } else if (!std::strcmp(argv[i], "--xp00")) {
-            xp00 = true;
+            // former switch for the BIFI.BAT flow, now the default
         } else if (!std::strcmp(argv[i], "--arg") && i + 1 < argc) {
             game_args.emplace_back(argv[++i]);
         } else if (!std::strcmp(argv[i], "--engine-room") && i + 1 < argc) {
@@ -185,7 +187,8 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // For now the logic thread runs the room viewer (development aid).
+    // Logic thread: room viewer (development aid, --view-room), the engine alone (--engine,
+    // --engine-room) or by default the game as BIFI.BAT runs it.
     const auto base_palette = bifi::data::memgroup_entries(cmbmou).at(0); // DS:19DC, sys_init
     std::function<void(bifi::core::Machine&)> logic = [&](bifi::core::Machine& m) {
         bifi::viewer::run_room_viewer(m, rooms, base_palette, room);
@@ -222,7 +225,7 @@ int main(int argc, char** argv)
             bifi::engine::run_room_dev(m, vfs, o);
         };
     }
-    if (xp00) {
+    if (!view_room && engine_room <= 0 && !engine_full) {
         logic = [&](bifi::core::Machine& m) {
             bifi::engine::RunOptions o;
             o.mouse_scale = mouse_scale;
@@ -235,7 +238,7 @@ int main(int argc, char** argv)
             };
             o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
             const int level = bifi::engine::run_bifi_bat(m, vfs, o);
-            std::fprintf(stderr, "bifi2: XP00 errorlevel %d\n", level);
+            std::fprintf(stderr, "bifi2: Ende, errorlevel %d\n", level);
         };
     }
     bifi::core::Machine machine;

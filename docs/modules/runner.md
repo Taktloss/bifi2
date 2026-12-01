@@ -47,7 +47,7 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    (Raumtabelle +02; Raum 4: 6Eh, Tor zu Raum 18). Mit −1 bekommt die Spielfigur keine
    Position und bleibt unsichtbar.
 
-## XP00 (`--xp00`, Entwicklung)
+## Spiel (Standard, ohne Moduswahl; früher `--xp00`)
 `run_xp00_dev`: XP00 geladen wie in DOSBox-X, Turbo-C-Startzustand nach `kStartXp00`
 (Abweichungen zu XP01: Variablen +0Ch, Arena mit SP/16, CPU-Typ `DS:0096`, MCB-Name „XP00“;
 Belege [xp00.md](xp00.md#abgleich-nach-dem-systemstart-dosbox-x-2026-11-26)), dann
@@ -90,6 +90,7 @@ und an XP01.
 ## Optionen
 | Option | Wirkung |
 |---|---|
+| (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
 | `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`. Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
@@ -108,7 +109,7 @@ Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone
 
 ## Stand (2026-12-01)
 - Alle Raumhandler der Raumtabelle sind portiert ([PROGRESS.md](../PROGRESS.md)).
-- `--xp00` läuft wie `BIFI.BAT`: Intro, Hauptmenü und Jukebox, dann XP01 ab `xp01_main`.
+- `bifi2` ohne Moduswahl läuft wie `BIFI.BAT`: Intro, Hauptmenü und Jukebox, dann XP01 ab `xp01_main`.
   Abgeglichen mit DOSBox-X: Menü, Jukebox, Übergang und Spieloptionen.
 - `--engine-room N` bleibt Entwicklungsmodus (Start ohne Optionsmenü und Spielstand).
 - `--lenient` ist nur noch für Entwicklungszwecke da.

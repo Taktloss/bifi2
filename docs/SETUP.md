@@ -103,5 +103,7 @@ cmake --build build
 BIFI_DATA="/pfad/zum/ordner/mit/BIFI.PAK" ./build/bifi_tests   # ohne BIFI_DATA werden Datentests übersprungen
 ./build/bifi2 --data "/pfad/zum/ordner/mit/BIFI.PAK"            # oder ohne Angabe: Ordnerdialog
 ```
+Ohne weitere Optionen startet das Spiel wie `BIFI.BAT`: Intro, Menü, dann die Engine.
+`--arg /JUKEBOX` gibt den Jukebox-Schalter mit, `--help` zeigt die Entwicklungsoptionen.
 Der gewählte Ordner wird in `bifi2.cfg` im Benutzerverzeichnis gemerkt
 (Linux: `~/.local/share/bifi2/bifi2/`). Spieldaten werden nie kopiert.
