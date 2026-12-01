@@ -106,13 +106,9 @@ vorhersagbar.
 Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone alle
 0,25 s auf stderr.
 
-## Stand (2026-11-23)
-- Raum 4 läuft mit dem portierten Handler:
-  - Die Spielerin kommt durch das Tor, geht zum Pförtner, und das Begrüßungsgespräch
-    startet.
-  - Antworten lassen sich mit der Maus wählen.
-  - Hover zeigt Objektnamen.
-  - Die globalen Standard-Aktionen (`1FE3`) sind portiert.
-- Andere Räume laufen nur im generischen Ersatz und brauchen meist `--lenient`.
-- Ohne `--lenient` endet der Lauf an der ersten nicht portierten Stelle mit
-  Meldungsfenster.
+## Stand (2026-12-01)
+- Alle Raumhandler der Raumtabelle sind portiert ([PROGRESS.md](../PROGRESS.md)).
+- `--xp00` läuft wie `BIFI.BAT`: Intro, Hauptmenü und Jukebox, dann XP01 ab `xp01_main`.
+  Abgeglichen mit DOSBox-X: Menü, Jukebox, Übergang und Spieloptionen.
+- `--engine-room N` bleibt Entwicklungsmodus (Start ohne Optionsmenü und Spielstand).
+- `--lenient` ist nur noch für Entwicklungszwecke da.
