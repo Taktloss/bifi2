@@ -130,8 +130,12 @@ sich um die Wartezeit (Skriptzeiten sind also nominell). „Nimmt Eingaben an“
   Knoten (`DS:1796` ≠ −1, [walk.md](walk.md)), Leiste freigegeben, nicht gedimmt, nicht
   versteckt (`DS:057C/057E/0582`, [panel.md](panel.md)).
 
-Beim Ende meldet `wait` auf stderr „frei (Raum N)“ oder „Menü, Optionen …“ (Nummern aus der
-Zeilentabelle des Menüs); nach 600 s ohne Ende bricht es mit den Zustandswerten ab
+Beim Ende meldet `wait` auf stderr „frei (Raum N), Inventar …“ (Gegenstandsnummern ab
+`DS:1664`, Anzahl `DS:1662`) oder „Menü, Optionen …“ (Nummern aus der Zeilentabelle des Menüs,
+darunter die Optionstexte aus dem Puffer von Slot 0, `DS:1E38`, Anzahl `DS:1EC6`; jede Option
+ist dort von einer leeren Zeichenkette gefolgt). Die Cursorbewegung von `click`/`choose` endet,
+sobald der Cursor innerhalb der Zone liegt (halbe Größe − 2 um die Mitte): Die Beschleunigung
+des Spiels lässt ihn sonst um das Zielpixel pendeln. nach 600 s ohne Ende bricht es mit den Zustandswerten ab
 (`BIFI_DBG_WAIT=1`: Zustandswerte bei jedem Bild). `choose N` klickt im offenen Menü
 (Zone 200h; Menüdaten `DS:058A`: Zeilen, `+A` Zeilenhöhe, `+C` far Tabelle Option je Zeile,
 siehe `dlg_input` `180C:0F22`) auf die erste Zeile der Option N.

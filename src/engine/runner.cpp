@@ -305,6 +305,26 @@ void setenvp(core::Machine& m, X& x, const StartupLayout& L)
     x.setptr(e, 0, {});
 }
 
+// Text byte of the game (code page 437) as UTF-8 for messages; controls as '|'.
+std::string cp437_utf8(std::uint8_t c)
+{
+    switch (c) {
+    case 0x81: return "ü";
+    case 0x84: return "ä";
+    case 0x8E: return "Ä";
+    case 0x94: return "ö";
+    case 0x99: return "Ö";
+    case 0x9A: return "Ü";
+    case 0xE1: return "ß";
+    default: break;
+    }
+    if (c < 0x20)
+        return "|";
+    if (c >= 0x80)
+        return "?";
+    return std::string(1, static_cast<char>(c));
+}
+
 // Platform side of either program: virtual timer, sound card, mouse/keyboard from the host
 // (and the input script), frame output at the retrace waits, time for busy waits.
 // `debug` (optional) runs four times per virtual second in the watchdog.
@@ -328,6 +348,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         std::uint64_t dbg_next = 0;
         bool moveto = false;
         int to_x = 0, to_y = 0;
+        int tol_x = 0, tol_y = 0; // accepted distance from the target (click: inside the zone)
         int click = 0;           // script click: 1 = moving, 2 = button 0 down until click_up
         std::uint64_t click_up = 0;
         double delay = 0;        // seconds added to all script times by waits
@@ -337,11 +358,15 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
     };
     auto st = std::make_shared<State>();
     using Cmd = ScriptedInput::Cmd;
-    auto start_click = [&x, st](int tx, int ty) {
+    // the game's acceleration makes the cursor oscillate around a single pixel: a click only
+    // needs the cursor inside the zone (half size − 2 around the centre)
+    auto start_click = [st](int tx, int ty, int w, int h) {
         st->moveto = true;
         st->click = 1;
         st->to_x = tx;
         st->to_y = ty;
+        st->tol_x = std::max(0, w / 2 - 2);
+        st->tol_y = std::max(0, h / 2 - 2);
     };
     // first active zone with this code in the game's list (head DS:0496, +0 next, +4 bit 0
     // active, +8/+A x/y, +C/+E width/height, +10h code)
@@ -366,6 +391,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 st->moveto = true;
                 st->to_x = s.ev.a;
                 st->to_y = s.ev.b;
+                st->tol_x = st->tol_y = 0;
                 break;
             case Cmd::Click: {
                 const FarPtr p = find_zone(s.arg);
@@ -374,7 +400,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                     return false;
                 }
                 start_click(static_cast<std::int16_t>(x.w(p, 8) + (x.w(p, 0x0C) >> 1)),
-                            static_cast<std::int16_t>(x.w(p, 0x0A) + (x.w(p, 0x0E) >> 1)));
+                            static_cast<std::int16_t>(x.w(p, 0x0A) + (x.w(p, 0x0E) >> 1)), x.w(p, 0x0C), x.w(p, 0x0E));
                 break;
             }
             case Cmd::Zones: {
@@ -423,7 +449,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                     return false;
                 }
                 start_click(static_cast<std::int16_t>(x.w(z, 8) + (x.w(z, 0x0C) >> 1)),
-                            static_cast<std::int16_t>(x.w(z, 0x0A)) + line * h + h / 2);
+                            static_cast<std::int16_t>(x.w(z, 0x0A)) + line * h + h / 2, x.w(z, 0x0C), h);
                 break;
             }
             }
@@ -457,9 +483,27 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                         if (x.w(tab, 2 * i) != 0)
                             std::fprintf(stderr, " %d", x.w(tab, 2 * i));
                     std::fprintf(stderr, "\n");
+                    // option texts: DS:1EC6 strings, 0-terminated, in the slot 0 buffer (+20h) – development aid
+                    FarPtr t = x.ds.ptr(0x1E38);
+                    // (each option is followed by an empty string)
+                    for (int i = 0, k = 0; i < static_cast<std::int16_t>(x.ds.u16(0x1EC6)) && k < 40; ++k) {
+                        std::string line;
+                        for (int n = 0; n < 300; ++n) {
+                            const std::uint8_t c = x.b(t);
+                            t.off = static_cast<std::uint16_t>(t.off + 1);
+                            if (c == 0)
+                                break;
+                            line += cp437_utf8(c);
+                        }
+                        if (!line.empty())
+                            std::fprintf(stderr, "  %d: %s\n", ++i, line.c_str());
+                    }
                 } else {
-                    std::fprintf(stderr, "wait %.2f s: bei %.2f s frei (Raum %d)\n", st->wait_t, secs,
+                    std::fprintf(stderr, "wait %.2f s: bei %.2f s frei (Raum %d), Inventar", st->wait_t, secs,
                                  x.ds.u16(0x200E));
+                    for (int i = 0; i < x.ds.u8(0x1662) && i < 48; ++i) // DS:1662 count, items from 1664
+                        std::fprintf(stderr, " %X", x.ds.u8(static_cast<std::uint16_t>(0x1664 + i)));
+                    std::fprintf(stderr, "\n");
                 }
             }
         }
@@ -469,7 +513,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
             const int dx = st->to_x - static_cast<std::int16_t>(x.ds.u16(cursor));
             const int dy = st->to_y - static_cast<std::int16_t>(x.ds.u16(static_cast<std::uint16_t>(cursor + 2)));
             auto step = [](int d) { return static_cast<std::int16_t>(std::clamp(d * 2, -40, 40)); };
-            if (dx == 0 && dy == 0) {
+            if (std::abs(dx) <= st->tol_x && std::abs(dy) <= st->tol_y) {
                 st->moveto = false;
                 if (st->click == 1) { // hold 0.1 s like the recorded scripts
                     x.mouse.buttons |= 1;
