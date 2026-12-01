@@ -206,7 +206,7 @@ void Program::drv_far_call(FarPtr fn, DrvRegs& r)
         }
     }
     if (module_is(mem, fn.seg, "DMA\0")) {
-        switch (fn.off) {
+        switch (dma_off3(fn.seg, fn.off)) { // modules 1/2/4 on module 3's offsets
         case 0x1D2C:
             dma_service(fn.seg, r);
             return;

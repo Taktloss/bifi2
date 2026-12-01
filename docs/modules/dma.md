@@ -209,11 +209,70 @@ Alles Übrige ist befehlsgleich, die Offsets sind verschoben.
   - DSP-Hilfen `0D90…0DC0` (Lesen mit Wartezeit, Warten auf AAh).
   - UNVERIFIED: Bedeutung von Register 26h/0Eh im Einzelnen (Ausgangsfilter/Stereo der
     SB Pro).
-- **Modul 1** gibt Einzelblöcke aus (`14h`, kein Auto-Init) und hat die meisten
-  Abweichungen: Puffer-IRQ, Ausgabestart, Initialisierung und Abschluss. Noch nicht im
-  Einzelnen ausgewertet.
+- **Modul 1** gibt Einzelblöcke aus (`14h`, kein Auto-Init). Abgleich mit Modul 4
+  (`modmap.py dma4.asm dma1.asm`: 3650 von 3741 Befehlen gleich, 39 Blöcke), siehe unten.
 
-### Plan Port
+### Modul 1 (SB 1.x) gegenüber Modul 4
+Wie Modul 4 mono mit Zeitkonstante; die Zuordnung zu Modul 3 stimmt bis auf die Merker der
+Auto-Init-Ausgabe (`06C5`/`06C6`), die es in Modul 1 nicht gibt (`modmap` ordnet `06C5`
+fälschlich `1596` = `1A36` zu). Abweichungen (Adressen Modul 1):
+- **Ausgabestart `06D8…0793`:** Ist `04A8` (= `0697`, Neustart) gesetzt: `04AC` (= `06CA`)
+  = 3, `04A8` = 0, 8237 wie Modul 4 (Modus 58h, FFh/00h). Danach **immer** DSP `40h` tc,
+  `14h` 7Fh 00h (80h Byte, ein Block), Wartezeit je 1000h. Erfolg: `1596`/`1592` = FFh
+  (Modul 4 setzt zusätzlich `04AC` = `06C5`). Kein Laufmerker, kein `DAh`: jeder
+  Puffer-IRQ startet über `mix_irq` (`090A`-Gegenstück) den nächsten Block neu.
+- **Puffer-IRQ `07A7`:** keine Prüfung auf laufendes Auto-Init (`06C5`, Modul 3
+  `0B04`/`0B46` → `end_auto`); Direktausgabe und Ende gehen sofort weiter.
+- **Rate:** Absenken (`0530…0558`) und Qualität (`0FFD…105F`) wie Modul 4 (kein Sprung über
+  C8h), aber ohne `06C6 = 1` (Modul 4 `055D`, `11DE`).
+- **`stop_flags` `0794`:** ohne die Prüfung von `2210` (= `26C0`); Einrichten und Abschluss
+  setzen `26C0` vorher nicht auf 0 (Modul 4 `0F0A`, `109A`).
+- **Auslaufabfrage `0908`:** Ende ohne Mischbetrieb liefert FFFEh (`0980` zweimal `dec ax`)
+  statt FFFFh.
+- **Einrichten:** kein DSP-Leeren/`E1h`, kein Mixer, **`1D28` (= `19F8` in Modul 4) wird
+  nicht gesetzt** – die Geräuschlautstärke bleibt beim Wert im Modulabbild.
+- **Abschluss `0F3F…0F99`:** kein Mixer; DX = DMA-Kanal, SI vom Aufrufer (wie Modul 4 bei
+  DSP < 3).
+- `1060…1073` (Pufferhälfte umschalten, `retf`) wird nirgends angesprungen (kein Operand, nicht
+  in der Einsprungtabelle) – UNVERIFIED, ob über einen berechneten Sprung erreichbar.
+- Probe-Einsprung `0FB0…0FDD` (Sample skalieren) ohne Verdopplung und Grenze 100h (Modul 3
+  `12EB…12F1`); in keinem Modul portiert, im Spiel nicht aufgerufen (UNVERIFIED).
+
+### Portstand Module 1, 2, 4
+- **Gemeinsamer Code:** `engine/psm_dma.cpp` arbeitet auf den Offsets von Modul 3.
+  - `Dma::o()` rechnet sie über `engine/psm_dma_map.h` (erzeugt mit
+    `tools/re/gen_dma_map.sh`) in das geladene Modul um. Fehlt ein Offset, bricht der Port mit
+    Fehler ab.
+  - Erkannt wird das Modul am Kopfwort `+18h` (Einsprung 0): 0CF3h, 0DA6h, 0FBEh, 0DC1h für
+    Modul 1 bis 4.
+  - Einsprünge und Handler werden über die Rückrechnung `o3()` verteilt (`drv_far_call`).
+- **Module 1, 2 und 4 portiert** (`mono()`-Zweige mit `// DMA2 XXXX`, `mod == 4` mit
+  `// DMA4`, `mod == 1` mit `// DMA1`):
+  - Rate als Zeitkonstante (`set_tc`, `rate_down`, `quality`).
+  - Ausgabestart `40h/48h/1Ch`.
+  - Puffer und Mischung mono.
+- **Wertabweichungen** in sonst gleichen Befehlen: `modmap.py --imm`.
+- **Registerstände:** `06B1` (SI nach 8× `lodsb`) und `06BD` (`[di+9]` nach `stosb`) sind keine
+  Operanden. Im Port sind sie als `06A9+8` und `06B3+0Ah+k` geschrieben.
+  - Modul 4: DSP-Version (`E1h`), SB-Pro-Mixer beim Einrichten/Abschluss, `in al, 08h` vor
+    dem Ausgabestart, kein Sprung über C8h.
+  - Modul 1: eigener Ausgabestart `mix_start_single` (`06D8`), sonst Abfragen von `06C5`/
+    `06C6` übersprungen, `26C0`-Abweichungen, Auslaufabfrage FFFEh, kein Mixer und kein
+    `1D28` (Abschnitt oben). `06C5` fehlt in der Tabelle (`gen_dma_map.sh --drop`), ein
+    Zugriff bricht ab.
+- **Differenztest** `test_dma_vs_original.py --module 1`, `2` und `4`: je 66 Fälle,
+  0 Abweichungen. Die Fälle sind dieselben wie für Modul 3, die POKE-Ziele und der
+  ausgelassene Modulstapel kommen über dieselbe Tabelle. Gegenprobe vor dem Port von Modul 4:
+  65 von 66 Fällen scheiterten am Hinweis „nicht portiert“.
+- Nicht geprüft: Pfad DSP-Version < 3 von Modul 4 (die nachgebildete Karte meldet 4.05).
+- Im Spiel mit Kartentyp 3 (Modul 2), 1 (Modul 4) und 0 (Modul 1) gelaufen; Lautstärke über
+  die SB-Pro-Register siehe [pchw.md](pchw.md). Modul 1 setzt keinen Mixer, die Ausgabe
+  bleibt bei 0 dB.
+- **UNVERIFIED:** `rate_down` von Modul 2 nimmt für AH vor `neg al; mul bx` den Wert 0. Im
+  Original kommt AH vom Aufrufer, dem Überlastpfad, der im Port nicht erreichbar ist.
+- `sys_init` (XP00 und XP01) lädt das DMA-Modul für alle Kartentypen wie das Original.
+
+### Plan Port (umgesetzt 2026-12-01)
 1. `engine/psm_dma.cpp` verallgemeinern:
    - Offsets über eine Tabelle je Modul, erzeugt mit `modmap.py --table` (eigene
      Symboltabelle, keine Originaldaten).

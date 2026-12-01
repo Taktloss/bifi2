@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Differenztest DMA-Modul 3 (PSMDRV.DAT, SB16 stereo): Initialisierung und Abschluss samt
+"""Differenztest DMA-Modul 3 (PSMDRV.DAT, SB16 stereo; mit --module N Modul 1, 2 oder 4, Offsets
+über src/engine/psm_dma_map.h): Initialisierung und Abschluss samt
 Anbindung 2975 (psm_dma_init/psm_dma_shutdown) und Dienstkette. Der Modulcode läuft im
 Emulator auf der nachgebildeten Hardware (tests/re/pchw.py), der Port auf core/pchw.
 Verglichen werden Speicher, Rückgaben und das Gerätelog (jeder Portzugriff, jede
@@ -7,6 +8,7 @@ Unterbrechung). Mit --xp00 gegen XP00 (1AB4, Tonhüllen 1076). Doku: docs/module
 docs/modules/pchw.md."""
 import os
 import random
+import re
 import struct
 import sys
 
@@ -25,6 +27,30 @@ XP00_DS = {0x2AC: 0x98, 0x2B2: 0x9E, 0x2B0: 0x9C}
 XP00 = "--xp00" in sys.argv
 if XP00:
     sys.argv.remove("--xp00")
+
+
+MODULE = 3
+if "--module" in sys.argv:
+    i = sys.argv.index("--module")
+    MODULE = int(sys.argv[i + 1])
+    del sys.argv[i:i + 2]
+
+
+def load_map(n):
+    """Offsets von Modul 3 → Modul n (dieselbe Tabelle wie der Port)."""
+    if n == 3:
+        return {}
+    text = open(os.path.join(ROOT, "src/engine/psm_dma_map.h")).read()
+    part = text.split("kDma3To%d[]" % n)[1].split("};")[0]
+    return {int(a, 16): int(b, 16) for a, b in re.findall(r"\{0x([0-9A-F]{4}), 0x([0-9A-F]{4})\}", part)}
+
+
+MAP = load_map(MODULE)
+
+
+def O(off):
+    """Offset im getesteten Modul zu einem Offset von Modul 3."""
+    return off if MODULE == 3 or off < 0x100 else MAP[off]
 
 
 def S(addr):
@@ -53,7 +79,7 @@ def main():
     d.stub("29C8:11BE", tdrv(2))
     d.stub("29C8:10EE", tdrv(3))
 
-    dma = open(os.path.join(ROOT, "re/private/extract/psmdrv/3.bin"), "rb").read()
+    dma = open(os.path.join(ROOT, "re/private/extract/psmdrv/%d.bin" % MODULE), "rb").read()
     mus = open(os.path.join(ROOT, "re/private/extract/psmdrv/5.bin"), "rb").read()
     # Platz für das Modul an frei wählbarem Segment (u. a. kurz vor einer 64-KiB-Grenze)
     area = e.alloc(0x10000 + len(dma) + 0x100)
@@ -106,8 +132,8 @@ def main():
     for flag in (0x00FF, 0x0001, 0x0080):
         for vh in (0x1E0B, 0x1E11):
             setup()
-            d.check_seq([init(dseg), ("POKE:0000", [dseg, 0x1A32, flag]),
-                         ("POKE:0000", [dseg, 0x1B26, vh]), shut],
+            d.check_seq([init(dseg), ("POKE:0000", [dseg, O(0x1A32), flag]),
+                         ("POKE:0000", [dseg, O(0x1B26), O(vh)]), shut],
                         "Abschluss laufend %04X/%04X" % (flag, vh))
     output_tests(d, e, dma, mus, dseg, museg, area)
     sys.exit(d.report())
@@ -133,7 +159,8 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
     snap2 = e.snapshot()
     # Modulstapel des IRQ-Handlers (CS:068A abwärts) und gesichertes SS:SP (CS:0692): Inhalt
     # hängt von den Registern des unterbrochenen Codes ab – nicht verglichen.
-    d.skip_extra = [(dseg * 16 + 0x0660, dseg * 16 + 0x068A), (dseg * 16 + 0x0692, dseg * 16 + 0x0696)]
+    stack = (O(0x068A) - 0x2A, O(0x068A), O(0x0692), O(0x0692) + 4)
+    d.skip_extra = [(dseg * 16 + stack[0], dseg * 16 + stack[1]), (dseg * 16 + stack[2], dseg * 16 + stack[3])]
 
     def setup(song=None, sfx=None):
         e.restore(snap2)
@@ -307,7 +334,7 @@ def output_tests(d, e, dma, mus, dseg, museg, area):
         setup()
         e.write(mseg, 0, dma)
         e.write(seg, o, sm8[n])
-        d.skip_extra = [(mseg * 16 + 0x0660, mseg * 16 + 0x068A), (mseg * 16 + 0x0692, mseg * 16 + 0x0696)]
+        d.skip_extra = [(mseg * 16 + stack[0], mseg * 16 + stack[1]), (mseg * 16 + stack[2], mseg * 16 + stack[3])]
         calls = [start[0], ("2975:0469", [0, mseg, 0x220, 7, 1, 6], 0xFFFF), start[2],
                  ("POKE:0000", [seg, o + 4, 0]), (DMA[17], [o, seg, k], 0xFFFF)]
         calls += [tick() for _ in range(60)] + shut

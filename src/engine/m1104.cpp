@@ -770,9 +770,9 @@ void Xp01::sys_init()
             case 4: module = 3; break;         // SB 16 stereo
             default: fatal_exit(0x070A);
             }
-            // DEVIATION: only module 3 (SB 16 stereo) is ported and needs the emulated card
-            // (runner: sound on); otherwise as if digital output were off in the configuration.
-            if (module == 3 && pchw) {
+            // DEVIATION: the DMA modules need the emulated card (runner: sound on); without it as
+            // if digital output were off in the configuration.
+            if (pchw) {
                 if (psm_dma_init(res_load_from_group(back, module), ds.u16(0x1D1C), 7, 1, 6) == 0)
                     fatal_exit(0x07DC);
                 if (ds.u16(0x1D22) == 0)

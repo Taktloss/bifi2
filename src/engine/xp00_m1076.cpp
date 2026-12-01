@@ -365,8 +365,8 @@ void Xp00::sys_start()
             case 4: module = 3; break;
             default: fatal_exit(0x0371);
             }
-            // DEVIATION (as XP01): only module 3 is ported and needs the emulated card.
-            if (module == 3 && pchw) {
+            // DEVIATION (as XP01): the DMA modules need the emulated card.
+            if (pchw) {
                 if (psm_dma_init(res_load_from_group(back, module), ds.u16(0x140A), 7, 1, 3) == 0)
                     fatal_exit(0x0443);
                 if (ds.u16(0x1410) == 0)
