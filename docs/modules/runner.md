@@ -52,7 +52,10 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
 (Abweichungen zu XP01: Variablen +0Ch, Arena mit SP/16, CPU-Typ `DS:0096`, MCB-Name „XP00“;
 Belege [xp00.md](xp00.md#abgleich-nach-dem-systemstart-dosbox-x-2026-11-26)), dann
 `Xp00::xp00_main` (Systemstart, Intro, Menü, Jukebox). `run_bifi_bat` folgt `BIFI.BAT`: bei
-errorlevel 0 Speicher frisch und XP01. Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur,
+errorlevel 0 Speicher frisch, dann XP01 ab `xp01_main` mit denselben Argumenten. Das Original
+zeigt dann zuerst die Spieloptionen (DOSBox-X 2026-12-01, `re/private/obs/trans1`). Das
+Eingabeskript läuft in virtueller Zeit weiter; XP01 bekommt nur die Ereignisse, die XP00 noch
+nicht verbraucht hat. Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur,
 Bild) gemeinsam mit XP01 (`connect_platform`).
 
 ## Kommandozeile

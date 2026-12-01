@@ -567,16 +567,24 @@ int run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     return level;
 }
 
-// BIFI.BAT: XP00; errorlevel ≥ 1 ends, otherwise XP01 with fresh memory (the development
-// mode run_room_dev for now). XP00 has shut timer, input and sound driver down
-// (Program::sys_shutdown); the timer core starts again with XP01's timer_init (VirtualPit::init).
+// BIFI.BAT: XP00; errorlevel ≥ 1 ends, otherwise XP01 from xp01_main (options menu first, as
+// seen in DOSBox-X 2026-12-01, re/private/obs/trans1) with fresh memory and the same
+// arguments. XP00 has shut timer, input and sound driver down (Program::sys_shutdown); the
+// timer core starts again with XP01's timer_init (VirtualPit::init).
 int run_bifi_bat(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
 {
     const int level = run_xp00_dev(m, vfs, opt);
     if (level >= 1)
         return level;
     m.mem.clear();
-    run_room_dev(m, vfs, opt);
+    RunOptions xp01 = opt;
+    xp01.room = 0;
+    // The input script continues in virtual time (the PIT keeps counting): XP01 only gets the
+    // events XP00 has not consumed yet.
+    std::erase_if(xp01.script, [&m](const ScriptedInput& e) {
+        return e.t * core::kPitHz <= static_cast<double>(m.pit.elapsed());
+    });
+    run_room_dev(m, vfs, xp01);
     return 0;
 }
 

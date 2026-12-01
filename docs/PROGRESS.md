@@ -337,7 +337,9 @@
    `/JUKEBOX` im Original unter DOSBox-X beobachtet (2026-12-01). Kommandozeile im Port:
    `--arg`, dazu PSP-Schwanz und `__setargv` nachgebildet (byte-gleich mit DOSBox-X).
    Eingabeskript `moveto`. Jukebox-Bilder pixelgleich, errorlevel 255.
-   Offen: Übergang XP00 → XP01 nicht gegen einen DOSBox-X-Lauf verglichen.
+   Übergang XP00 → XP01 jetzt wie im Original ab `xp01_main` (Spieloptionen pixelgleich,
+   Raum 1 bis auf Animationsphasen gleich; Beobachtung in xp00.md). Das Eingabeskript wird
+   in XP01 nicht mehr von vorn abgespielt.
 7. Erledigt (2026-12-01, Nutzerrückmeldung „Maus sehr schnell“): Mausbewegung wie der
    Maustreiber von DOSBox-X mit Standardwerten (1 Mickey je Fensterpixel, Empfindlichkeit 50),
    vorher 4 Mickeys je Pixel; `--mouse-scale` nur noch zusätzlicher Faktor (Standard 1).
