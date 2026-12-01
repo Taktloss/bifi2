@@ -7,7 +7,7 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
 ## Ablauf
 1. `XP01.EXE` aus BIFI.PAK entpacken und wie DOS laden (PSP 0814h, Relokationen).
 2. Startzustand wie in DOSBox beobachtet ([sysinit.md](sysinit.md#belege)):
-   - argc 1, `_psp`, DOS 5.0.
+   - argc/argv aus `--arg` (ohne: argc 1, siehe [Kommandozeile](#kommandozeile)), `_psp`, DOS 5.0.
    - BIOS-Tastaturpuffer `0040:001A…0082`.
    - INT-33h-Vektor ≠ 0 (Maus vorhanden).
    - argv-Tabelle `3031:1FF8` wie im Original. Programmpfad `C:\XP01.EXE` bei `3031:2000`
@@ -50,10 +50,27 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
 ## XP00 (`--xp00`, Entwicklung)
 `run_xp00_dev`: XP00 geladen wie in DOSBox-X, Turbo-C-Startzustand nach `kStartXp00`
 (Abweichungen zu XP01: Variablen +0Ch, Arena mit SP/16, CPU-Typ `DS:0096`, MCB-Name „XP00“;
-Belege [xp00.md](xp00.md#abgleich-nach-dem-systemstart-dosbox-x-2026-11-26)), dann der
-Systemstart `Xp00::sys_start`. Danach endet der Lauf (Intro und Menü noch nicht portiert).
-Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur, Bild) gemeinsam mit XP01
-(`connect_platform`).
+Belege [xp00.md](xp00.md#abgleich-nach-dem-systemstart-dosbox-x-2026-11-26)), dann
+`Xp00::xp00_main` (Systemstart, Intro, Menü, Jukebox). `run_bifi_bat` folgt `BIFI.BAT`: bei
+errorlevel 0 Speicher frisch und XP01. Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur,
+Bild) gemeinsam mit XP01 (`connect_platform`).
+
+## Kommandozeile
+`--arg TEXT` (mehrfach möglich) entspricht `%1…%5` in `BIFI.BAT`. Die Argumente gehen an XP00
+und an XP01.
+- PSP:80 wie bei DOSBox-X: Anzahl, vor jedem Argument ein Leerzeichen, dann 0Dh.
+  Beobachtet: `bifi.bat /JUKEBOX` ergibt `09 " /JUKEBOX" 0D`, die leeren `%2…%5` erscheinen
+  nicht; ohne Argumente `00 0D`.
+- argc/argv baut `setargv` wie Turbo C `__setargv` (XP00 `0035:000B`, XP01 `0037:000F`,
+  CL.LIB:SETARGV):
+  - Unter SP−2 (SP = Stapelende) liegen `(1 + Schwanzlänge + 1 + Namenslänge + 1) & ~1` Byte:
+    Programmpfad mit Null, danach die Argumente, jedes mit Null.
+  - Trennzeichen sind Leerzeichen, Tab und 0Dh; mehrere Trennzeichen zählen als eines.
+  - `"…"` hält Leerzeichen zusammen, `\"` steht für ein Anführungszeichen.
+  - Darunter liegt die Tabelle mit argc+1 Far-Zeigern, der letzte ist NULL.
+- Abgleich: Mit `/JUKEBOX` liegt die Tabelle bei `174A:21EC` und die Texte bei `21F8`/`2204`,
+  ohne Argumente bei `21F8`/`2200`. Beides ist byte-gleich mit DOSBox-X (Speicherabbild nach
+  dem Start, `BIFI_DUMP_SYSINIT`).
 
 ## Plattformhaken
 - `hw_vretrace` → DAC übernehmen, `Machine::present()`, Eingaben verarbeiten.
@@ -71,9 +88,17 @@ Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur, Bild) gemeinsam mit XP01
 | Option | Wirkung |
 |---|---|
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
 | `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
+
+`moveto` (Entwicklungshilfe, nicht original, wie `tools/dbx/dbx.py moveto`): Mickeys in
+geschlossener Schleife (Schritt = 2 × Abstand, höchstens ±40, der nächste erst, wenn das Spiel
+die letzten abgeholt hat), bis die Cursorposition des Spiels (XP00 `DS:0270/0272`, XP01
+`DS:0486/0488`) X, Y ist. Grund: Die Mausbeschleunigung des Spiels
+([input.md](input.md#mausbewegung-mouse_read_accel-0d79)) macht feste Mickey-Folgen schwer
+vorhersagbar.
 
 Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone alle
 0,25 s auf stderr.

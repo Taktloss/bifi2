@@ -334,7 +334,10 @@
    Lauf gesehen. 2026-12-01: Abschaltung aus `fatal_exit` gemeinsam als
    `Program::sys_shutdown` (XP00 und XP01 befehlsgleich), Timerkern `VirtualPit::shutdown/init`
    (Test in `tests/test_core.cpp`); im Lauf „Neues Spiel“ → XP01 Raum 1 mit Eröffnungsdialog.
-   Offen: Übergang nicht gegen einen DOSBox-X-Lauf verglichen; `/JUKEBOX` nur aus dem Listing.
+   `/JUKEBOX` im Original unter DOSBox-X beobachtet (2026-12-01). Kommandozeile im Port:
+   `--arg`, dazu PSP-Schwanz und `__setargv` nachgebildet (byte-gleich mit DOSBox-X).
+   Eingabeskript `moveto`. Jukebox-Bilder pixelgleich, errorlevel 255.
+   Offen: Übergang XP00 → XP01 nicht gegen einen DOSBox-X-Lauf verglichen.
 7. Erledigt (2026-12-01, Nutzerrückmeldung „Maus sehr schnell“): Mausbewegung wie der
    Maustreiber von DOSBox-X mit Standardwerten (1 Mickey je Fensterpixel, Empfindlichkeit 50),
    vorher 4 Mickeys je Pixel; `--mouse-scale` nur noch zusätzlicher Faktor (Standard 1).
