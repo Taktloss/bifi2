@@ -14,7 +14,12 @@ Nicht ausgerichtete Blöcke werden als abweichender Code gelistet.
 Aufruf:
   tools/re/modmap.py A.asm B.asm [--code] [--table]
   --code   abweichende Codeblöcke mit Befehlen ausgeben
-  --table  nur die Zuordnung „A B“ je Zeile (für den Port)
+  --table  nur die Zuordnung „A B“ je Zeile
+  --cpp N  Zuordnung der Operandenkonstanten ≥ 100h als C++-Array N (für
+           src/engine/psm_dma_map.h); --extra HEX,… ergänzt Befehlsadressen (Einsprünge),
+           --drop HEX,… lässt Offsets weg, die in B kein Gegenstück haben (Fehlzuordnung)
+  --ranges Abschnitte gleicher Ausrichtung „A_von A_bis Versatz“ (B − A) als C++-Tabelle für
+           den Port; ein Abschnitt endet vor dem nächsten abweichenden Block
 """
 import argparse
 import collections
@@ -47,11 +52,21 @@ def main():
     ap.add_argument("a")
     ap.add_argument("b")
     ap.add_argument("--code", action="store_true")
+    ap.add_argument("--imm", action="store_true",
+                    help="gleiche Befehle mit abweichendem Unmittelbarwert (nicht in [...])")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--ranges", action="store_true")
+    ap.add_argument("--extra", metavar="HEX,…",
+                    help="mit --cpp: zusätzlich diese Befehlsadressen von A zuordnen")
+    ap.add_argument("--drop", metavar="HEX,…",
+                    help="mit --cpp: diese A-Offsets weglassen (kein Gegenstück in B)")
+    ap.add_argument("--cpp", metavar="NAME",
+                    help="Zuordnung der Operandenkonstanten ≥ 100h als C++-Array NAME (Mehrheit)")
     args = ap.parse_args()
     a, b = load(args.a), load(args.b)
     sm = difflib.SequenceMatcher(None, [x[1] for x in a], [x[1] for x in b], autojunk=False)
     amap = collections.defaultdict(collections.Counter)
+    cmap = collections.defaultdict(collections.Counter)  # from operand constants only
     values = []
     blocks = []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
@@ -65,11 +80,68 @@ def main():
                 if ca == cb:
                     if ca >= 0x100:
                         amap[ca][cb] += 1
+                        cmap[ca][cb] += 1
                     continue
                 if ca >= 0x100 or cb >= 0x100:
                     amap[ca][cb] += 1
+                    cmap[ca][cb] += 1
                 else:
                     values.append((x, y))
+    if args.imm:
+        brk = re.compile(r"\[[^\]]*\]")
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag != "equal":
+                continue
+            for x, y in zip(a[i1:i2], b[j1:j2]):
+                if x[1].startswith(("j", "call", "loop", "db ")):
+                    continue
+                ia = [int(v, 0) for v in NUM.findall(brk.sub("", x[3]))]
+                ib = [int(v, 0) for v in NUM.findall(brk.sub("", y[3]))]
+                if ia != ib:
+                    print("%04X %-42s | %04X %s" % (x[0], x[3], y[0], y[3]))
+        return
+    if args.cpp:
+        print("// generated: tools/re/modmap.py %s %s --cpp %s%s%s" % (
+            args.a.split("/")[-1], args.b.split("/")[-1], args.cpp,
+            " --extra " + args.extra if args.extra else "",
+            " --drop " + args.drop if args.drop else ""))
+        drop = {int(v, 16) for v in args.drop.split(",")} if args.drop else set()
+        print("inline constexpr std::pair<std::uint16_t, std::uint16_t> %s[] = {" % args.cpp)
+        # instruction addresses for entries/handlers that no operand names (--extra)
+        extra = {int(v, 16) for v in args.extra.split(",")} if args.extra else set()
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                for x, y in zip(a[i1:i2], b[j1:j2]):
+                    if x[0] in extra and x[0] not in cmap:
+                        cmap[x[0]][y[0]] += 1
+        missing = extra - set(cmap)
+        if missing:
+            raise SystemExit("--extra ohne Gegenstück: " + " ".join("%04X" % v for v in sorted(missing)))
+        for k in sorted(cmap):
+            if k > 0xFFFF or k < 0x100 or k in drop:
+                continue
+            (v, n), *rest = cmap[k].most_common()
+            note = " // also " + ", ".join("%04X x%d" % kv for kv in rest) if rest else ""
+            print("    {0x%04X, 0x%04X},%s" % (k, v, note))
+        print("};")
+        return
+    if args.ranges:
+        # equal blocks: A range [first, next A address) with constant delta; merged when
+        # neighbouring blocks have the same delta
+        segs = []
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag != "equal":
+                continue
+            lo = a[i1][0]
+            hi = a[i2][0] if i2 < len(a) else 0x10000
+            d = (b[j1][0] - lo) & 0xFFFF
+            if segs and segs[-1][2] == d and segs[-1][1] >= lo - 0x10:
+                segs[-1][1] = hi
+            else:
+                segs.append([lo, hi, d])
+        for lo, hi, d in segs:
+            print("    {0x%04X, 0x%04X, 0x%04X}," % (lo, hi, d))
+        return
     if args.table:
         for k in sorted(amap):
             (v, n), *rest = amap[k].most_common()
