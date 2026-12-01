@@ -36,6 +36,13 @@ Mit diesem Modell liefert die Initialisierung des Originals im Emulator dieselbe
   nach dem laufenden Block beenden), E0h, E1h (Version 4.05), F2h (IRQ sofort). Andere
   Befehle werden mit ihrer Parameterzahl angenommen und haben keine Wirkung.
 - **SB16-Mixer**: 2x4h Index, 2x5h Wert; 80h/81h/82h liefern IRQ, DMA und IRQ-Status.
+  30h/31h und 36h/37h stehen wie in DOSBox-X (`CTMIXER_Reset`: alle Lautstärken 31) auf F8h.
+  Die SB-Pro-Register 04h (Voice), 22h (Master), 26h (FM) und 28h (CD) wirken auf die
+  SB16-Paare 32h/33h, 30h/31h, 34h/35h, 36h/37h wie in DOSBox-X (`sblaster.cpp`,
+  `SETPROVOL`/`MAKEPROVOL` bei `sbtype=sb16`): Schreiben setzt links `((v & F0h) >> 3) | 1`,
+  rechts `((v & 0Fh) << 1) | 1` (5 Bit, im Register `<< 3`), Lesen liefert
+  `(L & 1Eh) << 3 | (R & 1Eh) >> 1`. Gebraucht von DMA-Modul 4 (SB Pro, [dma.md](dma.md)).
+  **UNVERIFIED:** gleiches Verhalten auf einem echten CT1745-Mixer.
 - **Wiedergabe**: blockweise. Beim Blockstart holt die Karte den ganzen Block per DMA
   (die Bytes des Blocks sind zu diesem Zeitpunkt fertig, der Treiber füllt im IRQ die andere
   Hälfte) und gibt ihn mit Startzeit, Kanälen und Rate aus (`on_output`). Blockende =
@@ -64,10 +71,14 @@ Mit diesem Modell liefert die Initialisierung des Originals im Emulator dieselbe
     umgesetzt und zu ihr addiert, Wert = (s − 80h) · 256 · Verstärkung.
   - Ist der Folgeblock noch nicht geholt, wird der letzte Wert gehalten. Nach dem letzten
     Block (Karte steht) ist Stille.
-  - Verstärkung links/rechts aus den Mixer-Registern 32h/33h (Voice, 5 Bit, 2 dB je Stufe
-    unter 1Fh). Das Original setzt D0h, also −10 dB; FM (34h/35h = F8h) bleibt bei 0 dB.
-  - **UNVERIFIED:** Vollausschlag des 8-Bit-DAC = Vollausschlag der FM-Ausgabe. Master
-    (30h/31h) und Klangregelung (44h–47h: Höhen/Bässe) werden nicht angewendet.
+  - Verstärkung links/rechts = Master (30h/31h) × Voice (32h/33h), je 5 Bit, 2 dB je Stufe
+    unter 1Fh; die FM-Ausgabe bekommt Master × FM (34h/35h), wie DOSBox-X
+    `CTMIXER_UpdateVolumes`. DMA-Modul 3 setzt Voice D0h (−10 dB), FM bleibt F8h (0 dB);
+    Modul 4 setzt über die SB-Pro-Register Voice AAh (−20 dB) und FM CEh (links −12 dB,
+    rechts −4 dB).
+  - **UNVERIFIED:** Vollausschlag des 8-Bit-DAC = Vollausschlag der FM-Ausgabe. DOSBox-X
+    nimmt unterhalb Stufe 0Ah 1 dB weniger (`calc_vol`); nicht nachgebildet. Klangregelung
+    (44h–47h: Höhen/Bässe) wird nicht angewendet.
   - Zuordnung erster Wert = links nach der SB16-Konvention; welcher Mischkanal (`CS:1420`
     oder `1422`) im Original links lag, ist UNVERIFIED.
   - Getestet in `tests/test_pchw.cpp` (Zeitlage, Stereo, Verstärkung, Interpolation, Stille).

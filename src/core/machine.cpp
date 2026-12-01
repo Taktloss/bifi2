@@ -10,17 +10,23 @@ namespace bifi::core {
 void Machine::enable_hw()
 {
     hw_on_ = true;
-    // SB16 mixer voice volume (5 bit, 2 dB steps below 1Fh) as the gain of the digital output.
-    // UNVERIFIED: full scale of the 8-bit DAC = full scale of the FM output; master volume and
-    // tone control (30h/31h, 44h–47h) are not applied.
+    // SB16 mixer: master (30h/31h) × voice (32h/33h) as the gain of the digital output,
+    // master × FM (34h/35h) for the OPL output (mixer_gain); like DOSBox-X CTMIXER_UpdateVolumes.
+    // UNVERIFIED: full scale of the 8-bit DAC = full scale of the FM output; tone control
+    // (44h–47h) is not applied.
     hw.sb.on_output = [this](std::uint64_t tick, const std::uint8_t* data, unsigned n, unsigned ch, unsigned rate) {
         if (!audio_on_)
             return;
-        auto gain = [&](std::uint8_t reg) {
-            return std::pow(10.0f, static_cast<float>((static_cast<int>(hw.sb.mixer[reg] >> 3) - 31) * 2) / 20.0f);
-        };
-        pcm_.block(tick, data, n, ch, rate, gain(0x32), gain(0x33));
+        pcm_.block(tick, data, n, ch, rate, mixer_gain(0x30) * mixer_gain(0x32),
+                   mixer_gain(0x31) * mixer_gain(0x33));
     };
+}
+
+// Gain of a 5-bit SB16 mixer volume (register value >> 3): 2 dB per step below 1Fh.
+// UNVERIFIED: DOSBox-X calc_vol takes 1 dB less below step 0Ah (31 − 20); not reproduced.
+float Machine::mixer_gain(std::uint8_t reg) const
+{
+    return std::pow(10.0f, static_cast<float>((static_cast<int>(hw.sb.mixer[reg] >> 3) - 31) * 2) / 20.0f);
 }
 
 // Interrupts of the card that are due: the main program runs with IF set.
@@ -61,6 +67,13 @@ void Machine::advance(std::uint64_t pit_ticks)
             const std::size_t from = audio_render_.size();
             opl.render_until(boundary, audio_render_);
             const std::size_t pairs = (audio_render_.size() - from) / 2;
+            if (hw_on_) { // FM volume of the SB16 mixer (all F8h = 1.0 unless a driver set it)
+                const float g[2] = {mixer_gain(0x30) * mixer_gain(0x34), mixer_gain(0x31) * mixer_gain(0x35)};
+                if (g[0] != 1.0f || g[1] != 1.0f)
+                    for (std::size_t i = from; i < audio_render_.size(); ++i)
+                        audio_render_[i] = static_cast<std::int16_t>(
+                            std::lround(static_cast<float>(audio_render_[i]) * g[(i - from) & 1]));
+            }
             pcm_.mix(opl.samples() - pairs, OplOut::kRate,
                      std::span<std::int16_t>(audio_render_.data() + from, pairs * 2));
         }

@@ -90,6 +90,7 @@ public:
 private:
     void publish_locked();
     void hw_events();
+    float mixer_gain(std::uint8_t reg) const;
 
     const unsigned frame_rate_;
     std::uint32_t cpu_cost_ = 2386; // default: one IRQ period per busy-wait iteration

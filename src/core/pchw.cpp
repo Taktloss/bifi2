@@ -256,7 +256,27 @@ Sb16::Sb16(Pic& pic, Dma8237& dma8237, const DosMemory& mem) : pic_(pic), dma_(d
     // Mixer values read by the original in DOSBox-X (docs/modules/pchw.md).
     for (unsigned r = 0x32; r <= 0x35; ++r)
         mixer[r] = 0xF8;
+    // Not read by the original; DOSBox-X CTMIXER_Reset sets master and CD to 31 as well.
+    for (unsigned r : {0x30u, 0x31u, 0x36u, 0x37u})
+        mixer[r] = 0xF8;
 }
+
+namespace {
+// SB Pro volume registers (4 bit left/right) and the SB16 register pair they act on.
+// Behaviour as DOSBox-X sblaster.cpp (SETPROVOL/MAKEPROVOL, type SB16): write sets the
+// 5-bit values (nibble << 1) | 1, read packs bits 4..1 of both values.
+// UNVERIFIED: identical on a real CT1745 mixer (DOSBox-X is the reference of the observations).
+int sbpro_pair(std::uint8_t index)
+{
+    switch (index) {
+    case 0x04: return 0x32; // voice
+    case 0x22: return 0x30; // master
+    case 0x26: return 0x34; // FM
+    case 0x28: return 0x36; // CD
+    default: return -1;
+    }
+}
+} // namespace
 
 void Sb16::reset()
 {
@@ -289,7 +309,12 @@ std::uint8_t Sb16::in(std::uint16_t port)
         case 0x80: return irq == 2 ? 1 : irq == 5 ? 2 : irq == 7 ? 4 : irq == 10 ? 8 : 0;
         case 0x81: return static_cast<std::uint8_t>(1u << dma);
         case 0x82: return irq8_pending_ ? 1 : 0;
-        default: return mixer[mixer_index_];
+        default:
+            if (const int r = sbpro_pair(mixer_index_); r >= 0) {
+                const unsigned l = mixer[r] >> 3, rr = mixer[r + 1] >> 3;
+                return static_cast<std::uint8_t>(((l & 0x1E) << 3) | ((rr & 0x1E) >> 1));
+            }
+            return mixer[mixer_index_];
         }
     case 0xA:
         if (!out_.empty()) {
@@ -314,7 +339,14 @@ void Sb16::out(std::uint16_t port, std::uint8_t v)
 {
     switch (port - base) {
     case 0x4: mixer_index_ = v; return;
-    case 0x5: mixer[mixer_index_] = v; return;
+    case 0x5:
+        if (const int r = sbpro_pair(mixer_index_); r >= 0) {
+            mixer[r] = static_cast<std::uint8_t>((((v & 0xF0) >> 3) | 1) << 3);
+            mixer[r + 1] = static_cast<std::uint8_t>((((v & 0x0F) << 1) | 1) << 3);
+            return;
+        }
+        mixer[mixer_index_] = v;
+        return;
     case 0x6:
         if (v & 1) {
             in_reset_ = true;

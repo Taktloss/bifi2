@@ -225,13 +225,17 @@ def _dsp_params(c):
     return 0
 
 
+# SB Pro volume registers → SB16 register pair (core/pchw.cpp sbpro_pair)
+SBPRO_PAIR = {0x04: 0x32, 0x22: 0x30, 0x26: 0x34, 0x28: 0x36}
+
+
 class Sb16:
     def __init__(self, pic, dma, mem_read, base=0x220, irq=7, dmach=1):
         self.pic, self.dma, self.mem_read = pic, dma, mem_read
         self.base, self.irq, self.dmach = base, irq, dmach
         self.on_output = None  # fn(tick, data, channels, rate)
         self.mixer = bytearray(256)
-        for r in range(0x32, 0x36):
+        for r in (0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37):
             self.mixer[r] = 0xF8
         self.now = 0
         self.in_reset = False
@@ -273,6 +277,10 @@ class Sb16:
                 return 1 << self.dmach
             if self.mixer_index == 0x82:
                 return 1 if self.irq8_pending else 0
+            r = SBPRO_PAIR.get(self.mixer_index)
+            if r is not None:  # SB Pro register on the SB16 pair (as DOSBox-X)
+                l, rr = self.mixer[r] >> 3, self.mixer[r + 1] >> 3
+                return ((l & 0x1E) << 3) | ((rr & 0x1E) >> 1)
             return self.mixer[self.mixer_index]
         if o == 0xA:
             if self.outq:
@@ -293,7 +301,12 @@ class Sb16:
         if o == 0x4:
             self.mixer_index = v
         elif o == 0x5:
-            self.mixer[self.mixer_index] = v
+            r = SBPRO_PAIR.get(self.mixer_index)
+            if r is not None:
+                self.mixer[r] = ((((v & 0xF0) >> 3) | 1) << 3) & 0xFF
+                self.mixer[r + 1] = ((((v & 0x0F) << 1) | 1) << 3) & 0xFF
+            else:
+                self.mixer[self.mixer_index] = v
         elif o == 0x6:
             if v & 1:
                 self.in_reset = True
@@ -440,6 +453,20 @@ def selftest():
     hw.out(0x22C, 0xE1)
     assert (hw.inp(0x22A), hw.inp(0x22A)) == (4, 5)
     assert sum(hw.inp(0x22C) >> 7 for _ in range(16)) == 8
+    # SB Pro volume registers on the SB16 pairs
+    hw.out(0x224, 0x04)
+    assert hw.inp(0x225) == 0xFF
+    hw.out(0x225, 0xAA)
+    assert hw.sb.mixer[0x32] == hw.sb.mixer[0x33] == 0xA8 and hw.inp(0x225) == 0xAA
+    hw.out(0x224, 0x26)
+    hw.out(0x225, 0xCE)
+    assert (hw.sb.mixer[0x34], hw.sb.mixer[0x35]) == (0xC8, 0xE8)
+    hw.out(0x224, 0x35)
+    hw.out(0x225, 0x10)
+    hw.out(0x224, 0x26)
+    assert hw.inp(0x225) == 0xC1
+    hw.out(0x224, 0x22)
+    assert hw.inp(0x225) == 0xFF
     vecs = []
 
     def h(v):

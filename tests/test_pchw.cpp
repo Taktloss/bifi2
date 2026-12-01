@@ -28,6 +28,28 @@ TEST("sb16 dsp reset, version and write status")
     CHECK_EQ(busy, 8);
 }
 
+TEST("sb16 mixer: SB Pro volume registers act on the SB16 pairs (as DOSBox-X)")
+{
+    DosMemory mem;
+    PcHw hw(mem);
+    hw.out(0x224, 0x04);
+    CHECK_EQ(hw.in(0x225), 0xFF); // 32h/33h = F8h after reset
+    hw.out(0x225, 0xAA);
+    CHECK_EQ(hw.sb.mixer[0x32], 0xA8); // (Ah << 1 | 1) << 3
+    CHECK_EQ(hw.sb.mixer[0x33], 0xA8);
+    CHECK_EQ(hw.in(0x225), 0xAA);
+    hw.out(0x224, 0x26);
+    hw.out(0x225, 0xCE);
+    CHECK_EQ(hw.sb.mixer[0x34], 0xC8);
+    CHECK_EQ(hw.sb.mixer[0x35], 0xE8);
+    hw.out(0x224, 0x35);
+    hw.out(0x225, 0x10); // SB16 register: low bit of the 5-bit value is lost in the SB Pro view
+    hw.out(0x224, 0x26);
+    CHECK_EQ(hw.in(0x225), 0xC1);
+    hw.out(0x224, 0x22);
+    CHECK_EQ(hw.in(0x225), 0xFF); // 30h/31h
+}
+
 TEST("sb16 F2 raises IRQ 7 through the PIC; masked requests wait")
 {
     DosMemory mem;
