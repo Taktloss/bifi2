@@ -207,6 +207,8 @@ public:
     void psm_unlink_stubs(std::uint16_t stubs);                           // 2975:00F6
     std::uint16_t psm_mus_init(FarPtr module, std::uint16_t port);        // 2975:0283
     void psm_mus_shutdown();                                              // 2975:02D4
+    // Shutdown part of fatal_exit (XP01 1104:084E, XP00 1076:080C); slot = input timer slot.
+    void sys_shutdown(std::uint16_t input_slot);
     void psm_service(DrvRegs& r);                                         // 2975:0006
     // Far call into a driver (callback, chain handler, timer routine): the module is identified
     // by its header at seg:0000 (modules are aligned to a paragraph when linked).

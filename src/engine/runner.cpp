@@ -442,8 +442,8 @@ int run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
 }
 
 // BIFI.BAT: XP00; errorlevel ≥ 1 ends, otherwise XP01 with fresh memory (the development
-// mode run_room_dev for now). UNVERIFIED: the hardware shutdown of fatal_exit (timer, input,
-// sound driver 1AB4) is not ported; the sound card state carries over as on real hardware.
+// mode run_room_dev for now). XP00 has shut timer, input and sound driver down
+// (Program::sys_shutdown); the timer core starts again with XP01's timer_init (VirtualPit::init).
 int run_bifi_bat(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
 {
     const int level = run_xp00_dev(m, vfs, opt);

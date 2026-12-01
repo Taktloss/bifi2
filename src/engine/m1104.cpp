@@ -740,7 +740,7 @@ void Xp01::sys_init()
     file_load(fi);
     ptrlist_append(back, d(fi, 0x51));
     if (pit)
-        pit->set_counters_bytes(nullptr); // orig: 29C8:1883 timer_init (INT 8 hooked)
+        pit->init(); // orig: 29C8:1883 timer_init (INT 8 hooked)
     FarPtr mod = res_load_from_group(back, 0);
     // 2975:0358 links the detection module (DTC), 2975:0343 detects the card: > FFh = none.
     // Port: the card is chosen by the configuration (hw_card_detect), the DTC module does not run.

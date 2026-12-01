@@ -129,6 +129,30 @@ void Program::psm_mus_shutdown()
     mem.set16(kSeg2975, 0x0210, 0);
 }
 
+// orig: XP01 1104:084E…0891 / XP00 1076:080C…084F – the shutdown part of fatal_exit (both
+// programs identical): timer slot of the input module cleared (29C8:12A8), input_shutdown,
+// music stopped (stub 0253), sounds stopped (0436, 1), stub 0163 (SND module), the modules
+// DMA/SND/MUS/DTC shut down and unlinked, timer_shutdown (29C8:18FB), all files closed.
+// SND (2975:01E5) and DTC (03A9) only act when linked (CS:0120 / CS:0300); the port never
+// links them, so linked ones are an error here. The video mode restore (DS:02BE / DS:00A8,
+// 3035:0004) has no counterpart in the port.
+void Program::sys_shutdown(std::uint16_t input_slot)
+{
+    if (pit) // timer_slot_clear(slot, NULL); timer_shutdown below stops all slots anyway
+        pit->slot_set(input_slot, {}, 0);
+    input_shutdown();
+    snd_stub(0x0253, {});
+    snd_stub(0x0436, {1});
+    snd_stub(0x0163, {});
+    psm_dma_shutdown();
+    if (mem.u16(kSeg2975, 0x0120) != 0 || mem.u16(kSeg2975, 0x0300) != 0)
+        throw std::logic_error("sys_shutdown: SND/DTC module linked (not ported)");
+    psm_mus_shutdown();
+    if (pit)
+        pit->shutdown();
+    dos_close_all();
+}
+
 // orig: XP01 2975:0006 psm_service – BX = 0: node ES:DI (3 words: next node, next handler,
 // next segment) with handler DX enters at the head CS:0000; BX = 1: node ES:DI leaves the
 // chain; otherwise the message goes to the head handler (ljmp cs:[2]); each handler answers

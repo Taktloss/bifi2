@@ -337,7 +337,7 @@ void Xp00::sys_start()
     file_load(fi);
     ptrlist_append(back, d(fi, 0x51));
     if (pit)
-        pit->set_counters_bytes(nullptr); // orig: 1B07:1883 timer_init
+        pit->init(); // orig: 1B07:1883 timer_init
     FarPtr mod = res_load_from_group(back, 0);
     // 1AB4:0358 links the detection module (error DS:039A), 1AB4:0343 detects the card.
     // Port (as XP01): the card comes from the configuration (hw_card_detect).
@@ -577,8 +577,7 @@ FarPtr Xp00::fgroup_load(FarPtr fg, std::uint16_t idx, FarPtr buf, std::uint32_t
 // *SAVEGAME.SAV (DS:07AA) exists; P2L open; intro and menu: 1 (new game) deletes the saved game
 // (1D03:0150, result ignored) and 2 (continue) give errorlevel 0, otherwise (end) with
 // "/JUKEBOX" first the jukebox, errorlevel FFFFh; P2L closed. The original ends with
-// fatal_exit(NULL) → tc_exit(DS:00A6); the port returns DS:00A6 instead (the shutdown of
-// fatal_exit has no effect in the port).
+// fatal_exit(NULL): shutdown (sys_shutdown), then tc_exit(DS:00A6); the port returns DS:00A6.
 std::uint16_t Xp00::xp00_main()
 {
     bool jukebox_on = false; // si
@@ -605,6 +604,7 @@ std::uint16_t Xp00::xp00_main()
         ds.set16(0x00A6, 0xFFFF);
     }
     p2l_close();
+    sys_shutdown(ds.u16(0x019C)); // fatal_exit(NULL) 1076:080C up to tc_exit
     return ds.u16(0x00A6);
 }
 
