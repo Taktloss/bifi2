@@ -331,8 +331,10 @@
    mit `/?`, `/JUKEBOX`, SAVEGAME.SAV (Löschen über `DosFiles::remove` `1D03:0150`, DOS
    3Ah/41h im nachgebildeten DOS, nur Nutzerdateien); `bifi2 --xp00` = Ablauf wie `BIFI.BAT`
    (XP00, bei errorlevel 0 frischer Speicher und XP01 über `run_room_dev`). Intro bis Menü im
-   Lauf gesehen. Offen: Abschaltung in `fatal_exit` (Timer/Eingabe/Treiber) nicht portiert,
-   Übergang XP00 → XP01 nicht am Original geprüft; `/JUKEBOX` nur aus dem Listing.
+   Lauf gesehen. 2026-12-01: Abschaltung aus `fatal_exit` gemeinsam als
+   `Program::sys_shutdown` (XP00 und XP01 befehlsgleich), Timerkern `VirtualPit::shutdown/init`
+   (Test in `tests/test_core.cpp`); im Lauf „Neues Spiel“ → XP01 Raum 1 mit Eröffnungsdialog.
+   Offen: Übergang nicht gegen einen DOSBox-X-Lauf verglichen; `/JUKEBOX` nur aus dem Listing.
 7. Später (Nutzerrückmeldung 2026-11-25, Demo `--engine-room 4`): Maus im Fenster wirkt sehr
    schnell. Zu prüfen: Standard `--mouse-scale 4` (Mickeys je Fensterpixel, `src/main.cpp`)
    gegen das Verhalten in DOSBox-X (Mickey-Verhältnis INT 33h, Fenstervergrößerung).

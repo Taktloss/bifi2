@@ -80,6 +80,14 @@ Portiert: `core::VirtualPit` (`drv_set_periodic`, `drv_irq`), Test `tests/test_c
 letzten Aufruf kein IRQ stattgefunden (`CS:019E` = 0) und steht der PIT-Zählerwert, wird
 Kanal 0 neu geladen. Für den Port ohne Bedeutung (kein echter PIT).
 
+## Ende und Neustart (`timer_shutdown` `18FB`, `timer_init` `1883`)
+`timer_init` wirkt nur, wenn `CS:0086 = 0`: BIOS-Ticks per Zählschleife messen, `CS:0086 = 1`,
+INT 8 umbiegen. `timer_shutdown` nur bei `CS:0086 = 1`: `CS:0086 = 0`, PIT 0 auf Teiler 0
+(65536), Flags `CS:0088 = 0` (keine Treiber-Rückrufe, keine Slots), `CS:009A = FFFFh`, alter
+INT 8 zurück, PIT 2 (Lautsprecher) aus. Port: `VirtualPit::shutdown` (danach erhält die
+BIOS-Uhr jeden IRQ) und `VirtualPit::init` (neues Programm = Abbildwerte, Hardware und BIOS-Uhr
+bleiben).
+
 ## Folgen für den Port
 - Zeitbasis = virtueller PIT-Takt (1 193 182 Hz). IRQ-Raster 2386 Takte; ein Treiber mit
   kleinerer Rate (≥ 0x200) oder die Grundrate FFFFh bei laufender Musik ändern es (s. Treiber-API). Musik: MUS-Modul meldet über `tdrv_set_periodic_stack`
