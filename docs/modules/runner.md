@@ -115,7 +115,9 @@ nächster, `+4` Bit 0 aktiv, `+8/+A` x/y, `+C/+E` Breite/Höhe, `+10h` Code, sie
 [input.md](input.md)). `click` fährt den Cursor wie `moveto` zur Mitte der ersten aktiven Zone
 mit diesem Code, hält dann Taste 0 0,1 s lang (wie die aufgezeichneten Skripte; 4 Bilder
 reichten im Dialogmenü nicht) und lässt los; gibt es keine solche Zone,
-erscheint eine Meldung auf stderr und nichts passiert. Codes: Raumobjekte mit gesetztem Bit 15
+erscheint eine Meldung auf stderr und nichts passiert. Solange ein `click`/`choose` des Skripts läuft,
+warten die folgenden Skriptereignisse (sie kommen danach sofort, wenn ihre Zeit schon erreicht
+ist); ein einfaches `moveto` hält nichts an, weil es um sein Zielpixel pendeln kann. Codes: Raumobjekte mit gesetztem Bit 15
 (z. B. `C087`), Verbknöpfe `101`…`107`, Inventarfächer `11E`…`125`, Blättern `115`/`116`
 ([panel.md](panel.md)). `zones` schreibt alle aktiven Zonen (Code, x, y, Breite, Höhe) nach
 stderr – zum Nachsehen der Codes beim Schreiben eines Skripts.
@@ -126,7 +128,10 @@ Skripts fertig ist und das Spiel 0,25 s lang Eingaben annimmt; alle späteren Ze
 sich um die Wartezeit (Skriptzeiten sind also nominell). „Nimmt Eingaben an“ heißt:
 - ein Dialogmenü ist offen (Slot-0-Zustand `DS:1E1A` = 1 oder 5, [dialog.md](dialog.md)), oder
 - freies Spiel: Modus `DS:2D3A` ≤ 1, Leiste nicht gesperrt (`DS:2D46` Bit 1,
-  [verbs.md](verbs.md)), beide Dialogslots frei (`DS:1E1A`, `DS:1E64`), Spielfigur auf einem
+  [verbs.md](verbs.md)), Dialogslot 0 frei oder pausiert (`DS:1E1A` = 0 oder 2: Nach manchen
+Sätzen der Spielfigur bleibt Slot 0 minutenlang im Zustand 2; das Original nimmt dabei Klicks an,
+beobachtet 2026-12-01 in DOSBox-X mit einem Spielstand aus dem Port, Flur 2. Stock, Tür C270h,
+dann Ausgang D16Eh → Raum 20; Slot 1 trägt Hintergrundgespräche aus `dlg_say_slot1`, die z. B. in Raum 10 nie enden), Spielfigur auf einem
   Knoten (`DS:1796` ≠ −1, [walk.md](walk.md)), Leiste freigegeben, nicht gedimmt, nicht
   versteckt (`DS:057C/057E/0582`, [panel.md](panel.md)).
 
@@ -138,7 +143,9 @@ sobald der Cursor innerhalb der Zone liegt (halbe Größe − 2 um die Mitte): D
 des Spiels lässt ihn sonst um das Zielpixel pendeln. nach 600 s ohne Ende bricht es mit den Zustandswerten ab
 (`BIFI_DBG_WAIT=1`: Zustandswerte bei jedem Bild). `choose N` klickt im offenen Menü
 (Zone 200h; Menüdaten `DS:058A`: Zeilen, `+A` Zeilenhöhe, `+C` far Tabelle Option je Zeile,
-siehe `dlg_input` `180C:0F22`) auf die erste Zeile der Option N.
+siehe `dlg_input` `180C:0F22`) auf die erste Zeile der Option N. Statt N geht auch ein
+Textstück der Option (Rest der Zeile, z. B. `choose Kollisions`); eingecheckte Skripte nehmen
+Nummern, damit keine Spieltexte ins Repository gelangen.
 
 `shot DATEI` speichert das aktuelle Bild (VGA-Speicher und DAC des Programms) als BMP – zum
 Ansehen der Menüs und Räume beim Schreiben eines Durchspielskripts.

@@ -325,6 +325,27 @@ std::string cp437_utf8(std::uint8_t c)
     return std::string(1, static_cast<char>(c));
 }
 
+// Option texts of the open dialog menu (development aid): DS:1EC6 strings, 0-terminated, in
+// the slot 0 buffer (DS:1E38, slot +20h); each option is followed by an empty string.
+std::vector<std::string> menu_texts(Program& x)
+{
+    std::vector<std::string> out;
+    FarPtr t = x.ds.ptr(0x1E38);
+    for (int k = 0; static_cast<int>(out.size()) < static_cast<std::int16_t>(x.ds.u16(0x1EC6)) && k < 40; ++k) {
+        std::string line;
+        for (int n = 0; n < 300; ++n) {
+            const std::uint8_t c = x.b(t);
+            t.off = static_cast<std::uint16_t>(t.off + 1);
+            if (c == 0)
+                break;
+            line += cp437_utf8(c);
+        }
+        if (!line.empty())
+            out.push_back(line);
+    }
+    return out;
+}
+
 // Platform side of either program: virtual timer, sound card, mouse/keyboard from the host
 // (and the input script), frame output at the retrace waits, time for busy waits.
 // `debug` (optional) runs four times per virtual second in the watchdog.
@@ -378,7 +399,9 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         return FarPtr{};
     };
     auto next_event = [&m, &x, &opt, st, start_click, find_zone, xp01_idle](core::InputEvent& ev) {
-        if (st->waiting)
+        // a script wait, or a click of the script still running: later script events wait
+        // (not a plain moveto, which may oscillate around its pixel without end)
+        if (st->waiting || st->click != 0)
             return m.poll_input(ev);
         if (st->script_pos < opt.script.size() &&
             static_cast<double>(m.pit.elapsed()) >= (opt.script[st->script_pos].t + st->delay) * core::kPitHz) {
@@ -440,12 +463,20 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 const auto h = static_cast<std::int16_t>(x.ds.u16(0x594));
                 const FarPtr tab = x.ds.ptr(0x596);
                 const int lines = static_cast<std::int16_t>(x.ds.u16(0x58A));
+                int want = s.arg;
+                if (!s.text.empty()) { // option whose text contains s.text
+                    const auto texts = menu_texts(x);
+                    want = -1;
+                    for (std::size_t i = 0; i < texts.size() && want < 0; ++i)
+                        if (texts[i].find(s.text) != std::string::npos)
+                            want = static_cast<int>(i) + 1;
+                }
                 int line = -1;
                 for (int i = 0; !z.null() && h > 0 && i < lines && line < 0; ++i)
-                    if (x.w(tab, 2 * i) == s.arg)
+                    if (x.w(tab, 2 * i) == want)
                         line = i;
                 if (line < 0) {
-                    std::fprintf(stderr, "Eingabeskript %.2f s: keine Menüoption %d\n", s.t, s.arg);
+                    std::fprintf(stderr, "Eingabeskript %.2f s: keine Menüoption %d %s\n", s.t, s.arg, s.text.c_str());
                     return false;
                 }
                 start_click(static_cast<std::int16_t>(x.w(z, 8) + (x.w(z, 0x0C) >> 1)),
@@ -483,21 +514,9 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                         if (x.w(tab, 2 * i) != 0)
                             std::fprintf(stderr, " %d", x.w(tab, 2 * i));
                     std::fprintf(stderr, "\n");
-                    // option texts: DS:1EC6 strings, 0-terminated, in the slot 0 buffer (+20h) – development aid
-                    FarPtr t = x.ds.ptr(0x1E38);
-                    // (each option is followed by an empty string)
-                    for (int i = 0, k = 0; i < static_cast<std::int16_t>(x.ds.u16(0x1EC6)) && k < 40; ++k) {
-                        std::string line;
-                        for (int n = 0; n < 300; ++n) {
-                            const std::uint8_t c = x.b(t);
-                            t.off = static_cast<std::uint16_t>(t.off + 1);
-                            if (c == 0)
-                                break;
-                            line += cp437_utf8(c);
-                        }
-                        if (!line.empty())
-                            std::fprintf(stderr, "  %d: %s\n", ++i, line.c_str());
-                    }
+                    int i = 0;
+                    for (const auto& o : menu_texts(x))
+                        std::fprintf(stderr, "  %d: %s\n", ++i, o.c_str());
                 } else {
                     std::fprintf(stderr, "wait %.2f s: bei %.2f s frei (Raum %d), Inventar", st->wait_t, secs,
                                  x.ds.u16(0x200E));
@@ -637,8 +656,14 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
             add(0, {}, C::Wait);
         } else if (what == "click" && ls >> std::hex >> a) {
             add(0, {}, C::Click, a);
-        } else if (what == "choose" && ls >> a) {
-            add(0, {}, C::Choose, a);
+        } else if (std::string arg; what == "choose" && ls >> std::ws && std::getline(ls, arg) && !arg.empty()) {
+            // a number, or a text fragment of the option (rest of the line)
+            arg.erase(arg.find_last_not_of(" \t\r") + 1);
+            const bool num = arg.find_first_not_of("0123456789 ") == std::string::npos;
+            if (num)
+                add(0, {}, C::Choose, std::stoi(arg));
+            else
+                add(0, {}, C::Choose, 0, arg);
         } else if ((what == "down" || what == "up") && ls >> a) {
             add(0, {T::MouseButton, a, what == "down"});
         } else if (what == "key" && ls >> std::hex >> a) {
@@ -676,14 +701,16 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
         };
     // script "wait" (not original): the game takes input – a dialog menu is open (slot 0 state
     // DS:1E1A = 1/5, docs/modules/dialog.md), or free play: no action running (mode DS:2D3A ≤ 1,
-    // panel not locked: DS:2D46 bit 1, docs/modules/verbs.md), both dialog slots free
-    // (DS:1E1A, DS:1E64), the player figure on a node (DS:1796 ≠ −1, walk.md), the panel
-    // enabled, not dimmed, not hidden (DS:057C/057E/0582, panel.md)
+    // panel not locked: DS:2D46 bit 1, docs/modules/verbs.md), dialog slot 0 free or paused
+    // (DS:1E1A 0/2 – the original takes clicks while paused, seen 2026-12-01);
+    // slot 1 carries background talk, dlg_say_slot1, that may never end), the player figure
+    // on a node (DS:1796 ≠ −1, walk.md), the panel enabled, not dimmed, not hidden
+    // (DS:057C/057E/0582, panel.md)
     auto idle = [&x] {
         const std::uint16_t s0 = x.ds.u16(0x1E1A);
         if (s0 == 1 || s0 == 5)
             return true;
-        return x.ds.u16(0x2D3A) <= 1 && !(x.ds.u16(0x2D46) & 2) && s0 == 0 && x.ds.u16(0x1E64) == 0 &&
+        return x.ds.u16(0x2D3A) <= 1 && !(x.ds.u16(0x2D46) & 2) && (s0 == 0 || s0 == 2) &&
                x.ds.u16(0x1796) != 0xFFFF && x.ds.u16(0x057C) != 0 && x.ds.u16(0x057E) == 0 &&
                x.ds.u16(0x0582) == 0;
     };

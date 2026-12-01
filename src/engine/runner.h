@@ -20,7 +20,7 @@ struct ScriptedInput {
     core::InputEvent ev{};
     Cmd cmd = Cmd::Event;
     int arg = 0; // MoveTo: ev.a/ev.b; Click: zone code; Choose: option number
-    std::string text; // Shot: file name
+    std::string text; // Shot: file name; Choose: text fragment (instead of arg)
 };
 // Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
 // "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC".
@@ -32,7 +32,8 @@ struct ScriptedInput {
 // "T zones" – print the active zones (code, x, y, width, height) to stderr;
 // "T wait" – XP01: hold the rest of the script until the game takes input again (free play
 //   or a dialog menu) for 0.25 s; all later times shift by the waiting time;
-// "T choose N" – XP01: click option N (1…) of the open dialog menu;
+// "T choose N" – XP01: click option N (1…) of the open dialog menu (or the first option
+//   containing the rest of the line as text);
 // "T shot FILE" – save the current picture (RunOptions::on_shot).
 std::vector<ScriptedInput> parse_input_script(const std::string& text);
 
