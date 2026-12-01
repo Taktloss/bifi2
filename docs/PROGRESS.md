@@ -335,6 +335,7 @@
    `Program::sys_shutdown` (XP00 und XP01 befehlsgleich), Timerkern `VirtualPit::shutdown/init`
    (Test in `tests/test_core.cpp`); im Lauf „Neues Spiel“ → XP01 Raum 1 mit Eröffnungsdialog.
    Offen: Übergang nicht gegen einen DOSBox-X-Lauf verglichen; `/JUKEBOX` nur aus dem Listing.
-7. Später (Nutzerrückmeldung 2026-11-25, Demo `--engine-room 4`): Maus im Fenster wirkt sehr
-   schnell. Zu prüfen: Standard `--mouse-scale 4` (Mickeys je Fensterpixel, `src/main.cpp`)
-   gegen das Verhalten in DOSBox-X (Mickey-Verhältnis INT 33h, Fenstervergrößerung).
+7. Erledigt (2026-12-01, Nutzerrückmeldung „Maus sehr schnell“): Mausbewegung wie der
+   Maustreiber von DOSBox-X mit Standardwerten (1 Mickey je Fensterpixel, Empfindlichkeit 50),
+   vorher 4 Mickeys je Pixel; `--mouse-scale` nur noch zusätzlicher Faktor (Standard 1).
+   Belege in input.md.

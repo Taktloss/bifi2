@@ -29,6 +29,17 @@ Beobachtet (DOSBox-X, `peek 350A:0478`): Startwerte x=160, y=100; Faktor `DS:047
 Teiler `DS:047A` = `DS:047C` = 0x14 (20). Die Werte werden vermutlich von der Option
 „Maus normal/…“ gesetzt (UNVERIFIED).
 
+## Maustreiber: Mickeys je Fensterpixel
+Das Spiel ruft nur INT 33h 00h, 02h, 0Bh und 05h auf (XP01 `2819:0C9C…0D9A`, `159A…15A4`;
+XP00 `1888:0BAC…0CAA`, `14AA…14B4`), ändert also weder Mickey-Verhältnis (0Fh) noch
+Empfindlichkeit (1Ah). Maßgeblich ist damit der Treiber. DOSBox-X (Quelltext
+`src/ints/mouse.cpp`, `Mouse_CursorMoved`): `d = rel · pixelPerMickey` (8/8 bzw. 8/16), bei
+`|rel| > 1` zusätzlich `· senv` mit `senv = s²/3600 + 1/3` (Empfindlichkeit `s` = 50 nach dem
+Zurücksetzen, `senv ≈ 1,028`); Mickeys `+= d · mickeysPerPixel` (8/8 bzw. 16/8), Nachkomma
+aufgelaufen, ganzzahliger Teil abgeschnitten. In beiden Achsen also etwa 1 Mickey je Pixel
+Mausbewegung im Fenster, unabhängig von der Fenstergröße (`sensitivity=100` in der
+Konfiguration). Echte Mäuse lieferten je nach Auflösung andere Werte; der Port folgt DOSBox-X.
+
 ## Tastatur
 Zwei austauschbare INT-9-Handler (Vektor per INT 21h/25h, daher im Hardware-Scan unsichtbar):
 1. **Spieltasten** (`050A`): aktiv, wenn `CS:04C2` ≠ 0. Scancode & 7Fh < 60h wird über die

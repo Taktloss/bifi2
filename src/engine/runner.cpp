@@ -229,8 +229,13 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         while (next_event(ev)) {
             switch (ev.type) {
             case core::InputEvent::Type::MouseMove: {
-                st->fx += ev.a * opt.mouse_scale;
-                st->fy += ev.b * opt.mouse_scale;
+                // DOSBox-X src/ints/mouse.cpp Mouse_CursorMoved: |rel| > 1 → × senv, with the
+                // default sensitivity 50 (INT 33h/1Ah, reset): senv = 50²/3600 + 1/3; mickey
+                // ratio 8:16 → 1 mickey per pixel in both axes; the fraction accumulates.
+                constexpr double kSenv = 50.0 * 50.0 / 3600.0 + 1.0 / 3.0;
+                auto senv = [](int r) { return std::abs(r) > 1 ? kSenv : 1.0; };
+                st->fx += ev.a * senv(ev.a) * opt.mouse_scale;
+                st->fy += ev.b * senv(ev.b) * opt.mouse_scale;
                 const auto ix = static_cast<int>(std::trunc(st->fx)), iy = static_cast<int>(std::trunc(st->fy));
                 st->fx -= ix;
                 st->fy -= iy;

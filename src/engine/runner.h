@@ -26,9 +26,11 @@ constexpr int kEntryDefault = 0x10000; // the room's first exit
 struct RunOptions {
     int room = 1;            // development mode: room to enter; 0 = real start (xp01_main)
     int entry = kEntryDefault; // DS:200A at the start: exit id through which the room is entered
-    // Host mouse motion (window pixels) → mickeys. The game divides by 20 (DS:047A/047C) and
-    // accelerates (input.md). UNVERIFIED: a mere default for a comfortable speed.
-    double mouse_scale = 4;
+    // Host mouse motion (window pixels) → mickeys, as the DOSBox-X mouse driver with its
+    // defaults (the game never changes ratio or sensitivity, INT 33h 0Fh/1Ah): 1 mickey per
+    // window pixel, motions over 1 pixel times the sensitivity factor (docs/modules/input.md).
+    // mouse_scale: additional factor (not original), 1 = as DOSBox-X.
+    double mouse_scale = 1;
     // Not original behaviour: calls into unported functions (room handlers, …) return 0
     // instead of stopping, so rooms can be explored before their modules are ported.
     bool lenient = false;

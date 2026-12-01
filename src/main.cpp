@@ -50,7 +50,7 @@ void usage()
                 "  --lenient       mit --engine-room: nicht portierte Aufrufe melden und\n"
                 "                  überspringen statt abzubrechen (weicht vom Original ab)\n"
                 "  --no-sound      ohne Soundkarte (wie im Original ohne Karte) und ohne Tonausgabe\n"
-                "  --mouse-scale F Mickeys je Fensterpixel Mausbewegung (Standard 4)\n"
+                "  --mouse-scale F Faktor für die Mausbewegung (Standard 1 = wie DOSBox-X)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
                 "  --wav DATEI     mit --shot: FM-Ausgabe bis dahin als WAV speichern\n"
@@ -106,7 +106,7 @@ int main(int argc, char** argv)
     bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
     bool xp00 = false;        // --xp00: XP00 (development: system start)
     int engine_entry = bifi::engine::kEntryDefault;
-    double mouse_scale = 4;
+    double mouse_scale = 1;
     bool lenient = false;
     bool sound = true;
     const char* input_script = nullptr;

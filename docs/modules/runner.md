@@ -58,11 +58,11 @@ Plattformanbindung (Zeitgeber, Karte, Maus/Tastatur, Bild) gemeinsam mit XP01
 ## Plattformhaken
 - `hw_vretrace` → DAC übernehmen, `Machine::present()`, Eingaben verarbeiten.
 - `hw_watchdog`/`hw_spin` → `Machine::spend_cpu()` (virtuelle CPU-Zeit), Eingaben.
-- Maus: relative Fensterbewegung × `--mouse-scale` (Standard 4, UNVERIFIED) = Mickeys für
-  INT 33h/0Bh. Tasten links/rechts = Bit 0/1.
-  - Das Original teilt durch 20 (`DS:047A/047C`). Es beschleunigt aber auf dem
-    aufgelaufenen Rest (siehe [input.md](input.md#mausbewegung-mouse_read_accel-0d79)),
-    deshalb laufen auch kleine Bewegungen etwa viermal schneller.
+- Maus: relative Fensterbewegung → Mickeys für INT 33h/0Bh wie der Maustreiber von DOSBox-X
+  mit Standardwerten (siehe [input.md](input.md#maustreiber-mickeys-je-fensterpixel)): 1 Mickey
+  je Fensterpixel, Bewegungen über 1 Pixel × 50²/3600 + 1/3; Nachkommareste laufen auf.
+  `--mouse-scale` ist ein zusätzlicher Faktor (Standard 1, nicht original). Tasten
+  links/rechts = Bit 0/1.
 - Tastatur: Scancode (Set 1, E0-Präfix für erweiterte Tasten) an `kbd_irq` mit
   BIOS-Wort aus einer US-Tabelle. UNVERIFIED: Das Original lief mit deutschem
   Tastaturtreiber.
