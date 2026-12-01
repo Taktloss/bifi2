@@ -157,3 +157,69 @@ Portzugriffen“ braucht der Port nachgebildete Hardware, die sich wie die echte
   `CS:06A0` Hz); die Ausgabe des Puffers geht mit Zeitstempel an die Tonausgabe.
 - Warteschleifen auf BIOS-Ticks (IRQ-Suche) verbrauchen virtuelle Zeit wie andere
   Warteschleifen (`Machine::spend_cpu`).
+
+## Module 1, 2, 4 (Abgleich mit Modul 3, 2026-12-01)
+Listings `re/private/asm/psmdrv/dma{1,2,4}.asm`. Werkzeug `tools/re/modmap.py A.asm B.asm`:
+- Es richtet die Befehlsfolgen mit normalisierten Konstanten aus und ordnet über gleiche
+  Befehle jeden Offset von A einem Offset in B zu (Mehrheit, Gegenstimmen werden gelistet).
+- Es listet abweichende Blöcke (`--code`) und gibt die Offsettabelle aus (`--table`).
+
+| | Modul 1 | Modul 2 | Modul 4 |
+|---|---|---|---|
+| Befehle (Modul 3: 4096) | 3741 | 3918 | 3936 |
+| davon gleich wie in Modul 3 | 3624 | 3786 | 3731 |
+| abweichende Blöcke | 56 | 36 | 48 |
+
+„Widersprüche“ der Zuordnung sind Werte, keine Adressen (100h, 200h, 3E8h, 2000h, 2B11h).
+Außerdem vertauscht Modul 2 an `0738/073E` zwei Befehle gegenüber Modul 3 `0943/0949`. Die
+Mehrheit der Fundstellen ergibt `06C5→04C4`, `06C6→04C5` und `26B6→2326`.
+
+### Modul 2 (SB 16 mono) gegenüber Modul 3
+Alles Übrige ist befehlsgleich, die Offsets sind verschoben.
+- **Rate als Zeitkonstante** (Byte `CS:04A0`, Standard D0h) statt Hz-Wort `CS:06A0`:
+  - Absenken bei Überlast (`054C…0567` statt `074E…0772`): Bei tc = 90h bleibt es beim
+    Minimum, sonst tc − 1, aus C8h wird C7h. Die Periode für den Mischer ist
+    (256 − tc)·10000h/2710h.
+  - Qualität (Einsprung 24, `10F8…1167`): tc = 90h + 40h·q/100, wobei C8h übersprungen
+    wird (C7h). Bei gleicher tc gibt es keine Änderung.
+- **Ausgabestart** (`07A9…07FA`):
+  1. DSP `40h` mit der Zeitkonstante.
+  2. `48h` mit der Blocklänge 7Fh/00h (80h Byte).
+  3. `1Ch` (8 Bit, Auto-Init).
+
+  Modul 3 schickt stattdessen `41h` mit der Rate (Hz, High-Byte zuerst) und `C6h 20h` mit der
+  Länge FFh/01h. Die Wartezeit auf DSP-Bereitschaft ist 1000h statt 0 (= 10000h).
+- **Mono:** 40h Ausgabewerte je Durchlauf (`0543` statt 80h).
+  - Puffergröße und Zeiger `0FAA` +80h statt +100h.
+  - Mischpuffer fest `CS:11A0` (`1A36`) statt `1420 + (bx & 2)` (Kanalwahl).
+  - Mischschritt 2 Byte (`inc di; inc di`) statt 4 (`1AD7`, `1B12`, `1B47`, `1BF9`).
+  - Mischlänge `1A14` 80h statt 100h.
+  - Direktausgabe `078B` mit FFh statt 1FFh.
+- Kopf: Version, Einsprungtabelle (Daten, Offsets verschoben).
+
+### Module 4 (SB 2.0/Pro) und 1 (SB 1.x/kompatibel), Übersicht
+- **Modul 4** wie Modul 2 (Zeitkonstante, `48h`/`1Ch`, mono), zusätzlich:
+  - Initialisierung `0FFE…1030`: DSP-Version abfragen (`E1h` → `CS:04B3`/`04B2`).
+    Ist die Hauptversion kleiner als 3, wird `CS:0284 = 0` gesetzt und der Mixer
+    übersprungen.
+  - Mixer der SB Pro (`103A…106B`): Register 04h, 26h und 0Eh werden gesichert
+    (`CS:04A9…04AB`) und neu gesetzt (AAh, CEh, 20h). Beim Abschluss (`10C6…10F0`) werden
+    sie wiederhergestellt. Modul 3 sichert stattdessen 8 SB16-Register aus der Tabelle
+    `CS:06A9`.
+  - DSP-Hilfen `0D90…0DC0` (Lesen mit Wartezeit, Warten auf AAh).
+  - UNVERIFIED: Bedeutung von Register 26h/0Eh im Einzelnen (Ausgangsfilter/Stereo der
+    SB Pro).
+- **Modul 1** gibt Einzelblöcke aus (`14h`, kein Auto-Init) und hat die meisten
+  Abweichungen: Puffer-IRQ, Ausgabestart, Initialisierung und Abschluss. Noch nicht im
+  Einzelnen ausgewertet.
+
+### Plan Port
+1. `engine/psm_dma.cpp` verallgemeinern:
+   - Offsets über eine Tabelle je Modul, erzeugt mit `modmap.py --table` (eigene
+     Symboltabelle, keine Originaldaten).
+   - Abweichender Code als eigene Zweige mit `// orig: DMAn XXXX`.
+2. Nachgebildete Karte: weiter die SB16. Sie versteht auch `40h`, `48h`, `1Ch` und `14h`;
+   eine echte SB16 nimmt die Module 1/2/4 genauso an.
+3. Differenztest je Modul gegen den Modulcode.
+4. Danach gilt die Kartenwahl aus `PSMCFG4.DAT` wie im Original. Die Abweichung „nur Modul 3“
+   in `sys_init` entfällt.
