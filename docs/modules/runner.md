@@ -97,7 +97,7 @@ und an XP01.
 |---|---|
 | (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`. Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
 | `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
@@ -113,11 +113,37 @@ vorhersagbar.
 die Zonenliste des Spiels (Kopf `DS:0496` in XP01, im XP00 über `in_ds`; Eintrag `+0`
 nächster, `+4` Bit 0 aktiv, `+8/+A` x/y, `+C/+E` Breite/Höhe, `+10h` Code, siehe
 [input.md](input.md)). `click` fährt den Cursor wie `moveto` zur Mitte der ersten aktiven Zone
-mit diesem Code, hält dann Taste 0 vier Bilder lang und lässt los; gibt es keine solche Zone,
+mit diesem Code, hält dann Taste 0 0,1 s lang (wie die aufgezeichneten Skripte; 4 Bilder
+reichten im Dialogmenü nicht) und lässt los; gibt es keine solche Zone,
 erscheint eine Meldung auf stderr und nichts passiert. Codes: Raumobjekte mit gesetztem Bit 15
 (z. B. `C087`), Verbknöpfe `101`…`107`, Inventarfächer `11E`…`125`, Blättern `115`/`116`
 ([panel.md](panel.md)). `zones` schreibt alle aktiven Zonen (Code, x, y, Breite, Höhe) nach
 stderr – zum Nachsehen der Codes beim Schreiben eines Skripts.
+
+`wait` und `choose N` (nur XP01, nicht original): Spieldauern (Laufen, Dialoge) sind schwer
+vorherzusagen. `wait` hält den Rest des Skripts an, bis eine laufende Bewegung/ein Klick des
+Skripts fertig ist und das Spiel 0,25 s lang Eingaben annimmt; alle späteren Zeiten verschieben
+sich um die Wartezeit (Skriptzeiten sind also nominell). „Nimmt Eingaben an“ heißt:
+- ein Dialogmenü ist offen (Slot-0-Zustand `DS:1E1A` = 1 oder 5, [dialog.md](dialog.md)), oder
+- freies Spiel: Modus `DS:2D3A` ≤ 1, Leiste nicht gesperrt (`DS:2D46` Bit 1,
+  [verbs.md](verbs.md)), beide Dialogslots frei (`DS:1E1A`, `DS:1E64`), Spielfigur auf einem
+  Knoten (`DS:1796` ≠ −1, [walk.md](walk.md)), Leiste freigegeben, nicht gedimmt, nicht
+  versteckt (`DS:057C/057E/0582`, [panel.md](panel.md)).
+
+Beim Ende meldet `wait` auf stderr „frei (Raum N)“ oder „Menü, Optionen …“ (Nummern aus der
+Zeilentabelle des Menüs); nach 600 s ohne Ende bricht es mit den Zustandswerten ab
+(`BIFI_DBG_WAIT=1`: Zustandswerte bei jedem Bild). `choose N` klickt im offenen Menü
+(Zone 200h; Menüdaten `DS:058A`: Zeilen, `+A` Zeilenhöhe, `+C` far Tabelle Option je Zeile,
+siehe `dlg_input` `180C:0F22`) auf die erste Zeile der Option N.
+
+Beispiel (Raum 7, Eröffnungsdialog):
+```
+1 wait          # Menü, Optionen 1 2 3
+1 choose 2
+1.1 wait        # nächstes Menü
+1.1 choose 1
+1.2 wait        # … danach Raumwechsel, „frei (Raum 33)“
+```
 
 Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone alle
 0,25 s auf stderr.

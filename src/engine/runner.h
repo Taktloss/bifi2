@@ -14,19 +14,24 @@ namespace bifi::engine {
 // Scripted input (tests, recordings): event at virtual time `t` (seconds since start).
 // MouseMove values are host window pixels like the frontend delivers them.
 struct ScriptedInput {
+    // Development aids for scripted play-throughs (not original), see docs/modules/runner.md
+    enum class Cmd { Event, MoveTo, Click, Zones, Wait, Choose };
     double t = 0;
     core::InputEvent ev{};
-    bool moveto = false; // development aid: drive the game cursor to (ev.a, ev.b)
-    int zone = -1;       // development aid: click the zone with this code (+10h); −2 = list zones
+    Cmd cmd = Cmd::Event;
+    int arg = 0; // MoveTo: ev.a/ev.b; Click: zone code; Choose: option number
 };
 // Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
-// "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC",
-// "T moveto X Y" (not original: mickeys in a closed loop until the game's own cursor position
-// is X, Y – like tools/dbx/dbx.py moveto; for comparisons with the original),
-// "T click CODE" (not original: hex zone code as in the zone list DS:0496 entry +10h, e.g.
-// 8005 = room object 5, 101 = panel verb; moveto to the zone's centre, then button 0 down for
-// 4 frames and up; skipped with a message on stderr when no active zone has that code),
-// "T zones" (not original: print the active zones – code, x, y, width, height – to stderr).
+// "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC".
+// Not original, development aids (docs/modules/runner.md):
+// "T moveto X Y" – mickeys in a closed loop until the game's own cursor position is X, Y
+//   (like tools/dbx/dbx.py moveto; for comparisons with the original);
+// "T click CODE" – hex zone code (zone list DS:0496, entry +10h; e.g. C087 room object,
+//   101 verb button): moveto to the zone's centre, button 0 down for 0.1 s, up;
+// "T zones" – print the active zones (code, x, y, width, height) to stderr;
+// "T wait" – XP01: hold the rest of the script until the game takes input again (free play
+//   or a dialog menu) for 0.25 s; all later times shift by the waiting time;
+// "T choose N" – XP01: click option N (1…) of the open dialog menu.
 std::vector<ScriptedInput> parse_input_script(const std::string& text);
 
 constexpr int kEntryDefault = 0x10000; // the room's first exit

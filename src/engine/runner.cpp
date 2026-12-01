@@ -308,8 +308,9 @@ void setenvp(core::Machine& m, X& x, const StartupLayout& L)
 // (and the input script), frame output at the retrace waits, time for busy waits.
 // `debug` (optional) runs four times per virtual second in the watchdog.
 // `cursor`: DGROUP offset of the game's cursor position x, y (for the script's moveto).
+// `xp01_idle` (XP01 only): the game takes input (for the script's wait).
 void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::uint16_t cursor,
-                      std::function<void()> debug = {})
+                      std::function<void()> debug = {}, std::function<bool()> xp01_idle = {})
 {
     x.pit = &m.pit;
     x.hw_card_detect = [&opt]() -> std::uint16_t { return opt.sound ? 0 : 0xFFFF; };
@@ -326,15 +327,58 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         std::uint64_t dbg_next = 0;
         bool moveto = false;
         int to_x = 0, to_y = 0;
-        int click = 0; // script click: 1 = moving, then frames left with button 0 down (+1)
+        int click = 0;           // script click: 1 = moving, 2 = button 0 down until click_up
+        std::uint64_t click_up = 0;
+        double delay = 0;        // seconds added to all script times by waits
+        bool waiting = false;    // script "wait" in progress
+        double wait_t = 0;       // its script time
+        std::uint64_t stable = 0; // PIT time since which the game takes input (0 = not)
     };
     auto st = std::make_shared<State>();
-    auto next_event = [&m, &x, &opt, st](core::InputEvent& ev) {
+    using Cmd = ScriptedInput::Cmd;
+    auto start_click = [&x, st](int tx, int ty) {
+        st->moveto = true;
+        st->click = 1;
+        st->to_x = tx;
+        st->to_y = ty;
+    };
+    // first active zone with this code in the game's list (head DS:0496, +0 next, +4 bit 0
+    // active, +8/+A x/y, +C/+E width/height, +10h code)
+    auto find_zone = [&x](int code) {
+        FarPtr p = x.ds.ptr(x.in_ds(0x0496));
+        for (int n = 0; !p.null() && n < 1000; ++n, p = x.ptr(p, 0))
+            if ((code < 0 || x.w(p, 0x10) == code) && (x.w(p, 4) & 1))
+                return p;
+        return FarPtr{};
+    };
+    auto next_event = [&m, &x, &opt, st, start_click, find_zone, xp01_idle](core::InputEvent& ev) {
+        if (st->waiting)
+            return m.poll_input(ev);
         if (st->script_pos < opt.script.size() &&
-            static_cast<double>(m.pit.elapsed()) >= opt.script[st->script_pos].t * core::kPitHz) {
+            static_cast<double>(m.pit.elapsed()) >= (opt.script[st->script_pos].t + st->delay) * core::kPitHz) {
             const auto& s = opt.script[st->script_pos++];
-            if (s.zone == -2) {
-                std::fprintf(stderr, "Zonen bei %.2f s (Code x y b h):", s.t);
+            switch (s.cmd) {
+            case Cmd::Event:
+                ev = s.ev;
+                return true;
+            case Cmd::MoveTo:
+                st->moveto = true;
+                st->to_x = s.ev.a;
+                st->to_y = s.ev.b;
+                break;
+            case Cmd::Click: {
+                const FarPtr p = find_zone(s.arg);
+                if (p.null()) {
+                    std::fprintf(stderr, "Eingabeskript %.2f s: keine aktive Zone %X\n", s.t, s.arg);
+                    return false;
+                }
+                start_click(static_cast<std::int16_t>(x.w(p, 8) + (x.w(p, 0x0C) >> 1)),
+                            static_cast<std::int16_t>(x.w(p, 0x0A) + (x.w(p, 0x0E) >> 1)));
+                break;
+            }
+            case Cmd::Zones: {
+                std::fprintf(stderr, "Zonen bei %.2f s (Skript %.2f s; Code x y b h):",
+                             static_cast<double>(m.pit.elapsed()) / core::kPitHz, s.t);
                 FarPtr p = x.ds.ptr(x.in_ds(0x0496));
                 for (int n = 0; !p.null() && n < 1000; ++n, p = x.ptr(p, 0))
                     if (x.w(p, 4) & 1)
@@ -343,37 +387,71 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 std::fprintf(stderr, "\n");
                 return false;
             }
-            if (s.zone >= 0) {
-                // walk the game's zone list (head DS:0496, +0 next, +4 bit 0 active,
-                // +8/+A x/y, +C/+E width/height, +10h code)
-                FarPtr p = x.ds.ptr(x.in_ds(0x0496));
-                for (int n = 0; !p.null() && n < 1000; ++n, p = x.ptr(p, 0))
-                    if (x.w(p, 0x10) == s.zone && (x.w(p, 4) & 1))
-                        break;
-                if (p.null()) {
-                    std::fprintf(stderr, "Eingabeskript %.2f s: keine aktive Zone %X\n", s.t, s.zone);
+            case Cmd::Wait:
+                if (!xp01_idle) {
+                    std::fprintf(stderr, "Eingabeskript %.2f s: wait nur in XP01\n", s.t);
                     return false;
                 }
-                st->moveto = true;
-                st->click = 1;
-                st->to_x = static_cast<std::int16_t>(x.w(p, 8) + (x.w(p, 0x0C) >> 1));
-                st->to_y = static_cast<std::int16_t>(x.w(p, 0x0A) + (x.w(p, 0x0E) >> 1));
-                ev = {core::InputEvent::Type::MouseMove, 0, 0};
-                return true;
+                st->waiting = true;
+                st->wait_t = s.t;
+                st->stable = 0;
+                return false;
+            case Cmd::Choose: {
+                // dialog menu (dlg_input 180C:0F22): zone 200h, line height DS:0594, option
+                // number per line in the word table at DS:0596, DS:058A lines
+                const FarPtr z = find_zone(0x200);
+                const auto h = static_cast<std::int16_t>(x.ds.u16(0x594));
+                const FarPtr tab = x.ds.ptr(0x596);
+                const int lines = static_cast<std::int16_t>(x.ds.u16(0x58A));
+                int line = -1;
+                for (int i = 0; !z.null() && h > 0 && i < lines && line < 0; ++i)
+                    if (x.w(tab, 2 * i) == s.arg)
+                        line = i;
+                if (line < 0) {
+                    std::fprintf(stderr, "Eingabeskript %.2f s: keine Menüoption %d\n", s.t, s.arg);
+                    return false;
+                }
+                start_click(static_cast<std::int16_t>(x.w(z, 8) + (x.w(z, 0x0C) >> 1)),
+                            static_cast<std::int16_t>(x.w(z, 0x0A)) + line * h + h / 2);
+                break;
             }
-            if (s.moveto) {
-                st->moveto = true;
-                st->to_x = s.ev.a;
-                st->to_y = s.ev.b;
-                ev = {core::InputEvent::Type::MouseMove, 0, 0};
-                return true;
             }
-            ev = s.ev;
+            ev = {core::InputEvent::Type::MouseMove, 0, 0};
             return true;
         }
         return m.poll_input(ev);
     };
-    auto pump = [&x, &opt, st, next_event, cursor] {
+    auto pump = [&m, &x, &opt, st, next_event, cursor, xp01_idle] {
+        if (st->waiting && !st->moveto && st->click == 0) {
+            const auto now = m.pit.elapsed();
+            const double secs = static_cast<double>(now) / core::kPitHz;
+            if (!xp01_idle())
+                st->stable = 0;
+            else if (st->stable == 0)
+                st->stable = now;
+            const bool timeout = secs - (st->wait_t + st->delay) > 600;
+            if (timeout || std::getenv("BIFI_DBG_WAIT"))
+                std::fprintf(stderr, "wait %.2f s%s: 1E1A=%X 2D3A=%X 2D46=%X 1E64=%X 1796=%X 057C=%X 057E=%X 0582=%X\n",
+                             st->wait_t, timeout ? " nach 600 s abgebrochen" : "", x.ds.u16(0x1E1A),
+                             x.ds.u16(0x2D3A), x.ds.u16(0x2D46), x.ds.u16(0x1E64), x.ds.u16(0x1796),
+                             x.ds.u16(0x057C), x.ds.u16(0x057E), x.ds.u16(0x0582));
+            if (timeout || (st->stable != 0 && now - st->stable >= static_cast<std::uint64_t>(0.25 * core::kPitHz))) {
+                st->waiting = false;
+                st->delay = secs - st->wait_t;
+                const std::uint16_t s0 = x.ds.u16(0x1E1A);
+                if (s0 == 1 || s0 == 5) { // dialog menu: options as numbered in the table DS:0596
+                    std::fprintf(stderr, "wait %.2f s: bei %.2f s Menü, Optionen", st->wait_t, secs);
+                    const FarPtr tab = x.ds.ptr(0x596);
+                    for (int i = 0; i < static_cast<std::int16_t>(x.ds.u16(0x58A)) && i < 50; ++i)
+                        if (x.w(tab, 2 * i) != 0)
+                            std::fprintf(stderr, " %d", x.w(tab, 2 * i));
+                    std::fprintf(stderr, "\n");
+                } else {
+                    std::fprintf(stderr, "wait %.2f s: bei %.2f s frei (Raum %d)\n", st->wait_t, secs,
+                                 x.ds.u16(0x200E));
+                }
+            }
+        }
         // moveto (not original): as dbx.py, step = clamp(2·distance, ±40) mickeys, next step only
         // after the game has fetched the last one (INT 33h/0Bh resets the counters).
         if (st->moveto && x.mouse.mx == 0 && x.mouse.my == 0) {
@@ -382,16 +460,17 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
             auto step = [](int d) { return static_cast<std::int16_t>(std::clamp(d * 2, -40, 40)); };
             if (dx == 0 && dy == 0) {
                 st->moveto = false;
-                if (st->click == 1) {
+                if (st->click == 1) { // hold 0.1 s like the recorded scripts
                     x.mouse.buttons |= 1;
-                    st->click = 5;
+                    st->click = 2;
+                    st->click_up = m.pit.elapsed() + static_cast<std::uint64_t>(0.1 * core::kPitHz);
                 }
             } else {
                 x.mouse.mx = step(dx);
                 x.mouse.my = step(dy);
             }
         }
-        if (st->click > 1 && --st->click == 1) {
+        if (st->click == 2 && m.pit.elapsed() >= st->click_up) {
             x.mouse.buttons &= static_cast<std::uint16_t>(~1u);
             st->click = 0;
         }
@@ -469,6 +548,7 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
     std::string line;
     int n = 0;
     using T = core::InputEvent::Type;
+    using C = ScriptedInput::Cmd;
     while (std::getline(in, line)) {
         ++n;
         if (auto h = line.find('#'); h != std::string::npos)
@@ -484,15 +564,15 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
         if (what == "move" && ls >> a >> b) {
             out.push_back({t, {T::MouseMove, a, b}});
         } else if (what == "moveto" && ls >> a >> b) {
-            out.push_back({t, {T::MouseMove, a, b}, true});
+            out.push_back({t, {T::MouseMove, a, b}, C::MoveTo});
         } else if (what == "zones") {
-            ScriptedInput e{t, {T::MouseMove, 0, 0}};
-            e.zone = -2;
-            out.push_back(e);
+            out.push_back({t, {}, C::Zones});
+        } else if (what == "wait") {
+            out.push_back({t, {}, C::Wait});
         } else if (what == "click" && ls >> std::hex >> a) {
-            ScriptedInput e{t, {T::MouseMove, 0, 0}, true};
-            e.zone = a;
-            out.push_back(e);
+            out.push_back({t, {}, C::Click, a});
+        } else if (what == "choose" && ls >> a) {
+            out.push_back({t, {}, C::Choose, a});
         } else if ((what == "down" || what == "up") && ls >> a) {
             out.push_back({t, {T::MouseButton, a, what == "down"}});
         } else if (what == "key" && ls >> std::hex >> a) {
@@ -528,7 +608,20 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
                          static_cast<std::int16_t>(x.ds.u16(0x486)), static_cast<std::int16_t>(x.ds.u16(0x488)),
                          x.ds.u16(0x2D38), x.ds.u16(0x2D3A), x.ds.u16(0x2D3C), x.ds.u16(0x49C), x.ds.u16(0x49A), x.ds.u16(0x1ED8));
         };
-    connect_platform(m, x, opt, 0x0486, debug); // cursor DS:0486/0488
+    // script "wait" (not original): the game takes input – a dialog menu is open (slot 0 state
+    // DS:1E1A = 1/5, docs/modules/dialog.md), or free play: no action running (mode DS:2D3A ≤ 1,
+    // panel not locked: DS:2D46 bit 1, docs/modules/verbs.md), both dialog slots free
+    // (DS:1E1A, DS:1E64), the player figure on a node (DS:1796 ≠ −1, walk.md), the panel
+    // enabled, not dimmed, not hidden (DS:057C/057E/0582, panel.md)
+    auto idle = [&x] {
+        const std::uint16_t s0 = x.ds.u16(0x1E1A);
+        if (s0 == 1 || s0 == 5)
+            return true;
+        return x.ds.u16(0x2D3A) <= 1 && !(x.ds.u16(0x2D46) & 2) && s0 == 0 && x.ds.u16(0x1E64) == 0 &&
+               x.ds.u16(0x1796) != 0xFFFF && x.ds.u16(0x057C) != 0 && x.ds.u16(0x057E) == 0 &&
+               x.ds.u16(0x0582) == 0;
+    };
+    connect_platform(m, x, opt, 0x0486, debug, idle); // cursor DS:0486/0488
     x.lenient_unported = opt.lenient;
     x.on_unported = opt.on_unported;
 
