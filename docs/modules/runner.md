@@ -97,7 +97,7 @@ und an XP01.
 |---|---|
 | (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`, `T shot DATEI`. Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
 | `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
@@ -135,6 +135,9 @@ Zeilentabelle des Menüs); nach 600 s ohne Ende bricht es mit den Zustandswerten
 (`BIFI_DBG_WAIT=1`: Zustandswerte bei jedem Bild). `choose N` klickt im offenen Menü
 (Zone 200h; Menüdaten `DS:058A`: Zeilen, `+A` Zeilenhöhe, `+C` far Tabelle Option je Zeile,
 siehe `dlg_input` `180C:0F22`) auf die erste Zeile der Option N.
+
+`shot DATEI` speichert das aktuelle Bild (VGA-Speicher und DAC des Programms) als BMP – zum
+Ansehen der Menüs und Räume beim Schreiben eines Durchspielskripts.
 
 Beispiel (Raum 7, Eröffnungsdialog):
 ```

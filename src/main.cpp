@@ -233,6 +233,10 @@ int main(int argc, char** argv)
                 std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
             };
             o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
+            o.on_shot = [](const bifi::core::Frame& f, const std::string& path) {
+                if (!bifi::platform::save_frame_bmp(f, path.c_str()))
+                    std::fprintf(stderr, "bifi2: Bild %s nicht gespeichert\n", path.c_str());
+            };
             bifi::engine::run_room_dev(m, vfs, o);
         };
     }
@@ -249,6 +253,10 @@ int main(int argc, char** argv)
                 std::fprintf(stderr, "bifi2: nicht portiert, übersprungen: XP01 %s\n", fn.c_str());
             };
             o.on_room = [](int r) { std::fprintf(stderr, "bifi2: Raum %d\n", r); };
+            o.on_shot = [](const bifi::core::Frame& f, const std::string& path) {
+                if (!bifi::platform::save_frame_bmp(f, path.c_str()))
+                    std::fprintf(stderr, "bifi2: Bild %s nicht gespeichert\n", path.c_str());
+            };
             const int level = bifi::engine::run_bifi_bat(m, vfs, o);
             std::fprintf(stderr, "bifi2: Ende, errorlevel %d\n", level);
         };

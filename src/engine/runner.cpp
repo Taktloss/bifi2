@@ -3,6 +3,7 @@
 #include "engine/runner.h"
 
 #include <algorithm>
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -387,6 +388,16 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 std::fprintf(stderr, "\n");
                 return false;
             }
+            case Cmd::Shot:
+                if (opt.on_shot) {
+                    auto f = std::make_unique<core::Frame>();
+                    const auto v = m.vga();
+                    std::copy_n(v.begin(), f->vga.size(), f->vga.begin());
+                    f->dac = x.dac;
+                    f->number = 0;
+                    opt.on_shot(*f, s.text);
+                }
+                return false;
             case Cmd::Wait:
                 if (!xp01_idle) {
                     std::fprintf(stderr, "Eingabeskript %.2f s: wait nur in XP01\n", s.t);
@@ -561,25 +572,36 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
         if (!(ls >> what))
             throw std::runtime_error("Eingabeskript Zeile " + std::to_string(n) + ": Ereignis fehlt");
         int a = 0, b = 0;
+        auto add = [&out, t](double dt, core::InputEvent ev, C cmd = C::Event, int arg = 0, std::string text = {}) {
+            ScriptedInput e;
+            e.t = t + dt;
+            e.ev = ev;
+            e.cmd = cmd;
+            e.arg = arg;
+            e.text = std::move(text);
+            out.push_back(std::move(e));
+        };
         if (what == "move" && ls >> a >> b) {
-            out.push_back({t, {T::MouseMove, a, b}});
+            add(0, {T::MouseMove, a, b});
         } else if (what == "moveto" && ls >> a >> b) {
-            out.push_back({t, {T::MouseMove, a, b}, C::MoveTo});
+            add(0, {T::MouseMove, a, b}, C::MoveTo);
         } else if (what == "zones") {
-            out.push_back({t, {}, C::Zones});
+            add(0, {}, C::Zones);
+        } else if (std::string f; what == "shot" && ls >> f) {
+            add(0, {}, C::Shot, 0, f);
         } else if (what == "wait") {
-            out.push_back({t, {}, C::Wait});
+            add(0, {}, C::Wait);
         } else if (what == "click" && ls >> std::hex >> a) {
-            out.push_back({t, {}, C::Click, a});
+            add(0, {}, C::Click, a);
         } else if (what == "choose" && ls >> a) {
-            out.push_back({t, {}, C::Choose, a});
+            add(0, {}, C::Choose, a);
         } else if ((what == "down" || what == "up") && ls >> a) {
-            out.push_back({t, {T::MouseButton, a, what == "down"}});
+            add(0, {T::MouseButton, a, what == "down"});
         } else if (what == "key" && ls >> std::hex >> a) {
-            out.push_back({t, {T::Key, a, 1}});
-            out.push_back({t + 0.05, {T::Key, a, 0}});
+            add(0, {T::Key, a, 1});
+            add(0.05, {T::Key, a, 0});
         } else if ((what == "keydown" || what == "keyup") && ls >> std::hex >> a) {
-            out.push_back({t, {T::Key, a, what == "keydown"}});
+            add(0, {T::Key, a, what == "keydown"});
         } else {
             throw std::runtime_error("Eingabeskript Zeile " + std::to_string(n) + ": unbekannt: " + line);
         }

@@ -15,11 +15,12 @@ namespace bifi::engine {
 // MouseMove values are host window pixels like the frontend delivers them.
 struct ScriptedInput {
     // Development aids for scripted play-throughs (not original), see docs/modules/runner.md
-    enum class Cmd { Event, MoveTo, Click, Zones, Wait, Choose };
+    enum class Cmd { Event, MoveTo, Click, Zones, Wait, Choose, Shot };
     double t = 0;
     core::InputEvent ev{};
     Cmd cmd = Cmd::Event;
     int arg = 0; // MoveTo: ev.a/ev.b; Click: zone code; Choose: option number
+    std::string text; // Shot: file name
 };
 // Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
 // "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC".
@@ -31,7 +32,8 @@ struct ScriptedInput {
 // "T zones" – print the active zones (code, x, y, width, height) to stderr;
 // "T wait" – XP01: hold the rest of the script until the game takes input again (free play
 //   or a dialog menu) for 0.25 s; all later times shift by the waiting time;
-// "T choose N" – XP01: click option N (1…) of the open dialog menu.
+// "T choose N" – XP01: click option N (1…) of the open dialog menu;
+// "T shot FILE" – save the current picture (RunOptions::on_shot).
 std::vector<ScriptedInput> parse_input_script(const std::string& text);
 
 constexpr int kEntryDefault = 0x10000; // the room's first exit
@@ -56,6 +58,7 @@ struct RunOptions {
     std::function<void(const std::string&)> on_unported; // with `lenient`
     std::function<void(int room)> on_room;                // room entered (log)
     std::vector<ScriptedInput> script;                    // injected in addition to host input
+    std::function<void(const core::Frame&, const std::string&)> on_shot; // script "shot"
     // Command-line arguments of the program (BIFI.BAT passes %1…%5 to XP00 and XP01), e.g.
     // "/JUKEBOX"; become the PSP command tail and argv (__setargv).
     std::vector<std::string> args;
