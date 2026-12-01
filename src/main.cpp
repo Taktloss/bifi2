@@ -53,6 +53,8 @@ void usage()
                 "  --lenient       mit --engine-room: nicht portierte Aufrufe melden und\n"
                 "                  überspringen statt abzubrechen (weicht vom Original ab)\n"
                 "  --no-sound      ohne Soundkarte (wie im Original ohne Karte) und ohne Tonausgabe\n"
+                "  --card N        Soundkarte für diesen Lauf (sonst aus PSMCFG4.DAT): 0 SB 1.x,\n"
+                "                  1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo, 5 SB-kompatibel\n"
                 "  --mouse-scale F Faktor für die Mausbewegung (Standard 1 = wie DOSBox-X)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
@@ -113,6 +115,7 @@ int main(int argc, char** argv)
     double mouse_scale = 1;
     bool lenient = false;
     bool sound = true;
+    int card = -1; // --card: sound card type for this run (PSMCFG4.DAT +22h)
     const char* input_script = nullptr;
     const char* shot = nullptr;
     const char* wav = nullptr;
@@ -134,6 +137,13 @@ int main(int argc, char** argv)
             lenient = true;
         } else if (!std::strcmp(argv[i], "--no-sound")) {
             sound = false;
+        } else if (!std::strcmp(argv[i], "--card") && i + 1 < argc) {
+            char* end = nullptr;
+            card = static_cast<int>(std::strtol(argv[++i], &end, 10));
+            if (*end || card < 0 || card > 5) {
+                usage();
+                return 2;
+            }
         } else if (!std::strcmp(argv[i], "--frame") && i + 1 < argc) {
             shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
@@ -216,6 +226,7 @@ int main(int argc, char** argv)
             o.mouse_scale = mouse_scale;
             o.lenient = lenient;
             o.sound = sound;
+            o.card = card;
             o.script = script;
             o.args = game_args;
             o.on_unported = [](const std::string& fn) {
@@ -231,6 +242,7 @@ int main(int argc, char** argv)
             o.mouse_scale = mouse_scale;
             o.lenient = lenient;
             o.sound = sound;
+            o.card = card;
             o.script = script;
             o.args = game_args;
             o.on_unported = [](const std::string& fn) {

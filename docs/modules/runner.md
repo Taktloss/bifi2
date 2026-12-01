@@ -27,6 +27,11 @@ XP01-Funktionen mit der Plattformschicht. `--engine` startet das portierte `xp01
    `PSMCFG4.DAT` anlegen, falls sie im Nutzerordner fehlt. Sie stammt vom Sound-Setup und
    steht nicht in BIFI.PAK. Inhalt: die 16h Byte von `DS:04A2`, dann die Kartenwerte einer
    SB16 stereo (Musik 388h, digital 220h, Kartentyp 4).
+   Option `--card N` (nicht im Original, dort wählt man die Karte mit PSMCFG4.EXE): das
+   Kartentyp-Wort `+22h` wird für diesen Lauf ersetzt (`Vfs::overlay`, die Datei bleibt
+   unverändert); 0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo,
+   5 SB-kompatibel ([sound.md](sound.md#auswahl-der-treiber-sys_init)). Nachgebildet wird
+   immer die SB16; sie nimmt auch die Befehle der älteren Module an.
 4. `sys_init`, dann der portierte Anfang von `xp01_main`:
    - `game_init_resources`, `panels_load`.
    - Speicherprobe `xalloc`/`mem_free2`.

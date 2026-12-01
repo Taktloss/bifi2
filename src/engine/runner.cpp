@@ -269,6 +269,20 @@ void ensure_psmcfg(core::Machine& m, core::Vfs& vfs, std::uint16_t dgroup, std::
     vfs.write("PSMCFG4.DAT", cfg);
 }
 
+// Option --card (not original behaviour): the card type of PSMCFG4.DAT (word +22h, XP01
+// DS:1D22) replaced for this run; the file itself stays as it is.
+void apply_card(core::Vfs& vfs, const RunOptions& opt)
+{
+    if (opt.card < 0)
+        return;
+    auto cfg = vfs.read("PSMCFG4.DAT");
+    if (!cfg || cfg->size() < 0x24)
+        return;
+    (*cfg)[0x22] = static_cast<std::uint8_t>(opt.card);
+    (*cfg)[0x23] = 0;
+    vfs.overlay("PSMCFG4.DAT", std::move(*cfg));
+}
+
 // orig: 1000:047D _setenvp (XP01; XP00 the same, environ DS:0071) – environ = mem_alloc(env
 // size, Turbo C DS:006D/0079) (the first request: sets up the heap), pointers to the
 // variables, NULL at the end.
@@ -457,6 +471,7 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     m.mem.load_program(data::unpack_game_exe(*exe));
     dos_startup(m.mem, kStartXp01, opt.args);
     ensure_psmcfg(m, vfs, kStartXp01.dgroup, 0x04A2);
+    apply_card(vfs, opt);
     core::Dos dos(m.mem, vfs);
     Xp01 x(m.mem, &dos);
     setenvp(m, x, kStartXp01);
@@ -553,6 +568,7 @@ int run_xp00_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     m.mem.load_program(data::unpack_game_exe(*exe));
     dos_startup(m.mem, kStartXp00, opt.args);
     ensure_psmcfg(m, vfs, kStartXp00.dgroup, 0x028C);
+    apply_card(vfs, opt);
     core::Dos dos(m.mem, vfs);
     Xp00 x(m.mem, &dos);
     setenvp(m, x, kStartXp00);

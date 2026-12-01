@@ -43,7 +43,7 @@ std::string user_file_name(const std::string& key)
 bool Vfs::exists(std::string_view dos_path) const
 {
     std::string k = key(dos_path);
-    if (cache_.count(k))
+    if (cache_.count(k) || overlay_.count(k))
         return true;
     std::string pak_name = k;
     std::replace(pak_name.begin(), pak_name.end(), '\\', '/');
@@ -56,6 +56,8 @@ bool Vfs::exists(std::string_view dos_path) const
 std::optional<std::vector<std::uint8_t>> Vfs::read(std::string_view dos_path) const
 {
     std::string k = key(dos_path);
+    if (auto it = overlay_.find(k); it != overlay_.end())
+        return it->second;
     // User files first: what the game wrote takes precedence.
     std::ifstream f(user_dir_ / user_file_name(k), std::ios::binary);
     if (f && user_file_name(k) == k)
@@ -81,6 +83,11 @@ bool Vfs::write(std::string_view dos_path, const std::vector<std::uint8_t>& data
     std::ofstream f(user_dir_ / user_file_name(key(dos_path)), std::ios::binary | std::ios::trunc);
     f.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
     return static_cast<bool>(f);
+}
+
+void Vfs::overlay(std::string_view dos_path, std::vector<std::uint8_t> data)
+{
+    overlay_[key(dos_path)] = std::move(data);
 }
 
 Vfs::RemoveResult Vfs::remove(std::string_view dos_path)

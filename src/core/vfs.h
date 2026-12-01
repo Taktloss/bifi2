@@ -34,11 +34,15 @@ public:
     // Delete a file the game wrote (user directory). Files of the PAK cannot be deleted.
     enum class RemoveResult { Removed, NotFound, ReadOnly };
     RemoveResult remove(std::string_view dos_path);
+    // Contents that replace a file for this run only (read takes them first, nothing is
+    // written); used for options such as the sound card type (not original behaviour).
+    void overlay(std::string_view dos_path, std::vector<std::uint8_t> data);
 
 private:
     std::shared_ptr<const data::PakArchive> pak_;
     std::filesystem::path user_dir_;
     mutable std::map<std::string, std::vector<std::uint8_t>> cache_;
+    std::map<std::string, std::vector<std::uint8_t>> overlay_;
 };
 
 } // namespace bifi::core

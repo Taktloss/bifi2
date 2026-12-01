@@ -297,7 +297,7 @@ Mischausgabe → Direktausgabe. Portiert, Belege: [dma.md](dma.md#portstand).
 | DSP-Ausgabe | 14h (Einzelblock) | 1Ch/48h (Auto-Init) | C6h (8 Bit, Auto-Init) | 1Ch/48h |
 Belege: Musterabgleich der Module (DSP-Befehle, Mischschritt `inc di` vs. `add di, 4`,
 Voreinstellungen im Modulabbild); Kartenzuordnung über die Sprungtabelle in `sys_init`.
-Einzelheiten der Module 1/2/4 sonst UNVERIFIED (Aufbau wie Modul 3 angenommen).
+Abgleich Befehl für Befehl und Port der Module 1/2/4: [dma.md](dma.md#module-1-2-4-abgleich-mit-modul-3-2026-12-01).
 
 - **Qualität** (Einsprung 24, `DMA3 132D`, `DMA1 0FFD`): *q* in % (≥ 100 = Maximum),
   liefert die alte. Modul 3: Rate = 11025 + 11025·q/100 (Sprünge kurz unterhalb von
