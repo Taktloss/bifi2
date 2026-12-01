@@ -326,12 +326,41 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         std::uint64_t dbg_next = 0;
         bool moveto = false;
         int to_x = 0, to_y = 0;
+        int click = 0; // script click: 1 = moving, then frames left with button 0 down (+1)
     };
     auto st = std::make_shared<State>();
-    auto next_event = [&m, &opt, st](core::InputEvent& ev) {
+    auto next_event = [&m, &x, &opt, st](core::InputEvent& ev) {
         if (st->script_pos < opt.script.size() &&
             static_cast<double>(m.pit.elapsed()) >= opt.script[st->script_pos].t * core::kPitHz) {
             const auto& s = opt.script[st->script_pos++];
+            if (s.zone == -2) {
+                std::fprintf(stderr, "Zonen bei %.2f s (Code x y b h):", s.t);
+                FarPtr p = x.ds.ptr(x.in_ds(0x0496));
+                for (int n = 0; !p.null() && n < 1000; ++n, p = x.ptr(p, 0))
+                    if (x.w(p, 4) & 1)
+                        std::fprintf(stderr, " %X:%d,%d,%d,%d", x.w(p, 0x10), static_cast<std::int16_t>(x.w(p, 8)),
+                                     static_cast<std::int16_t>(x.w(p, 0x0A)), x.w(p, 0x0C), x.w(p, 0x0E));
+                std::fprintf(stderr, "\n");
+                return false;
+            }
+            if (s.zone >= 0) {
+                // walk the game's zone list (head DS:0496, +0 next, +4 bit 0 active,
+                // +8/+A x/y, +C/+E width/height, +10h code)
+                FarPtr p = x.ds.ptr(x.in_ds(0x0496));
+                for (int n = 0; !p.null() && n < 1000; ++n, p = x.ptr(p, 0))
+                    if (x.w(p, 0x10) == s.zone && (x.w(p, 4) & 1))
+                        break;
+                if (p.null()) {
+                    std::fprintf(stderr, "Eingabeskript %.2f s: keine aktive Zone %X\n", s.t, s.zone);
+                    return false;
+                }
+                st->moveto = true;
+                st->click = 1;
+                st->to_x = static_cast<std::int16_t>(x.w(p, 8) + (x.w(p, 0x0C) >> 1));
+                st->to_y = static_cast<std::int16_t>(x.w(p, 0x0A) + (x.w(p, 0x0E) >> 1));
+                ev = {core::InputEvent::Type::MouseMove, 0, 0};
+                return true;
+            }
             if (s.moveto) {
                 st->moveto = true;
                 st->to_x = s.ev.a;
@@ -351,12 +380,20 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
             const int dx = st->to_x - static_cast<std::int16_t>(x.ds.u16(cursor));
             const int dy = st->to_y - static_cast<std::int16_t>(x.ds.u16(static_cast<std::uint16_t>(cursor + 2)));
             auto step = [](int d) { return static_cast<std::int16_t>(std::clamp(d * 2, -40, 40)); };
-            if (dx == 0 && dy == 0)
+            if (dx == 0 && dy == 0) {
                 st->moveto = false;
-            else {
+                if (st->click == 1) {
+                    x.mouse.buttons |= 1;
+                    st->click = 5;
+                }
+            } else {
                 x.mouse.mx = step(dx);
                 x.mouse.my = step(dy);
             }
+        }
+        if (st->click > 1 && --st->click == 1) {
+            x.mouse.buttons &= static_cast<std::uint16_t>(~1u);
+            st->click = 0;
         }
         core::InputEvent ev;
         while (next_event(ev)) {
@@ -448,6 +485,14 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
             out.push_back({t, {T::MouseMove, a, b}});
         } else if (what == "moveto" && ls >> a >> b) {
             out.push_back({t, {T::MouseMove, a, b}, true});
+        } else if (what == "zones") {
+            ScriptedInput e{t, {T::MouseMove, 0, 0}};
+            e.zone = -2;
+            out.push_back(e);
+        } else if (what == "click" && ls >> std::hex >> a) {
+            ScriptedInput e{t, {T::MouseMove, 0, 0}, true};
+            e.zone = a;
+            out.push_back(e);
         } else if ((what == "down" || what == "up") && ls >> a) {
             out.push_back({t, {T::MouseButton, a, what == "down"}});
         } else if (what == "key" && ls >> std::hex >> a) {

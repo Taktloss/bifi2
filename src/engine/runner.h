@@ -17,11 +17,16 @@ struct ScriptedInput {
     double t = 0;
     core::InputEvent ev{};
     bool moveto = false; // development aid: drive the game cursor to (ev.a, ev.b)
+    int zone = -1;       // development aid: click the zone with this code (+10h); −2 = list zones
 };
 // Text format, one event per line ('#' comments): "T move DX DY", "T down B", "T up B",
 // "T key SCANCODE" (press and release 0.05 s later), "T keydown SC", "T keyup SC",
 // "T moveto X Y" (not original: mickeys in a closed loop until the game's own cursor position
-// is X, Y – like tools/dbx/dbx.py moveto; for comparisons with the original).
+// is X, Y – like tools/dbx/dbx.py moveto; for comparisons with the original),
+// "T click CODE" (not original: hex zone code as in the zone list DS:0496 entry +10h, e.g.
+// 8005 = room object 5, 101 = panel verb; moveto to the zone's centre, then button 0 down for
+// 4 frames and up; skipped with a message on stderr when no active zone has that code),
+// "T zones" (not original: print the active zones – code, x, y, width, height – to stderr).
 std::vector<ScriptedInput> parse_input_script(const std::string& text);
 
 constexpr int kEntryDefault = 0x10000; // the room's first exit

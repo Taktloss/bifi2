@@ -97,7 +97,7 @@ und an XP01.
 |---|---|
 | (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`. Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`. Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
 | `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
@@ -108,6 +108,16 @@ die letzten abgeholt hat), bis die Cursorposition des Spiels (XP00 `DS:0270/0272
 `DS:0486/0488`) X, Y ist. Grund: Die Mausbeschleunigung des Spiels
 ([input.md](input.md#mausbewegung-mouse_read_accel-0d79)) macht feste Mickey-Folgen schwer
 vorhersagbar.
+
+`click CODE` und `zones` (Entwicklungshilfen für Durchspieltests, nicht original): Beide lesen
+die Zonenliste des Spiels (Kopf `DS:0496` in XP01, im XP00 über `in_ds`; Eintrag `+0`
+nächster, `+4` Bit 0 aktiv, `+8/+A` x/y, `+C/+E` Breite/Höhe, `+10h` Code, siehe
+[input.md](input.md)). `click` fährt den Cursor wie `moveto` zur Mitte der ersten aktiven Zone
+mit diesem Code, hält dann Taste 0 vier Bilder lang und lässt los; gibt es keine solche Zone,
+erscheint eine Meldung auf stderr und nichts passiert. Codes: Raumobjekte mit gesetztem Bit 15
+(z. B. `C087`), Verbknöpfe `101`…`107`, Inventarfächer `11E`…`125`, Blättern `115`/`116`
+([panel.md](panel.md)). `zones` schreibt alle aktiven Zonen (Code, x, y, Breite, Höhe) nach
+stderr – zum Nachsehen der Codes beim Schreiben eines Skripts.
 
 Umgebungsvariable `BIFI_DBG_MOUSE`: Cursorposition, Verb, Modus, Objekt und Zone alle
 0,25 s auf stderr.
