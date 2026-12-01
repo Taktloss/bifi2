@@ -134,6 +134,37 @@ void VirtualPit::slot_set(unsigned slot, SlotFn fn, std::uint16_t rate)
     s.pending = 0;
 }
 
+void VirtualPit::init()
+{
+    if (installed_)
+        return;
+    const std::uint32_t period = period_, to_irq = to_irq_, bios = bios_ticks_;
+    const std::uint64_t elapsed = elapsed_;
+    *this = VirtualPit{};
+    period_ = period;
+    to_irq_ = to_irq;
+    bios_ticks_ = bios;
+    elapsed_ = elapsed;
+    installed_ = true;
+}
+
+void VirtualPit::shutdown()
+{
+    if (!installed_)
+        return;
+    installed_ = false;
+    reprogram(0); // out 43h, 34h; out 40h, 0; out 40h, 0
+    period_ = 0x10000;
+    to_irq_ = period_;
+    drv_active_ = false;
+    for (auto& s : slots_)
+        s = Slot{}; // not called any more (CS:0088 = 0); the next program starts with its image
+    drv_fn_ = {};
+    target_ = 0xFFFF;
+    counters_ = nullptr;
+    unhooked_ = true;
+}
+
 void VirtualPit::advance(std::uint64_t ticks)
 {
     while (ticks >= to_irq_) {
@@ -148,6 +179,11 @@ void VirtualPit::advance(std::uint64_t ticks)
 
 void VirtualPit::irq()
 {
+    if (unhooked_) { // BIOS INT 8 directly (period 65536 after timer_shutdown)
+        if (++bios_ticks_ >= kMidnight)
+            bios_ticks_ = 0; // UNVERIFIED: midnight flag 0040:0070 not modelled
+        return;
+    }
     const auto ax = static_cast<std::uint16_t>(period_); // CS:0096
     // orig: XP01 29C8:0A3F timer_isr_counters (and the stack variant 0AF9)
     if (counters_) {

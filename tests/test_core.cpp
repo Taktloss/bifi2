@@ -116,6 +116,41 @@ TEST("vpit driver rate below the base rate reprograms the PIT")
 
 #include "core/machine.h"
 
+TEST("vpit timer_shutdown and a new timer_init (XP00 -> XP01, 29C8:18FB/1883)")
+{
+    VirtualPit pit;
+    pit.init();
+    TimerCounters c{};
+    pit.set_base_rate(0x0952);
+    pit.set_counters(&c);
+    int slot_calls = 0, drv_calls = 0;
+    pit.slot_set(0, [&](int, int) { ++slot_calls; }, 2);
+    pit.drv_set_stack(true);
+    pit.drv_set_periodic([&](std::uint8_t) { ++drv_calls; }, 0x1000);
+    pit.advance(kPitHz / 10);
+    CHECK(slot_calls > 0 && drv_calls > 0);
+    const int s0 = slot_calls, d0 = drv_calls;
+    const std::uint16_t c0 = c[4];
+    pit.shutdown();
+    CHECK_EQ(pit.irq_period(), 0x10000u);
+    const std::uint32_t b0 = pit.bios_ticks();
+    pit.advance(10ull * 0x10000);
+    CHECK_EQ(slot_calls, s0); // chain off: no callbacks, no counters
+    CHECK_EQ(drv_calls, d0);
+    CHECK_EQ(c[4], c0);
+    CHECK_EQ(pit.bios_ticks(), b0 + 10); // the BIOS INT 8 gets every IRQ
+    pit.shutdown();                      // not installed: nothing
+    const std::uint64_t t0 = pit.elapsed();
+    pit.init(); // next program: start values of its image, hardware and BIOS clock stay
+    CHECK_EQ(pit.elapsed(), t0);
+    CHECK_EQ(pit.bios_ticks(), b0 + 10);
+    CHECK_EQ(pit.irq_period(), 0x10000u);
+    pit.advance(10ull * 0x10000);
+    CHECK_EQ(slot_calls, s0); // no slots, no driver from the old program
+    CHECK_EQ(drv_calls, d0);
+    CHECK_EQ(pit.set_base_rate(0x0952), 0xFFFF); // base rate CS:0098 from the image
+}
+
 TEST("machine publishes frames at exact boundaries and quits cleanly")
 {
     Machine m(60);

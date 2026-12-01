@@ -39,6 +39,16 @@ public:
     void set_counters_bytes(std::uint8_t* block);
     // orig: XP01 29C8:1402 timer_slot_set(slot, callback, rate) – rate in 1/100 s, 0/none clears.
     void slot_set(unsigned slot, SlotFn fn, std::uint16_t rate);
+    // orig: XP01 29C8:1883 / XP00 1B07:1883 timer_init – INT 8 hooked. The timer core keeps its
+    // state in the program's code segment, so a newly started program begins with the values
+    // of its image: everything except the hardware (PIT period, virtual time) and the BIOS
+    // clock returns to the start values; no counter block. Already installed: nothing.
+    void init();
+    // orig: XP01 29C8:18FB / XP00 1B07:18FB timer_shutdown – PIT channel 0 back to 65536, flags
+    // CS:0088 = 0 (driver callback and slots off), CS:009A = FFFFh, old INT 8 restored (no
+    // counters any more; the BIOS clock gets every IRQ). Not installed: nothing. PIT 2/speaker:
+    // not modelled.
+    void shutdown();
 
     // Let `ticks` PIT ticks of virtual time pass; due IRQs are processed in order.
     void advance(std::uint64_t ticks);
@@ -86,6 +96,8 @@ private:
     std::uint32_t bios_ticks_ = 0;
     std::uint16_t slot_rest_ = 0;       // CS:0110
     std::array<Slot, 8> slots_{};       // CS:0116, 10 bytes each
+    bool unhooked_ = false;             // after timer_shutdown: INT 8 = BIOS again
+    bool installed_ = false;            // CS:0086 (0/1): timer_init done
 };
 
 } // namespace bifi::core
