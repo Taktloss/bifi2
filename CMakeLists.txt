@@ -196,5 +196,7 @@ if(BIFI_BUILD_GAME)
     src/viewer/room_view.cpp
   )
   target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core SDL3::SDL3)
+  # Windows: GUI program (no console window); SDL_main provides WinMain and UTF-8 argv.
+  set_target_properties(bifi2 PROPERTIES WIN32_EXECUTABLE TRUE)
   bifi_warnings(bifi2)
 endif()

@@ -212,3 +212,9 @@ w078, w139 angesehen) sind sämtlich Zeitphasen – Abspann-Seite, Cursorpositio
 umherlaufenden Nebencharakters, Zeile eines Hintergrundgesprächs; Raum, Figuren, Panel und
 Inventar stimmen. Ein pixelgenauer Vergleich bräuchte gleiche Zeit im Original (DOSBox-X in
 virtueller Zeit), das bietet der Prüfstand bisher nicht.
+
+**Windows-Build (2026-12-02):** Cross-Build mit llvm-mingw (`packaging/windows/zip.sh`), unter
+Wine: `bifi_tests.exe` 21 Tests, 0 Fehler; Durchspieltest (GUI-Programm, Ausgabe nach stderr
+umgeleitet) mit derselben Spur wie `durchspiel.expect` (nach Entfernen der CR). Datenordner
+mit Umlauten (`Daten-äöü`) über die Kommandozeile gefunden und in `bifi2.cfg` gemerkt –
+`SDL_main` liefert argv in UTF-8. Spielstand unter `%APPDATA%\bifi2\bifi2\`.

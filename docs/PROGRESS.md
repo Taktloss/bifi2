@@ -372,3 +372,7 @@
    FetchContent, appimagetool nach Zustimmung des Nutzers geladen). Ergebnis 3 MB, besteht den
    Durchspieltest, Fenster unter Xvfb geprüft. Einschränkung: glibc des Baurechners (Fedora 44,
    2.43) ist Mindestversion – breiter lauffähig erst mit Bau auf älterem System (CI, vorerst nicht).
+13. 2026-12-02: Windows-Cross-Build mit llvm-mingw (`cmake/toolchains/llvm-mingw.cmake`,
+   `packaging/windows/zip.sh`, portables ZIP, GUI-Programm). Unter Wine: Unit-Tests und
+   Durchspieltest gleich wie unter Linux, Umlaut-Pfade gehen. Windows ARM64 übersetzt (nicht
+   ausgeführt). Offen: macOS (kein Rechner), echte Windows-Hardware (UNVERIFIED).

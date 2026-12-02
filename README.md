@@ -26,9 +26,20 @@ cmake --build --preset release
 Das Programm liegt dann in `build-release/bifi2`. Weitere Presets: `debug`, `clang`, `asan`
 (AddressSanitizer + UBSan). Alle bauen mit Warnungen als Fehler.
 
-Erprobt bisher nur unter Linux (x86_64). Der Code ist plattformneutral geschrieben (feste
-Ganzzahltypen, byteweises Einlesen, Little-Endian explizit); macOS und Windows sind noch nicht
-gebaut worden.
+Erprobt unter Linux (x86_64) und als Windows-Cross-Build unter Wine (x86_64: Unit-Tests und
+Durchspieltest mit derselben Spur wie unter Linux; ARM64 nur übersetzt). macOS ist noch nicht
+gebaut worden; der Code ist plattformneutral geschrieben (feste Ganzzahltypen, byteweises
+Einlesen, Little-Endian explizit).
+
+### Windows (Cross-Build mit llvm-mingw)
+
+```sh
+packaging/windows/zip.sh /pfad/zu/llvm-mingw [x86_64|aarch64]
+```
+
+baut ein portables ZIP (`bifi2.exe` mit SDL3 und C++-Laufzeit statisch, README, Lizenzen).
+Einstellungen und Spielstand liegen unter `%APPDATA%\bifi2\bifi2\`. Toolchain-Datei:
+`cmake/toolchains/llvm-mingw.cmake`.
 
 ### AppImage (Linux)
 
