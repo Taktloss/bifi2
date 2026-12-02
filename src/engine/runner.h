@@ -47,8 +47,7 @@ struct RunOptions {
     // Host mouse motion (window pixels) → mickeys, as the DOSBox-X mouse driver with its
     // defaults (the game never changes ratio or sensitivity, INT 33h 0Fh/1Ah): 1 mickey per
     // window pixel, motions over 1 pixel times the sensitivity factor (docs/modules/input.md).
-    // mouse_scale: additional factor (not original), 1 = as DOSBox-X.
-    double mouse_scale = 1;
+    // An additional factor (not original) is applied by the frontend (FrontendOptions).
     // Not original behaviour: calls into unported functions (room handlers, …) return 0
     // instead of stopping, so rooms can be explored before their modules are ported.
     bool lenient = false;

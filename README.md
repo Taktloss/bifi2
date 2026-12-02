@@ -71,13 +71,20 @@ Meldung ab.
 ## Bedienung
 
 Wie im Original: Maus für Verben, Gegenstände und Orte, `Esc` öffnet das Optionsmenü
-(Speichern, Laden, Musik, Textanzeige). Nützliche Schalter (`bifi2 --help` zeigt alle):
+(Speichern, Laden, Musik, Textanzeige).
+
+**F12** öffnet die Einstellungen des Ports (das Spiel hält solange an): Soundkarte, Musik und
+Digitalton (wie das Original-Setup `PSMCFG4.EXE` in `PSMCFG4.DAT`, wirksam ab dem nächsten
+Start), Mausgeschwindigkeit, Vollbild, Fenstergröße und Datenordner
+([docs/modules/settings.md](docs/modules/settings.md)).
+
+Schalter für einen einzelnen Lauf (`bifi2 --help` zeigt alle):
 
 | Schalter | Wirkung |
 |---|---|
-| `--no-sound` | ohne Soundkarte, wie im Original ohne Karte |
+| `--no-sound` | ohne Soundkarte, wie im Original ohne Karte (sonst aus den Einstellungen) |
 | `--card N` | Soundkarte für diesen Lauf: 0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB16 mono, 4 SB16 stereo (Standard), 5 SB-kompatibel |
-| `--mouse-scale F` | Faktor für die Mausbewegung (1 = wie der Maustreiber von DOSBox-X) |
+| `--mouse-scale F` | Faktor für die Mausbewegung (sonst aus den Einstellungen; 1 = wie der Maustreiber von DOSBox-X) |
 | `--arg /JUKEBOX` | Argument an das Spiel wie bei `BIFI.BAT`, hier die Musikbox |
 
 Die Bildrate ist wie im Original an den nachgebildeten Zeitgeber (PIT) gebunden; die Logik läuft

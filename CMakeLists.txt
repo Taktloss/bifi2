@@ -192,6 +192,7 @@ if(BIFI_BUILD_GAME)
     src/platform/config.cpp
     src/platform/datapath.cpp
     src/platform/frontend.cpp
+    src/platform/settings_menu.cpp
     src/viewer/room_view.cpp
   )
   target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core SDL3::SDL3)

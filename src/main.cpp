@@ -55,7 +55,7 @@ void usage()
                 "  --no-sound      ohne Soundkarte (wie im Original ohne Karte) und ohne Tonausgabe\n"
                 "  --card N        Soundkarte für diesen Lauf (sonst aus PSMCFG4.DAT): 0 SB 1.x,\n"
                 "                  1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo, 5 SB-kompatibel\n"
-                "  --mouse-scale F Faktor für die Mausbewegung (Standard 1 = wie DOSBox-X)\n"
+                "  --mouse-scale F Faktor für die Mausbewegung (sonst aus den Einstellungen, 1 = wie DOSBox-X)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
                 "  --frame end     mit --shot: bis das Spiel selbst endet, letztes Bild\n"
@@ -113,9 +113,9 @@ int main(int argc, char** argv)
     bool view_room = false;   // --view-room: room viewer instead of the game
     std::vector<std::string> game_args; // --arg: command line of the game (BIFI.BAT %1…%5)
     int engine_entry = bifi::engine::kEntryDefault;
-    double mouse_scale = 1;
+    double mouse_scale = 0; // --mouse-scale; 0 = from the configuration
     bool lenient = false;
-    bool sound = true;
+    int sound = -1; // --no-sound: 0; −1 = from the configuration
     int card = -1; // --card: sound card type for this run (PSMCFG4.DAT +22h)
     const char* input_script = nullptr;
     const char* shot = nullptr;
@@ -137,7 +137,7 @@ int main(int argc, char** argv)
         } else if (!std::strcmp(argv[i], "--lenient")) {
             lenient = true;
         } else if (!std::strcmp(argv[i], "--no-sound")) {
-            sound = false;
+            sound = 0;
         } else if (!std::strcmp(argv[i], "--card") && i + 1 < argc) {
             char* end = nullptr;
             card = static_cast<int>(std::strtol(argv[++i], &end, 10));
@@ -176,6 +176,8 @@ int main(int argc, char** argv)
     }
 
     auto cfg = bifi::platform::Config::load();
+    if (sound < 0)
+        sound = cfg.sound ? 1 : 0;
     auto pak_path = locate_data(data_arg, cfg);
     if (!pak_path) {
         SDL_Quit();
@@ -226,9 +228,8 @@ int main(int argc, char** argv)
             bifi::engine::RunOptions o;
             o.room = engine_room;
             o.entry = engine_entry;
-            o.mouse_scale = mouse_scale;
             o.lenient = lenient;
-            o.sound = sound;
+            o.sound = sound != 0;
             o.card = card;
             o.script = script;
             o.args = game_args;
@@ -246,9 +247,8 @@ int main(int argc, char** argv)
     if (!view_room && engine_room <= 0 && !engine_full) {
         logic = [&](bifi::core::Machine& m) {
             bifi::engine::RunOptions o;
-            o.mouse_scale = mouse_scale;
             o.lenient = lenient;
-            o.sound = sound;
+            o.sound = sound != 0;
             o.card = card;
             o.script = script;
             o.args = game_args;
@@ -274,7 +274,12 @@ int main(int argc, char** argv)
                 rc = 1;
         } else {
             bifi::platform::FrontendOptions fo;
-            fo.audio = sound;
+            fo.audio = sound != 0;
+            fo.mouse_scale = mouse_scale > 0 ? mouse_scale : cfg.mouse_scale;
+            fo.scale = cfg.scale;
+            fo.fullscreen = cfg.fullscreen;
+            fo.config = &cfg;
+            fo.user_dir = user_dir;
             bifi::platform::run_frontend(machine, logic, fo);
         }
     } catch (const std::exception& e) {

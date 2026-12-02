@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <cstdlib>
 #include <fstream>
 
 namespace bifi::platform {
@@ -42,6 +44,14 @@ Config Config::load()
         std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
         if (key == "data_dir")
             c.data_dir = std::filesystem::path(reinterpret_cast<const char8_t*>(value.c_str()));
+        else if (key == "sound")
+            c.sound = value != "0";
+        else if (key == "mouse_scale")
+            c.mouse_scale = std::clamp(std::atof(value.c_str()), 0.25, 4.0);
+        else if (key == "fullscreen")
+            c.fullscreen = value == "1";
+        else if (key == "scale")
+            c.scale = std::clamp(std::atoi(value.c_str()), 1, 8);
     }
     return c;
 }
@@ -54,6 +64,10 @@ bool Config::save() const
     auto dir = data_dir.u8string();
     f << "# Bi-Fi 2 source port\n";
     f << "data_dir = " << std::string(dir.begin(), dir.end()) << "\n";
+    f << "sound = " << (sound ? 1 : 0) << "\n";
+    f << "mouse_scale = " << mouse_scale << "\n";
+    f << "fullscreen = " << (fullscreen ? 1 : 0) << "\n";
+    f << "scale = " << scale << "\n";
     return static_cast<bool>(f);
 }
 

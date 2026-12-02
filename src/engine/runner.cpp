@@ -530,7 +530,7 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         }
         return m.poll_input(ev);
     };
-    auto pump = [&m, &x, &opt, st, next_event, cursor, xp01_idle] {
+    auto pump = [&m, &x, st, next_event, cursor, xp01_idle] {
         if (st->waiting && !st->moveto && st->click == 0) {
             const auto now = m.pit.elapsed();
             const double secs = static_cast<double>(now) / core::kPitHz;
@@ -598,8 +598,8 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 // ratio 8:16 → 1 mickey per pixel in both axes; the fraction accumulates.
                 constexpr double kSenv = 50.0 * 50.0 / 3600.0 + 1.0 / 3.0;
                 auto senv = [](int r) { return std::abs(r) > 1 ? kSenv : 1.0; };
-                st->fx += ev.a * senv(ev.a) * opt.mouse_scale;
-                st->fy += ev.b * senv(ev.b) * opt.mouse_scale;
+                st->fx += ev.a * senv(ev.a);
+                st->fy += ev.b * senv(ev.b);
                 const auto ix = static_cast<int>(std::trunc(st->fx)), iy = static_cast<int>(std::trunc(st->fy));
                 st->fx -= ix;
                 st->fy -= iy;

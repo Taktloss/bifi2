@@ -8,6 +8,11 @@ namespace bifi::platform {
 
 struct Config {
     std::filesystem::path data_dir; // folder with BIFI.PAK, chosen by the user
+    // Port settings (not original; settings menu F12, docs/modules/settings.md).
+    bool sound = true;       // false: no sound card, as the original without a card
+    double mouse_scale = 1;  // factor on the host mouse motion (1 = as DOSBox-X)
+    bool fullscreen = false;
+    int scale = 3;           // window size: 320x240 times this
 
     // Location: SDL_GetPrefPath("bifi2", "bifi2") + "bifi2.cfg".
     static std::filesystem::path file();

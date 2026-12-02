@@ -364,3 +364,7 @@
    AUFTRAG: pixelgenauer Vergleich bei gleicher Zeit, Zustandsvergleich
    pro Tick, MSVC/macOS/Windows-Builds, CI (Frage an den Nutzer offen: kein Remote), Pakete,
    Einstellungsmenü statt PSMCFG4.
+11. 2026-12-02: Einstellungsmenü **F12** (Nutzerentscheidung: Taste im Spiel; F10 ist im
+   Original belegt): Soundkarte/Musik/Digitalton in `PSMCFG4.DAT` wie das Original-Setup, dazu
+   Maus, Vollbild, Fenstergröße, Datenordner in `bifi2.cfg` (modules/settings.md). Mausfaktor
+   jetzt im Frontend statt im Runner. Nutzerentscheidungen: AppImage ja, CI vorerst nicht.

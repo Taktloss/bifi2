@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <filesystem>
 #include <functional>
 #include <cstdint>
 #include <string>
@@ -15,10 +16,17 @@ namespace bifi::platform {
 // …) are returned as 0xE000 | code.
 unsigned pc_scancode(int sdl_scancode);
 
+struct Config;
+
 struct FrontendOptions {
     std::string title = "Bi-Fi 2 - Action in Hollywood";
     int scale = 3;
+    bool fullscreen = false;
     bool audio = true; // FM output (Machine::opl) through the default playback device
+    double mouse_scale = 1; // factor on the host mouse motion (not original)
+    // Settings menu (F12): with a configuration; it is saved when the menu closes.
+    Config* config = nullptr;
+    std::filesystem::path user_dir; // folder of PSMCFG4.DAT
 };
 
 // Runs `logic` on its own thread with `machine` and shows its frames until the window is
