@@ -197,3 +197,10 @@ Zeit (rund 100 min Spielzeit, gut 20 s Rechenzeit im Release-Build).
 Die Spur ist streng: jede Änderung an Zeitverhalten, Zufall oder Spiellogik verschiebt die
 virtuellen Zeiten. Das ist gewollt (Regressionstest); der Abgleich mit dem Original geschieht
 auf Funktionsebene (Abschnitt 1) und durch Beobachtung (Abschnitt 3).
+
+**Abgleich mit dem Original (2026-12-02):** Dieselbe Schrittliste im Original unter DOSBox-X
+abgespielt (`tools/dbx/replay.py`, Echtzeit ≈ 2 h 15 min): an allen **284 von 284**
+Haltepunkten gleicher Raum, gleiches Inventar bzw. gleiche Optionsnummern wie der Port
+(`tests/playthrough/compare_original.sh`). Zeiten werden dabei nicht verglichen (DOSBox-X läuft
+in Echtzeit); nach dem abschließenden Mausklick ist das VGA-Bild schwarz (Rückkehr zu DOS,
+UNVERIFIED: Textmodus nicht eigens geprüft). Beobachtung in `re/private/obs/replay_full/`.

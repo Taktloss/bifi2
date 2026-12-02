@@ -358,7 +358,8 @@
    am Original geprüft (Raum 27 Knopf/Tür, Pause von Slot 0). ASan-Lauf aller Differenztests
    ohne Befund.
 10. 2026-12-02: `README.md` (Bauen, Originaldaten, Prüfsummen, Bedienung, bekannte
-   Abweichungen). Dialogtest erneut: 1710 Fälle, 0 Abw. Offen laut AUFTRAG: Bildvergleich
-   Original ↔ Port im Spielverlauf (Durchspieltest unter DOSBox-X abspielen), Zustandsvergleich
+   Abweichungen). Dialogtest erneut: 1710 Fälle, 0 Abw. Durchspieltest im Original
+   abgespielt (`tools/dbx/replay.py`): 284/284 Haltepunkte gleich (Raum, Inventar, Menüoptionen).
+   Offen laut AUFTRAG: Bildvergleich an diesen Haltepunkten, Zustandsvergleich
    pro Tick, MSVC/macOS/Windows-Builds, CI (Frage an den Nutzer offen: kein Remote), Pakete,
    Einstellungsmenü statt PSMCFG4.
