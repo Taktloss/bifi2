@@ -1,6 +1,7 @@
 #!/bin/sh
 # Alles prüfen mit einem Befehl: Build (CMake-Preset), Unit-Tests, Differenztests gegen das
-# emulierte Original (nur wenn die lokalen Originaldateien in re/private/ liegen).
+# emulierte Original (nur wenn die lokalen Originaldateien in re/private/ liegen), Durchspieltest
+# (nur mit Originaldaten: BIFI_DATA oder lokales Originalverzeichnis).
 # Aufruf: tests/check.sh [PRESET]          (Standard: debug; z. B. asan, clang, release)
 # BIFI_DATA=ordner (mit BIFI.PAK) aktiviert die Datentests der Unit-Tests.
 set -e
@@ -14,3 +15,4 @@ if [ -d re/private/unpacked ]; then
 else
     echo "re/private/ fehlt: Differenztests übersprungen"
 fi
+tests/playthrough/run.sh "build-$preset/bifi2"

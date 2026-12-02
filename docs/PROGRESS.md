@@ -349,3 +349,11 @@
    Maustreiber von DOSBox-X mit Standardwerten (1 Mickey je Fensterpixel, Empfindlichkeit 50),
    vorher 4 Mickeys je Pixel; `--mouse-scale` nur noch zusätzlicher Faktor (Standard 1).
    Belege in input.md.
+9. Erledigt (2026-12-02): **Komplettdurchlauf als Regressionstest** (AUFTRAG: aufgezeichnete
+   Eingaben). Eingabeskript erweitert (`click` mit Toleranz und `iN`, `zones`, `wait`, `choose`,
+   `shot`, `peek` auch mit Ghidra-Adresse; runner.md), `--frame end`. `tests/playthrough/`:
+   149 Schrittzeilen vom Hauptmenü bis zum Abspann (≈ 100 min Spielzeit, ≈ 20 s Rechenzeit),
+   zweimal Speichern/Laden, Spur in `durchspiel.expect` (TESTING.md Abschnitt 4). Beim
+   Durchspielen kein Fehler des Ports gefunden; alle Überraschungen waren Spiellogik und wurden
+   am Original geprüft (Raum 27 Knopf/Tür, Pause von Slot 0). ASan-Lauf aller Differenztests
+   ohne Befund.

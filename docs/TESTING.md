@@ -4,7 +4,7 @@ Ziel: Der Port verhält sich wie das Original – Logik, Zeitverhalten, Zufall, 
 Geprüft wird auf drei Ebenen.
 
 Alles mit einem Befehl: `tests/check.sh [PRESET]` (Build über `CMakePresets.json`, Unit-Tests,
-Differenztests, wenn `re/private/` vorhanden ist; `BIFI_DATA=…` für die Datentests). Presets:
+Differenztests, wenn `re/private/` vorhanden ist; `BIFI_DATA=…` für die Datentests; Durchspieltest, Abschnitt 4). Presets:
 `debug`, `release`, `clang`, `asan` (Clang mit AddressSanitizer + UBSan, Abbruch beim ersten
 Befund). Alle bauen mit Warnungen als Fehler (`BIFI_WERROR`); GCC und Clang ohne Warnung.
 Die ASan-Laufzeit von GCC (`libasan`) ist auf dem Entwicklungsrechner nicht installiert, daher
@@ -173,3 +173,27 @@ Bisher: Zeitgeber-Raster und Zähler, RNG-Startzustand, Musik-Zeilenrate (siehe 
 jeweiligen Modul-Dokumente). Geplant: aufgezeichnete Eingabefolgen im Original und im Port
 abspielen und Bildschirminhalte vergleichen. Im Port vorhanden: Eingabeskripte mit
 virtuellem Zeitstempel (`--input`, [modules/runner.md](modules/runner.md)) und `--shot`/`--frame`.
+
+## 4. Durchspieltest (Regression, `tests/playthrough/`)
+Ein Komplettdurchlauf vom neuen Spiel (Hauptmenü von XP00) bis zum Abspann und dem Mausklick,
+mit dem XP01 endet (errorlevel 0) – mit aufgezeichneten Eingaben, ohne Fenster, in virtueller
+Zeit (rund 100 min Spielzeit, gut 20 s Rechenzeit im Release-Build).
+- `durchspiel.txt`: Schrittliste aus Befehlen des Eingabeskripts (`click` mit Zonencode oder
+  Gegenstand `iN`, `choose` mit Optionsnummer, `w` = `wait`, `save`/`reload` über das
+  Optionsmenü). Nur Zahlen, keine Spieltexte. Zweimal wird gespeichert und sofort wieder
+  geladen (Spielstand-Pfad mitgeprüft). Der Weg folgt einer veröffentlichten Lösung; jeder
+  Schritt wurde im Port nachvollzogen, Abweichungen der Spiellogik vom Erwarteten am Original
+  geprüft (z. B. Raum 27, Tür und Knopf; Raum 31, Pause von Slot 0).
+- `gen.py`: Schrittliste → Eingabeskript (`--shots ORDNER` speichert zusätzlich ein Bild je `w`).
+- `run.sh [--update] [BIFI2]`: spielt durch (`--shot … --frame end`, eigenes leeres
+  Benutzerverzeichnis) und vergleicht die Spur mit `durchspiel.expect`: je `wait` Skriptzeit,
+  virtuelle Zeit, Raum und Inventar (bzw. die Optionsnummern eines Dialogmenüs), dazu
+  Skriptfehler und das Programmende. Spieltexte werden herausgefiltert. Zusätzlich muss ein
+  Spielstand geschrieben worden sein. `--update` schreibt die Spur neu (nach gewollten
+  Änderungen am Zeitverhalten).
+- Daten: `BIFI_DATA` (Ordner mit `BIFI.PAK` oder installiertem Spiel), sonst das lokale
+  Originalverzeichnis im Projekt; fehlt beides, wird der Test übersprungen.
+
+Die Spur ist streng: jede Änderung an Zeitverhalten, Zufall oder Spiellogik verschiebt die
+virtuellen Zeiten. Das ist gewollt (Regressionstest); der Abgleich mit dem Original geschieht
+auf Funktionsebene (Abschnitt 1) und durch Beobachtung (Abschnitt 3).

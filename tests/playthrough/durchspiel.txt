@@ -1,0 +1,183 @@
+# Komplettdurchlauf: neues Spiel bis zum Abspann, Eingaben als Schrittliste (gen.py).
+# Nur Zonencodes, Gegenstandsnummern (iN, hex) und Optionsnummern – keine Spieltexte.
+# Verben: 101 ansehen, 102 nehmen, 103 sprechen, 104 benutzen, 106 öffnen.
+# Lift: C864…C86B = Stockwerk 0…7. Räume dezimal wie DS:200E, Gegenstände hexadezimal.
+
+# Abschnitt 1: Raum 4, Raum 5
+w
+choose 2;w
+choose 2;w
+choose 3;w
+click C16E;w
+click C16F;w
+choose 2;w
+choose 1;w
+choose 3;w
+choose 3;w
+# Raum 10/11 (3. Stock): Tonspule 11
+click D16F;w
+click C164;w
+click C867;w
+click F16E;w
+click C16F;w
+click C167;w
+click C866;w
+# Raum 20: Tonspule abgeben, Lückentext → 20
+click D16E;w
+click 104;click i11;click D596;w
+choose 3;w
+choose 3;w
+choose 2;w
+choose 1;w
+choose 3;w
+choose 2;w
+choose 1;w
+click C16E;w
+click C166;w
+click C869;w
+# Raum 23: 10, 22, Autogramm 21
+click D16F;w
+click 103;click C5F0;w
+choose 3;w
+click 103;click E598;w
+choose 2;w
+# Raum 4: Ball 1E; Raum 5: 10 abgeben, 6 und D
+click F16F;w;click C169;w;click C864;w;click F16E;w;click 103;click C5A6;w
+click C16E;w;click C16F;w;click 104;click i10;click F585;w
+click 106;click C084;w;click 101;click C084;w;click 101;click C082;w
+# Raum 24: 28, 25, Rechner (Kennwort), Clip 1 mit Rechner
+click F16E;w
+click 101;click E09D;w;click 101;click C09B;w
+click D16E;w;click 104;click C083;w;click 104;click C083;w
+choose 3;w
+choose 2;w
+click 104;click i1;click C083;w
+# Raum 22: 9 → A, A + 6 → 7, 22 → 19
+click D16F;w;click C164;w;click C866;w;click F26F;w
+click 101;click B044;w
+click 104;click i9;click i6;w;click 104;click i22;w
+click 104;click iA;click i6;w
+# Raum 7, Raum 17, Raum 7, Raum 24, Sprechanlage (2BA6 = 3)
+click D16F;w;click C166;w;click C868;w
+click F16E;w
+choose 2;w
+choose 3;w
+click C168;w;click C865;w
+click D170;w
+choose 3;w
+choose 2;w
+click F170;w;click C165;w;click C869;w;click D16F;w;click 103;click E598;w
+click F16F;w;click C169;w;click C864;w;click C16F;w;click F16E;w
+choose 2;w
+click 104;click E09A;w
+# Raum 22: D an C095, 17; 19 + 17 → 18
+click D16E;w;click D16F;w;click C164;w;click C866;w;click F26F;w;click 104;click iD;click C095;w;click 106;click C095;w
+click 102;click C017;w
+click 104;click i19;click i17;w
+# Raum 17 (2BA7 = 1), Raum 7 (2BA6 = 5), Raum 14: 15, 1F
+click D16F;w;click C166;w;click C865;w;click D170;w
+click 101;click C0F0;w
+click F170;w;click C165;w;click C868;w;click F16E;w
+click C16F;w
+click 104;click i1E;w
+click 102;click C015;w;click 103;click D590;w
+choose 3;w
+choose 2;w
+click 103;click D590;w
+# Raum 4: 15 abgeben, 16; Raum 15: 3 und 5
+click F16F;w;click C16E;w;click C168;w;click C864;w;click F16E;w;click 104;click i15;click C581;w
+click 102;click C016;w
+click C16E;w;click C164;w;click C865;w;click C26E;w
+click 104;click i20;click F591;w
+click 101;click 8040;w
+# Raum 27/28: 26; Raum 29: E; Raum 5: B, F, 8
+click D26E;w;click C165;w;click C86B;w
+click C16E;w
+choose 3;w
+choose 3;w
+choose 3;w
+choose 2;w
+click 104;click C0F0;w;click 106;click C17B;w;pause 2;click C17B;w
+click 104;click i5;click C0A0;w
+click C17B;w
+click C16E;w;click F16F;w
+click 104;click i26;click C0A2;w
+click C16F;w;click C16B;w;click C864;w;click C16F;w;click 104;click iE;click C086;w;click 104;click iB;click i7;w
+# Raum 25 (2BA8 = 1), Raum 8, Raum 21: 1D, 2F; Raum 12: 12; Raum 16: 13, 29
+click D16F;w;click D178;w
+click F178;w;click C164;w;click C86A;w
+click F16F;w
+choose 2;w
+choose 1;w
+choose 3;w
+click C16A;w;click C866;w;click 106;click C270;w;pause 2;click C270;w
+click 102;click C01D;w;click 102;click C02F;w
+click 102;click C01D;w
+click C270;w;click C166;w;click C869;w;click F16E;w
+click 102;click E012;w
+click C16E;w;click C169;w;click C865;w;click F26F;w;click 104;click i12;click F592;w
+choose 1;w
+choose 4;w
+choose 1;w
+choose 1;w
+choose 1;w
+choose 1;w
+# Spielstand speichern und wieder laden
+save;w
+reload;w
+
+# Abschnitt 2: Raum 7: 29 → 2A; Raum 4: 2B; Raum 22: Schlüssel 4
+click D26F;w;click C165;w;click C868;w;click F16E;w;click 104;click i29;click C087;w
+click C16E;w;click C168;w;click C864;w;click F16E;w;click 103;click C5A6;w
+click C16E;w;click C164;w;click C866;w;click F26F;w
+click 103;click F58D;w
+click 103;click F58D;w
+click 103;click F58D;w
+click 103;click F58D;w
+# Raum 25: 4 an D179, 1C; Raum 8 (2BAC = 2); Raum 9: 13 → 14 (2BAD = 1)
+click D16F;w;click C166;w;click C864;w;click D178;w;click 104;click i4;click D179;w
+click 102;click E01C;w
+click 101;click i1C;w
+choose 4;w
+click F178;w;click C164;w;click C86A;w;click F16F;w
+click D16E;w
+click 104;click i13;click C080;w
+# Raum 26: 1F an C09F; Labyrinth bis Zelle 79 (1A) und zurück
+click F16E;w;click C16F;w;click C16A;w;click C864;w;click D178;w;click D179;w
+click 104;click i1F;click C09F;w
+click C77A;w
+click D170;w
+click C16E;w
+click D16F;w
+click D16E;w
+click E170;w
+click D16E;w
+click E170;w
+click E16E;w
+click F171;w
+click C16E;w
+click F16F;w
+click D16F;w;click E16E;w;click D171;w;click C16E;w;click C170;w;click F16E;w
+click C170;w;click F16E;w;click F16F;w;click E16E;w;click F170;w;click E171;w
+# Spielstand speichern und wieder laden
+save;w
+reload;w
+
+# Abschnitt 3: Raum 16: 0x93 (2BCE = 5); Raum 7: 14 → 2C → 2E, 1A → 1B
+click F179;w;click F178;w;click C164;w;click C865;w;click F26F;w
+click 103;click C093;w
+click 103;click C093;w
+click D26F;w;click C165;w;click C868;w;click F16E;w
+click 104;click i14;click C087;w;click 104;click i2C;click C0F0;w;click 104;click i2E;click i1A;w
+# Labyrinth mit 1B (Wegweiser) bis Zelle 46, Gitter, Zelle 41, Raum 28
+click C16E;w;click C168;w;click C864;w;click D178;w;click D179;w;click C77A;w
+click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w
+click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w
+click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w;click 101;click i1B;w
+click 104;click C0F9;w
+click 106;click C173;pause 3;w
+click C173;w
+click D172;w
+# Raum 12 (5. Stock): Schlussszene, Abspann, Mausklick beendet das Spiel
+click C17B;w;click C16E;w
+click C16B;w;click C869;w;click F16E;pause 620;down 0;pause 0.2;up 0
