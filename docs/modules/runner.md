@@ -97,10 +97,10 @@ und an XP01.
 |---|---|
 | (keine) | Spiel wie `BIFI.BAT` (XP00, dann XP01); `--xp00` wird noch angenommen und ist wirkungslos |
 | `--engine-room N` | Start in Raum N |
-| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`, `T shot DATEI`, `T peek OFF` (Wort `DS:OFF` nach stderr). Deterministisch zusammen mit `--shot`/`--frame`. |
+| `--input DATEI` | Eingabeskript, Zeit in Sekunden virtueller Zeit. Befehle: `T move DX DY`, `T down B`, `T up B`, `T key SC` (hex), `T keydown/keyup SC`, `T moveto X Y`, `T click CODE` (hex), `T zones`, `T wait`, `T choose N`, `T shot DATEI`, `T peek OFF` (Wort `DS:OFF` nach stderr), `T peek SSSS:OOOO [N]` (N Byte dezimal, Standard 16, ab Ghidra-Adresse). Deterministisch zusammen mit `--shot`/`--frame`. |
 | `--arg TEXT` | Kommandozeilenargument des Spiels (z. B. `/JUKEBOX`), siehe [Kommandozeile](#kommandozeile) |
 | `--lenient` | **Abweichung vom Original, nur zum Erkunden:** Aufrufe nicht portierter Funktionen (Raum-Handler `20BC:…` usw.) werden gemeldet und liefern 0, statt abzubrechen |
-| `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`) |
+| `--shot DATEI --frame N` | Bild N als BMP speichern (ohne Fenster: `SDL_VIDEODRIVER=dummy`); `--frame end`: laufen, bis das Spiel selbst endet, letztes Bild speichern (Durchspieltest) |
 
 `moveto` (Entwicklungshilfe, nicht original, wie `tools/dbx/dbx.py moveto`): Mickeys in
 geschlossener Schleife (Schritt = 2 × Abstand, höchstens ±40, der nächste erst, wenn das Spiel

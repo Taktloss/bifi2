@@ -58,6 +58,7 @@ void usage()
                 "  --mouse-scale F Faktor für die Mausbewegung (Standard 1 = wie DOSBox-X)\n"
                 "  --shot DATEI    Bild als BMP speichern und beenden\n"
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
+                "  --frame end     mit --shot: bis das Spiel selbst endet, letztes Bild\n"
                 "  --wav DATEI     mit --shot: FM-Ausgabe bis dahin als WAV speichern\n"
                 "Ohne Angabe wird der zuletzt gewählte Ordner benutzt oder danach gefragt.\n");
 }
@@ -145,7 +146,9 @@ int main(int argc, char** argv)
                 return 2;
             }
         } else if (!std::strcmp(argv[i], "--frame") && i + 1 < argc) {
-            shot_frame = static_cast<unsigned>(std::atoi(argv[++i]));
+            ++i;
+            shot_frame = !std::strcmp(argv[i], "end") ? bifi::platform::kFrameEnd
+                                                      : static_cast<unsigned>(std::atoi(argv[i]));
         } else if (!std::strcmp(argv[i], "--view-room") && i + 1 < argc) {
             room = std::atoi(argv[++i]);
             view_room = true;

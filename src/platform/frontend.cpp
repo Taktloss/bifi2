@@ -206,15 +206,22 @@ core::Frame capture_frame(core::Machine& machine, const std::function<void(core:
         }
         machine.quit();
     });
-    core::Frame frame;
+    core::Frame frame, next;
     bool ok = true;
-    for (unsigned i = 0; i <= frame_index && ok; ++i) {
-        ok = machine.wait_frame(frame);
-        if (ok && audio)
+    bool any = false;
+    for (unsigned i = 0; (frame_index == kFrameEnd || i <= frame_index) && ok; ++i) {
+        ok = machine.wait_frame(next);
+        if (!ok)
+            break;
+        frame = next;
+        any = true;
+        if (audio)
             machine.take_audio(*audio);
-        if (ok && i < frame_index)
+        if (i < frame_index)
             machine.frame_tick();
     }
+    if (frame_index == kFrameEnd && any)
+        ok = true;
     machine.quit();
     logic_thread.join();
     if (error)

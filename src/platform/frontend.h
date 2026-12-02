@@ -27,7 +27,9 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
                   const FrontendOptions& opt = {});
 
 // Headless: runs `logic` until it published frame number `frame_index` (0-based), returns it.
+// kFrameEnd: runs until the logic ends by itself and returns the last published frame.
 // With `audio`: FM output is rendered and collected there (stereo int16, OplOut::kRate).
+inline constexpr unsigned kFrameEnd = ~0u;
 core::Frame capture_frame(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
                           unsigned frame_index = 0, std::vector<std::int16_t>* audio = nullptr);
 bool save_wav(const std::vector<std::int16_t>& samples, unsigned rate, const char* path);

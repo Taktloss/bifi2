@@ -475,8 +475,18 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
                 }
                 return false;
             case Cmd::Peek:
-                std::fprintf(stderr, "peek %.2f s: DS:%04X = %04X\n", s.t, s.arg,
-                             x.ds.u16(static_cast<std::uint16_t>(s.arg)));
+                if (!s.text.empty()) {
+                    const auto c = s.text.find(':');
+                    const auto seg = core::ghidra_seg(static_cast<std::uint16_t>(std::stoul(s.text.substr(0, c), nullptr, 16)));
+                    auto off = static_cast<std::uint16_t>(std::stoul(s.text.substr(c + 1), nullptr, 16));
+                    std::fprintf(stderr, "peek %.2f s: %s =", s.t, s.text.c_str());
+                    for (int i = 0; i < s.arg && i < 4096; ++i, ++off)
+                        std::fprintf(stderr, " %02X", x.mem.u8(seg, off));
+                    std::fprintf(stderr, "\n");
+                } else {
+                    std::fprintf(stderr, "peek %.2f s: DS:%04X = %04X\n", s.t, s.arg,
+                                 x.ds.u16(static_cast<std::uint16_t>(s.arg)));
+                }
                 return false;
             case Cmd::Wait:
                 if (!xp01_idle) {
@@ -683,8 +693,15 @@ std::vector<ScriptedInput> parse_input_script(const std::string& text)
             add(0, {}, C::Zones);
         } else if (std::string f; what == "shot" && ls >> f) {
             add(0, {}, C::Shot, 0, f);
-        } else if (what == "peek" && ls >> std::hex >> a) {
-            add(0, {}, C::Peek, a);
+        } else if (std::string adr; what == "peek" && ls >> adr) {
+            // OFF (DS word) or SSSS:OOOO [N] (Ghidra address, N bytes, default 16)
+            if (const auto c = adr.find(':'); c != std::string::npos) {
+                int n = 16;
+                ls >> std::dec >> n;
+                add(0, {}, C::Peek, n, adr);
+            } else {
+                add(0, {}, C::Peek, static_cast<int>(std::stoul(adr, nullptr, 16)));
+            }
         } else if (what == "wait") {
             add(0, {}, C::Wait);
         } else if (std::string z; what == "click" && ls >> z) {
