@@ -1,6 +1,7 @@
 // Bi-Fi 2 source port – XP01 module 1C5E: options menu (docs/modules/options.md).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
+#include "engine/framereplay.h"
 
 namespace bifi::engine {
 
@@ -177,6 +178,8 @@ std::uint16_t Xp01::options_menu()
         setb(scr, r2, b(buf, r2));
         timer_watchdog();
     } while (ds.u16(0x1CF6) < 0x64);
+    if (replay) // frame comparison: the number of draws above depends on the CPU speed
+        replay->sync_rng(*this);
     mem_copy(buf, scr, 0xA000);
 
     std::uint16_t hover = 0;

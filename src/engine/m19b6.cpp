@@ -2,6 +2,7 @@
 // Doc: docs/modules/frameloop.md, docs/modules/verbs.md.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
+#include "engine/framereplay.h"
 
 namespace bifi::engine {
 
@@ -109,6 +110,8 @@ void Xp01::room_leave()
 // subtracted), world_update, room and panel drawn, then frame_present (falls through to 0202).
 void Xp01::game_frame()
 {
+    if (replay)
+        replay->on_frame(*this);
     const std::uint16_t dt = ds.u16(0x1CEA);
     ds.set16(0x1CEA, static_cast<std::uint16_t>(ds.u16(0x1CEA) - dt));
     world_update(static_cast<std::int16_t>(dt));

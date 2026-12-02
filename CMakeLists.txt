@@ -66,6 +66,7 @@ add_library(bifi_engine STATIC
   src/engine/xp01.cpp
   src/engine/xp00.cpp
   src/engine/program.cpp
+  src/engine/framereplay.cpp
   src/engine/xp00_m1076.cpp
   src/engine/xp00_m1311.cpp
   src/engine/m10d7.cpp

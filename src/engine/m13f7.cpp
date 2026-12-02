@@ -3,6 +3,7 @@
 // place in the emulated memory. Doc: docs/formats/ani.md, docs/modules/anim.md.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
+#include "engine/framereplay.h"
 
 #include "core/rng.h"
 
@@ -1205,6 +1206,8 @@ void Xp01::sfx_play_id(std::uint16_t id)
 std::uint16_t Xp01::rnd_range(std::uint16_t lo, std::uint16_t hi)
 {
     const std::uint16_t cs = core::ghidra_seg(0x303D);
+    if (replay)
+        replay->on_rnd(lo, hi);
     core::GameRng r;
     r.seed(mem.u16(cs, 2) | static_cast<std::uint32_t>(mem.u16(cs, 4)) << 16);
     const std::uint16_t v = r.range(lo, hi);

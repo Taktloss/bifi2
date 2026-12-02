@@ -25,6 +25,8 @@
 
 namespace bifi::engine {
 
+class FrameReplay;
+
 using core::FarPtr;
 
 // fatal_exit of either program: the port stops with this exception (message = format string).
@@ -362,14 +364,20 @@ public:
         std::int16_t mx = 0, my = 0;  // mickeys since the last INT 33h/0Bh
         std::uint16_t buttons = 0;    // INT 33h/05h AX
     } mouse;
+    // Development aid: mouse values and frames from a recording of the original (framereplay.h).
+    FrameReplay* replay = nullptr;
     bool mouse_reset() { return mouse.present; }                          // INT 33h/00h
     std::pair<std::int16_t, std::int16_t> mouse_read_mickeys()            // INT 33h/0Bh
     {
+        if (replay)
+            return replay_mickeys();
         auto r = std::pair{mouse.mx, mouse.my};
         mouse.mx = mouse.my = 0;
         return r;
     }
-    std::uint16_t mouse_buttons() const { return mouse.buttons; }         // INT 33h/05h
+    std::uint16_t mouse_buttons() const { return replay ? replay_buttons() : mouse.buttons; } // INT 33h/05h
+    std::pair<std::int16_t, std::int16_t> replay_mickeys() const;
+    std::uint16_t replay_buttons() const;
 
     // XP01 offsets of module 2819 → this program (identity for XP01)
     std::uint16_t in_ds(std::uint16_t o) const

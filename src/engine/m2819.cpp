@@ -9,6 +9,7 @@
 // states and maps in the code segment (CS:0450…04C2, 06D0…0713).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/program.h"
+#include "engine/framereplay.h"
 
 namespace bifi::engine {
 
@@ -1843,6 +1844,12 @@ void Program::input_shutdown()
 // orig: XP01 2819:0D10 input_timer_slot(ticks) – timer slot 0 (50 Hz).
 void Program::input_timer_slot(std::uint16_t ticks)
 {
+    if (replay && !replay->slot_begin()) // frame comparison (framereplay.h)
+        return;
+    struct SlotEnd {
+        FrameReplay* r;
+        ~SlotEnd() { if (r) r->slot_end(); }
+    } slot_end{replay};
     ds.set16(in_ds(0x3B8), u16(ds.u16(in_ds(0x3B8)) + ticks));
     ds.set16(in_ds(0x466), u16(ds.u16(in_ds(0x466)) + ticks));
     std::uint16_t st = ds.u16(in_ds(0x3B6));

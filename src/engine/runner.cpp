@@ -15,6 +15,7 @@
 #include "core/dos.h"
 #include "core/dosmcb.h"
 #include "data/dosexe.h"
+#include "engine/framereplay.h"
 #include "engine/xp00.h"
 #include "engine/xp01.h"
 
@@ -769,6 +770,13 @@ void run_room_dev(core::Machine& m, core::Vfs& vfs, const RunOptions& opt)
     connect_platform(m, x, opt, 0x0486, debug, idle); // cursor DS:0486/0488
     x.lenient_unported = opt.lenient;
     x.on_unported = opt.on_unported;
+    // Development aid: frame-by-frame comparison with a recording of the original
+    // (tools/dbx/framelog.py, docs/TESTING.md).
+    std::unique_ptr<FrameReplay> replay;
+    if (const char* path = std::getenv("BIFI_FRAMELOG")) {
+        replay = std::make_unique<FrameReplay>(path);
+        x.replay = replay.get();
+    }
 
     if (opt.room <= 0) { // real start: options menu, then the main loop over the room table
         try {
