@@ -855,6 +855,7 @@ void Xp01::Anim::set_frame_dur(FarPtr a, std::uint8_t f, std::uint16_t d)
 void Xp01::Anim::set_frame_rnddur(FarPtr a, std::uint8_t f, std::uint16_t lo, std::uint16_t hi)
 {
     x.setb(a, 9, f);
+    x.dbg_ani = a; // frame comparison (BIFI_FRAMELOG_RNG): which ANI object draws
     const std::int16_t d = rnd_between(static_cast<std::int16_t>(lo), static_cast<std::int16_t>(hi));
     FarPtr spr = x.ptr(a, 0x70);
     x.setw(spr, 0x16, static_cast<std::uint16_t>(x.w(spr, 0x16) + d));
@@ -867,6 +868,7 @@ std::uint16_t Xp01::Anim::frame_duration(FarPtr a)
 {
     std::uint16_t si = 1, dx;
     const FarPtr fs = x.ptr(a, 0x6C);
+    x.dbg_ani = a; // frame comparison (BIFI_FRAMELOG_RNG): which ANI object draws
     switch (x.b(a, 8)) {
     case 0:
         dx = x.b(a, 0xE);
@@ -1122,6 +1124,8 @@ void Xp01::Anim::update_parts(FarPtr a)
 // otherwise it becomes the pending trigger sequence (priority +11 may shorten the wait).
 void Xp01::sprite_play_seq(FarPtr spr, std::uint16_t seq)
 {
+    if (replay)
+        replay->trace("sprite_play_seq", spr.off, spr.seg, seq);
     if (spr.null())
         return;
     const std::uint8_t m = b(spr, 0x12);
@@ -1148,6 +1152,8 @@ void Xp01::sprite_play_seq(FarPtr spr, std::uint16_t seq)
 // by ani_find_for_sprite) and 0Ah; returns the start result (pending: seq + 1).
 std::uint16_t Xp01::sprite_play_seq_any(FarPtr spr, std::uint16_t seq)
 {
+    if (replay)
+        replay->trace("sprite_play_seq_any", spr.off, spr.seg, seq);
     if (spr.null())
         return 0;
     const std::uint8_t m = b(spr, 0x12);
@@ -1207,7 +1213,8 @@ std::uint16_t Xp01::rnd_range(std::uint16_t lo, std::uint16_t hi)
 {
     const std::uint16_t cs = core::ghidra_seg(0x303D);
     if (replay)
-        replay->on_rnd(lo, hi);
+        replay->on_rnd(lo, hi, dbg_ani);
+    dbg_ani = {};
     core::GameRng r;
     r.seed(mem.u16(cs, 2) | static_cast<std::uint32_t>(mem.u16(cs, 4)) << 16);
     const std::uint16_t v = r.range(lo, hi);

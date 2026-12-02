@@ -532,6 +532,7 @@ public:
     std::int16_t walk_advance(FarPtr actor, std::int16_t dt);             // 12AF:0035
     void sfx_play_id(std::uint16_t id);                                   // 19B6:184D
     std::uint16_t rnd_range(std::uint16_t lo, std::uint16_t hi);          // 303D:0024
+    FarPtr dbg_ani{}; // development aid: ANI object of the next rnd_range (frame comparison)
     std::uint32_t rnd_seed(std::uint32_t s);                              // 303D:0006
 
     // ---- 1104: sound wrappers around the driver stubs 2975 ----

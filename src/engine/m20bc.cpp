@@ -1,6 +1,7 @@
 // Bi-Fi 2 source port – XP01 module 20BC: room 4 "Pforte" (docs/modules/rooms/room04.md).
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/xp01.h"
+#include "engine/framereplay.h"
 
 namespace bifi::engine {
 
@@ -245,6 +246,8 @@ void Xp01::room04_ani_event(std::uint16_t value)
 void Xp01::room04_dialog_event(std::uint16_t type, std::uint16_t a)
 {
     const auto dx = static_cast<std::int16_t>(a);
+    if (replay)
+        replay->trace("room04_dialog_event", type, a, 0);
     auto seq_a = [&](std::uint16_t seq) { sprite_play_seq(ds.ptr(0x2D90), seq); };
     auto seq_b = [&](std::uint16_t seq) { sprite_play_seq(ds.ptr(0x2D8C), seq); };
     // 2BD1 → sequence of B: tables 20BC:0589 (end) and 0575 (line start), same values

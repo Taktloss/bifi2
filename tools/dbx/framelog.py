@@ -12,12 +12,17 @@ PSMCFG4.DAT bei der Initialisierung ab.) Die Kopie OUT/c/PSMCFG4.DAT braucht der
 Benutzerordner, sie liegt in DGROUP (DS:1D00). Logpoints (LOGPOINT, tools/dbx/patches) schreiben nach OUT/frames.bin:
   Kennung 1    XP01 19B6:01E9 game_frame, Speicher DGROUP DS:0000…302F und der Zustand des
                Spiel-Zufallsgenerators 303D:0002 (4 Bytes, im Codesegment)
-  Kennung 2/3  nach INT 33h/0Bh bzw. 05h in der Eingabe-Zeitscheibe (2819:0D8D, 0D9C)
+  Kennung 2/3  nach INT 33h/0Bh bzw. 05h in input_tick (2819:0D8D, 0D9C) – in der
+               Zeitscheibe (Interrupt-Stapel) oder synchron aus cursor_show/cursor_unfreeze
+               (Programmstapel); SS unterscheidet beides
+  Kennung 9    Zeitscheibe 2819:0D22 nach dem Zählen: AX = Ticks, DS:03B6 (Bit 15 = Cursor
+               eingefroren, dann zählt sie nur DS:03B8/0466)
   Kennung 4    nach INT 33h/0Bh außerhalb (2819:0CAC, 159F), CX/DX = Mickeys
   Kennung 5    nach INT 33h/05h außerhalb (2819:15A6), AX = Knöpfe
   Kennung 7    Gleichlaufpunkt nach der Einblend-Zeitschleife des Optionsmenüs (1C5E:0699),
                Zustand 303D:0002 (die Zahl der Würfe dort hängt vom CPU-Tempo ab)
-  Kennung 6    (mit --rng) rnd_range 303D:0024, 8 Bytes ab SS:SP (Rücksprung, lo, hi)
+  Kennung 8    (mit --trace ADR) Aufruf an ADR, 10h Bytes ab SS:SP (Rücksprung, Argumente)
+  Kennung 6    (mit --rng) rnd_range 303D:0024, 30h Bytes ab SS:SP (Rücksprung, lo, hi, Aufrufer)
 Gespielt wird wie bei replay.py: Optionsmenü „Neues Spiel“, dann die Schrittliste bis zum
 N-ten `w` (Standard 3). Danach im Port nachspielen:
   BIFI_FRAMELOG=OUT/frames.bin bifi2 --engine --no-sound …   (siehe docs/TESTING.md)
@@ -52,6 +57,8 @@ def main():
                     help="beim N-ten Bild (ab 0) 1 MB Speicher nach OUT/snapN.bin (mehrfach)")
     ap.add_argument("--rng", action="store_true",
                     help="auch jeden rnd_range-Aufruf (303D:0024) mit Rücksprung und Grenzen")
+    ap.add_argument("--trace", action="append", default=[], metavar="SSSS:OOOO",
+                    help="Kennung 8 an dieser Ghidra-Adresse (mehrfach): 10h Bytes ab SS:SP")
     ap.add_argument("--sound", action="store_true", help="PSMCFG4.DAT unverändert lassen")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -81,12 +88,16 @@ def main():
         for n in a.snap:
             d.request("LOGPOINT", "SNAP 1 %d %s" % (n, os.path.join(out, "snap%d.bin" % n)))
         d.request("LOGPOINT", "ADD %x 699 7 %x:2:4" % (real(0x1C5E), real(0x303D)))
+        for t in a.trace:
+            seg, off = (int(v, 16) for v in t.split(":"))
+            d.request("LOGPOINT", "ADD %x %x 8 SS:10" % (real(seg), off))
         if a.rng:
-            d.request("LOGPOINT", "ADD %x 24 6 SS:8" % real(0x303D))
+            d.request("LOGPOINT", "ADD %x 24 6 SS:30" % real(0x303D))
         d.request("LOGPOINT", "ADD %x 0 0" % real(0x1000))  # Einsprung XP01: scharf schalten
         d.request("LOGPOINT", "ADD %x 1e9 1 %x:0:3030 %x:2:4" % (real(0x19B6), dg, real(0x303D)))
         for off, tag in ((0x0D8D, 2), (0x0D9C, 3), (0x0CAC, 4), (0x159F, 4), (0x15A6, 5)):
             d.request("LOGPOINT", "ADD %x %x %d" % (s2819, off, tag))
+        d.request("LOGPOINT", "ADD %x d22 9 %x:3b6:2" % (s2819, dg))
         # über eine Stapeldatei wie BIFI.BAT: dann PSP 0814h wie im Port (direkt: 0812h)
         with open(os.path.join(game, "FL.BAT"), "w") as f:
             f.write("@echo off\r\nxp01.exe\r\n")

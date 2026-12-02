@@ -16,12 +16,14 @@ namespace {
 
 constexpr std::uint16_t kCounterBlock = 0x1CE8, kCounterBytes = 0x18; // 12 words, timer.md
 
+bool rng_listing() { return std::getenv("BIFI_FRAMELOG_RNG") != nullptr; }
+
 } // namespace
 
 FrameReplay::FrameReplay(const std::string& path)
-    : in_(path, std::ios::binary), slot_in_(path, std::ios::binary)
+    : in_(path, std::ios::binary), slot_in_(path, std::ios::binary), look_in_(path, std::ios::binary)
 {
-    if (!in_ || !slot_in_)
+    if (!in_ || !slot_in_ || !look_in_)
         throw std::runtime_error("Bildaufzeichnung fehlt: " + path);
 }
 
@@ -29,74 +31,112 @@ FrameReplay::~FrameReplay()
 {
     std::fprintf(stderr, "Bildvergleich: %ld Datensätze, %ld Bilder, davon %ld verglichen "
                          "(übrige mit Maus-Zeitscheibe), %ld mit Unterschieden (%ld Bytes); Mausaufrufe "
-                         "nur im Original %ld, nur im Port %ld\n",
-                 recs_, frames_, compared_, frames_diff_, bytes_diff_, skipped_, extra_);
+                         "nur im Original %ld, nur im Port %ld; Zeitscheibe bei eingefrorenem Cursor in "
+                         "%ld Bildern nachgebildet\n",
+                 recs_, frames_, compared_, frames_diff_, bytes_diff_, skipped_, extra_, frozen_frames_);
 }
 
-bool FrameReplay::read(std::ifstream& in, std::uint32_t& tag, std::uint64_t& count, std::uint16_t* regs,
-                       std::vector<std::uint8_t>* data)
+std::size_t FrameReplay::data_size(std::uint32_t tag)
+{
+    switch (tag) {
+    case 1: return kFrameData;
+    case 6: return 0x30;
+    case 7: return 4;
+    case 8: return 0x10;
+    case 9: return 2;
+    default: return 0;
+    }
+}
+
+bool FrameReplay::read(std::ifstream& in, Rec& r, bool with_data)
 {
     std::uint8_t h[40];
     if (!in.read(reinterpret_cast<char*>(h), sizeof h))
         return false;
-    tag = static_cast<std::uint32_t>(h[0] | h[1] << 8 | h[2] << 16 | h[3] << 24);
-    count = 0;
+    r.tag = static_cast<std::uint32_t>(h[0] | h[1] << 8 | h[2] << 16 | h[3] << 24);
+    r.count = 0;
     for (int i = 7; i >= 0; --i)
-        count = count << 8 | h[4 + i];
+        r.count = r.count << 8 | h[4 + i];
     for (int i = 0; i < 14; ++i)
-        regs[i] = static_cast<std::uint16_t>(h[12 + 2 * i] | h[13 + 2 * i] << 8);
-    if (tag < 1 || tag > 7)
-        throw std::runtime_error("Bildaufzeichnung: unbekannte Kennung " + std::to_string(tag));
-    if (tag == 1) {
-        if (!data)
-            return static_cast<bool>(in.seekg(kFrameData, std::ios::cur));
-        data->resize(kFrameData);
-        return static_cast<bool>(in.read(reinterpret_cast<char*>(data->data()), kFrameData));
+        r.regs[i] = static_cast<std::uint16_t>(h[12 + 2 * i] | h[13 + 2 * i] << 8);
+    if (r.tag < 1 || r.tag > 9)
+        throw std::runtime_error("Bildaufzeichnung: unbekannte Kennung " + std::to_string(r.tag));
+    const std::size_t n = data_size(r.tag);
+    if (r.tag == 1 && !with_data) {
+        r.data.clear();
+        return static_cast<bool>(in.seekg(static_cast<std::streamoff>(n), std::ios::cur));
     }
-    if (tag == 7) {
-        std::uint8_t d[4];
-        if (!in.read(reinterpret_cast<char*>(d), sizeof d))
-            return false;
-        if (data == &data_)
-            std::copy(d, d + 4, rng_);
+    r.data.resize(n);
+    return n == 0 || static_cast<bool>(in.read(reinterpret_cast<char*>(r.data.data()), static_cast<std::streamsize>(n)));
+}
+
+bool FrameReplay::from_slot(const Rec& r, bool& in_run)
+{
+    if (r.tag == 9) {
+        in_run = !(r.data[1] & 0x80); // frozen: the slot only counts
+        return false;
     }
-    if (tag == 6) {
-        std::uint8_t d[8];
-        if (!in.read(reinterpret_cast<char*>(d), sizeof d))
-            return false;
-        if (data == &data_ && std::getenv("BIFI_FRAMELOG_RNG"))
-            std::fprintf(stderr, "RNG Bild %ld Original %04X:%04X (%u, %u)\n", frames_, d[2] | d[3] << 8,
-                         d[0] | d[1] << 8, d[4] | d[5] << 8, d[6] | d[7] << 8);
+    if (r.tag != 2 && r.tag != 3)
+        return false;
+    const bool slot = in_run;
+    if (r.tag == 3)
+        in_run = false;
+    return slot;
+}
+
+void FrameReplay::print(const Rec& r) const
+{
+    if (!rng_listing())
+        return;
+    const auto& d = r.data;
+    auto w = [&d](int o) { return static_cast<unsigned>(d[static_cast<std::size_t>(o)] | d[static_cast<std::size_t>(o) + 1] << 8); };
+    if (r.tag == 6) {
+        // rnd_between (near, 181E) called from ani_frame_duration (16AE): its return 16F1… at
+        // +0Ch, the caller's object a at +18h (far); other callers: other layouts
+        std::fprintf(stderr, "RNG Bild %ld Original %04X:%04X (%u, %u) [%04X] a=%04X:%04X\n", frames_, w(2), w(0),
+                     w(4), w(6), w(12), w(26), w(24));
+    } else if (r.tag == 8) {
+        std::fprintf(stderr, "TRACE Bild %ld Original bei %04X:%04X von %04X:%04X: %04X %04X %04X %04X\n", frames_,
+                     r.regs[0], r.regs[1], w(2), w(0), w(4), w(6), w(8), w(10));
     }
-    return true;
 }
 
 bool FrameReplay::next(std::uint32_t tag)
 {
     for (;;) {
         if (!have_) {
-            if (!read(in_, tag_, count_, regs_, &data_))
+            if (!read(in_, cur_, true))
                 throw FatalExit(""); // end of the recording: XP01 ends normally
             ++recs_;
             have_ = true;
         }
-        if (tag_ == 6) {
+        std::uint32_t t = cur_.tag;
+        if (t == 6 || t == 8) {
+            print(cur_);
             have_ = false;
             continue;
         }
-        if (tag_ == 2 || tag_ == 3) {
-            slot_ran_ = true;
+        const bool slot = from_slot(cur_, main_run_);
+        if (t == 9) { // frozen ticks: taken by look_ahead
             have_ = false;
             continue;
         }
-        if (tag_ == tag) {
+        if (t == 2 || t == 3) {
+            if (slot) {
+                slot_ran_ = true;
+                have_ = false;
+                continue;
+            }
+            t += 2; // synchronous input_tick: values like input_reset
+        }
+        if (t == tag) {
             have_ = false;
             return true;
         }
         if (tag == 1 || tag == 7) { // the original made a synchronous call more
             if (skipped_++ < 20)
                 std::fprintf(stderr, "Bildvergleich: Bild %ld: Original bei %04X:%04X (Kennung %u), Port nicht\n",
-                             frames_, regs_[0], regs_[1], tag_);
+                             frames_, cur_.regs[0], cur_.regs[1], cur_.tag);
             have_ = false;
             continue;
         }
@@ -106,42 +146,76 @@ bool FrameReplay::next(std::uint32_t tag)
     }
 }
 
+// From the current frame record to the next: ticks of slot runs while the cursor was frozen,
+// minus what is still unconsumed in DS:03B8 at the next frame (catching up happens later).
+void FrameReplay::look_ahead()
+{
+    std::uint32_t ticks = 0;
+    while (!look_eof_) {
+        if (!look_have_) {
+            if (!read(look_in_, look_, true)) {
+                look_eof_ = true;
+                break;
+            }
+            look_have_ = true;
+        }
+        if (look_.count <= frame_count_) {
+            look_have_ = false;
+            continue;
+        }
+        if (look_.tag == 1) {
+            const std::uint16_t pending = static_cast<std::uint16_t>(look_.data[0x3B8] | look_.data[0x3B9] << 8);
+            ticks -= std::min<std::uint32_t>(ticks, pending);
+            break; // stays pending for the next frame
+        }
+        if (look_.tag == 9 && (look_.data[1] & 0x80))
+            ticks += look_.regs[2];
+        look_have_ = false;
+    }
+    frozen_ = static_cast<std::uint16_t>(ticks);
+}
+
+void FrameReplay::frozen_ticks(Program& x)
+{
+    if (!frozen_)
+        return;
+    ++frozen_frames_;
+    x.ds.set16(0x3B8, static_cast<std::uint16_t>(x.ds.u16(0x3B8) + frozen_));
+    x.ds.set16(0x466, static_cast<std::uint16_t>(x.ds.u16(0x466) + frozen_));
+    frozen_ = 0;
+}
+
 void FrameReplay::on_frame(Program& x)
 {
     next(1);
     snapshot(x);
-    frame_count_ = count_;
+    frame_count_ = cur_.count;
     frame_since_slot_ = true;
+    const std::vector<std::uint8_t>& orig = cur_.data;
     const bool compare = frames_ > 0 && !slot_ran_;
     slot_ran_ = false;
     if (compare) {
         ++compared_;
         int n = 0;
         std::string list;
+        auto diff = [&](const char* fmt, unsigned at, std::uint8_t o, std::uint8_t p) {
+            if (n++ < 24) {
+                char e[32];
+                std::snprintf(e, sizeof e, fmt, at, o, p);
+                list += e;
+            }
+        };
         for (std::uint16_t o = 0; o < kDgroupSize; ++o) {
             if (o >= kCounterBlock && o < kCounterBlock + kCounterBytes)
                 continue;
-            const std::uint8_t p = x.ds.u8(o);
-            if (p == data_[o])
-                continue;
-            if (n < 24) {
-                char e[24];
-                std::snprintf(e, sizeof e, " %04X:%02X/%02X", o, data_[o], p);
-                list += e;
-            }
-            ++n;
+            if (x.ds.u8(o) != orig[o])
+                diff(" %04X:%02X/%02X", o, orig[o], x.ds.u8(o));
         }
         const std::uint16_t rng = core::ghidra_seg(0x303D);
         for (std::uint16_t i = 0; i < 4; ++i) {
             const std::uint8_t p = x.mem.u8(rng, static_cast<std::uint16_t>(2 + i));
-            if (p == data_[kDgroupSize + i])
-                continue;
-            if (n < 24) {
-                char e[32];
-                std::snprintf(e, sizeof e, " RNG+%u:%02X/%02X", i, data_[kDgroupSize + i], p);
-                list += e;
-            }
-            ++n;
+            if (p != orig[kDgroupSize + i])
+                diff(" RNG+%u:%02X/%02X", i, orig[kDgroupSize + i], p);
         }
         if (n) {
             ++frames_diff_;
@@ -152,9 +226,10 @@ void FrameReplay::on_frame(Program& x)
     }
     ++frames_;
     for (std::uint16_t o = 0; o < kDgroupSize; ++o)
-        x.ds.set8(o, data_[o]);
+        x.ds.set8(o, orig[o]);
     for (std::uint16_t i = 0; i < 4; ++i)
-        x.mem.set8(core::ghidra_seg(0x303D), static_cast<std::uint16_t>(2 + i), data_[kDgroupSize + i]);
+        x.mem.set8(core::ghidra_seg(0x303D), static_cast<std::uint16_t>(2 + i), orig[kDgroupSize + i]);
+    look_ahead();
 }
 
 // BIFI_FRAMELOG_SNAP=N:datei[,N:datei…] – 1 MB DOS memory at the entry of frame N (before the
@@ -164,7 +239,7 @@ void FrameReplay::snapshot(Program& x)
     const char* env = std::getenv("BIFI_FRAMELOG_SNAP");
     if (!env)
         return;
-    std::string list = env;
+    const std::string list = env;
     for (std::size_t p = 0; p < list.size();) {
         std::size_t e = list.find(',', p);
         if (e == std::string::npos)
@@ -186,13 +261,19 @@ void FrameReplay::sync_rng(Program& x)
     if (!next(7))
         return;
     for (std::uint16_t i = 0; i < 4; ++i)
-        x.mem.set8(core::ghidra_seg(0x303D), static_cast<std::uint16_t>(2 + i), rng_[i]);
+        x.mem.set8(core::ghidra_seg(0x303D), static_cast<std::uint16_t>(2 + i), cur_.data[i]);
 }
 
-void FrameReplay::on_rnd(std::uint16_t lo, std::uint16_t hi)
+void FrameReplay::trace(const char* what, std::uint16_t a0, std::uint16_t a1, std::uint16_t a2)
 {
-    if (std::getenv("BIFI_FRAMELOG_RNG"))
-        std::fprintf(stderr, "RNG Bild %ld Port (%u, %u)\n", frames_, lo, hi);
+    if (rng_listing())
+        std::fprintf(stderr, "TRACE Bild %ld Port %s: %04X %04X %04X\n", frames_, what, a0, a1, a2);
+}
+
+void FrameReplay::on_rnd(std::uint16_t lo, std::uint16_t hi, core::FarPtr ani)
+{
+    if (rng_listing())
+        std::fprintf(stderr, "RNG Bild %ld Port (%u, %u) a=%04X:%04X\n", frames_, lo, hi, ani.seg, ani.off);
 }
 
 bool FrameReplay::slot_begin()
@@ -206,26 +287,26 @@ bool FrameReplay::slot_begin()
     return true;
 }
 
-// Next slot pair (tag 2, then 3) after the last frame record taken by the main position.
+// Next input_tick pair (tag 2, then 3) after the last frame record taken by the main position.
 void FrameReplay::slot_load()
 {
     slot_loaded_ = true;
     slot_mx_ = slot_my_ = 0;
-    std::uint32_t tag;
-    std::uint64_t count;
-    std::uint16_t regs[14];
+    Rec r;
     while (!slot_eof_) {
-        if (!read(slot_in_, tag, count, regs, nullptr)) {
+        if (!read(slot_in_, r, false)) {
             slot_eof_ = true;
             break;
         }
-        if (count <= frame_count_ && frame_count_ != 0)
+        // all input_tick values (slot runs and the synchronous catching up after a frozen
+        // slot run): in loops without game_frame the port's slot is the only tick source
+        if (r.count <= frame_count_ && frame_count_ != 0)
             continue;
-        if (tag == 2) {
-            slot_mx_ = static_cast<std::int16_t>(regs[4]);
-            slot_my_ = static_cast<std::int16_t>(regs[5]);
-        } else if (tag == 3) {
-            slot_btn_ = regs[2];
+        if (r.tag == 2) {
+            slot_mx_ = static_cast<std::int16_t>(r.regs[4]);
+            slot_my_ = static_cast<std::int16_t>(r.regs[5]);
+        } else if (r.tag == 3) {
+            slot_btn_ = r.regs[2];
             return;
         }
     }
@@ -239,7 +320,7 @@ std::pair<std::int16_t, std::int16_t> FrameReplay::mickeys()
     }
     if (!next(4))
         return {0, 0};
-    return {static_cast<std::int16_t>(regs_[4]), static_cast<std::int16_t>(regs_[5])};
+    return {static_cast<std::int16_t>(cur_.regs[4]), static_cast<std::int16_t>(cur_.regs[5])};
 }
 
 std::uint16_t FrameReplay::buttons()
@@ -249,7 +330,7 @@ std::uint16_t FrameReplay::buttons()
             slot_load();
         return slot_btn_;
     }
-    return next(5) ? regs_[2] : 0;
+    return next(5) ? cur_.regs[2] : 0;
 }
 
 std::pair<std::int16_t, std::int16_t> Program::replay_mickeys() const { return replay->mickeys(); }

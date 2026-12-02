@@ -1689,6 +1689,8 @@ std::uint16_t Program::cursor_show()
     Input in(*this);
     std::uint16_t ax = ds.u16(in_ds(0x3B6));
     if (ax & 0x8000) {
+        if (replay) // frame comparison: slot runs of the original while frozen (framereplay.h)
+            replay->frozen_ticks(*this);
         std::uint16_t bx = ds.u16(in_ds(0x3B8));
         if (bx) {
             bx = u16(bx << 1);
@@ -1758,6 +1760,8 @@ std::uint16_t Program::cursor_unfreeze()
     Input in(*this);
     std::uint16_t ax = ds.u16(in_ds(0x3B6));
     if (ax & 0x8000) {
+        if (replay) // frame comparison: slot runs of the original while frozen (framereplay.h)
+            replay->frozen_ticks(*this);
         std::uint16_t bx = ds.u16(in_ds(0x3B8));
         if (bx) {
             if (!(s16(bx) < s16(ds.u16(in_ds(0x464)))))
