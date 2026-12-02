@@ -225,7 +225,7 @@ spielt die Aufzeichnung nach und vergleicht bei jedem `game_frame` (XP01 `19B6:0
 Zustand mit dem des Originals.
 
 **Aufzeichnen:** `tools/dbx/framelog.py --game re/private/run/c --out re/private/obs/NAME
-[--limit N] [--rng] [--snap N …]`. XP01 startet über eine Stapeldatei (PSP 0814h wie im Port,
+[--limit N] [--rng] [--trace SSSS:OOOO …] [--snap N …]`. XP01 startet über eine Stapeldatei (PSP 0814h wie im Port,
 direkt gestartet wäre es 0812h), Karte SB16, in der Kopie von `PSMCFG4.DAT` Musik und Digitalton
 aus (ohne Karte bricht das Original mit dieser Datei ab: „PSM-Fehler … DMA-SAMPLES“),
 `cycles=fixed 3000` (bei 20000 rechnet das Original rund 1000 Bilder/s, die Datei würde
@@ -240,6 +240,8 @@ anzuhalten, `OUT/frames.bin`:
 | 4/5 | `2819:0CAC`, `159F` / `15A6` (dieselben Aufrufe außerhalb: `input_init`, `input_reset`) | Register (CX/DX bzw. AX) |
 | 6 | `303D:0024` rnd_range (nur mit `--rng`) | 8 Byte ab SS:SP: Rücksprung, lo, hi |
 | 7 | `1C5E:0699`, Ende der Einblend-Schleife des Optionsmenüs | RNG-Zustand |
+| 8 | `--trace`-Adressen (Ghidra-Adresse) | 10h Byte ab SS:SP |
+| 9 | `2819:0D22` Zeitscheibe nach ihren Zählern | AX = Ticks, `DS:03B6` (Bit 15 = Cursor eingefroren) |
 
 **Nachspielen:** `BIFI_FRAMELOG=OUT/frames.bin bifi2 --engine --shot x.bmp --frame end`, mit
 `OUT/c/PSMCFG4.DAT` im (leeren) Benutzerordner, ohne Spielstand (`src/engine/framereplay.h`).
@@ -248,31 +250,45 @@ anzuhalten, `OUT/frames.bin`:
   übernimmt dann beides. So zeigt jeder Unterschied das Bild, in dem er entsteht.
 - Die Eingabe-Zeitscheibe (50 Hz, im Original im Timer-Interrupt) läuft im Port nach einem
   `game_frame` nicht; ihre Wirkung kommt mit dem nächsten DGROUP. Bilder, in denen sie im
-  Original lief (Kennung 2/3 davor), werden übernommen, aber nicht verglichen. In Schleifen
-  ohne `game_frame` (Optionsmenü) läuft sie und bekommt die aufgezeichneten Mauswerte.
+  Original die Maus las (Kennung 2/3 eines Zeitscheibenlaufs), werden übernommen, aber nicht
+  verglichen. In Schleifen ohne `game_frame` (Optionsmenü) läuft sie und bekommt die
+  aufgezeichneten Mauswerte. Ob ein Paar 2/3 zur Zeitscheibe gehört, zeigt Kennung 9: ein Lauf
+  bei nicht eingefrorenem Cursor beginnt mit 9, ein synchroner Aufruf von `input_tick` (aus
+  `cursor_show`/`cursor_unfreeze`) läuft nicht über `2819:0D22`. Der Stapel taugt dafür nicht
+  (im Optionsmenü läuft die Zeitscheibe auf dem Programmstapel, später auf dem Rückrufstapel).
+- Zeitscheibe bei eingefrorenem Cursor (Kennung 9 mit `DS:03B6` Bit 15): Sie zählt nur
+  `DS:03B8`/`0466` hoch. Das nächste `cursor_show`/`cursor_unfreeze` holt nach (`input_tick`,
+  `input_reset`, also auch die Maustaste), wenn genug Ticks aufgelaufen sind. So kommt etwa der
+  Klick auf eine Dialogzeile an. Der Port sieht bis zum nächsten Bild-Datensatz voraus, summiert
+  diese Ticks und zählt sie beim ersten `cursor_show`/`cursor_unfreeze` des Bildes dazu
+  (`FrameReplay::frozen_ticks`). UNVERIFIED: dass der Interrupt immer vor diesem ersten Aufruf
+  liegt; ein Bild (s. u.) deutet auf eine Ausnahme.
 - Synchrone Mausaufrufe (4/5) bekommen die Werte des Originals der Reihe nach. Wie oft sie vor
   einem Bild vorkommen, hängt vom Zeitverhalten ab; überzählige werden übersprungen bzw. mit 0
   beantwortet und gezählt.
 - Kennung 7: Die Einblend-Schleife würfelt, bis 1 s vergangen ist (Original bei 3000 Zyklen
   rund 30 000-mal, Port rund 500-mal). Dort übernimmt der Port den RNG-Zustand.
-- `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet),
+- `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet,
+  mit dem ANI-Objekt bei Animationsdauern) und die Aufrufe der `--trace`-Adressen; der Port
+  meldet dazu `sprite_play_seq`, `sprite_play_seq_any` und `room04_dialog_event` (`20BC:030C`),
   `BIFI_FRAMELOG_SNAP=N:datei,…` schreibt wie `--snap N` 1 MB Speicher am Anfang von Bild N.
 
 **Ergebnis (2026-12-02, Optionsmenü → neues Spiel → Raum 1 → Raum 4 bis zum zweiten
-Dialogmenü, `--limit 2`, rund 20 400 Bilder):** 13 640 Bilder verglichen, **DGROUP und
-RNG-Zustand bis Bild 20 065 in allen gleich**. Danach:
-- Bild 19 762: `DS:03B8`/`0466` (Zähler der Zeitscheibe) – im Original lief die Zeitscheibe
-  bei eingefrorenem Cursor (`DS:03B6` Bit 15), zählte nur hoch und las die Maus nicht (daher
-  keine Kennung 2/3, das Bild wurde verglichen). Folge: ein zusätzliches `input_reset` im Port.
-  Interrupt-Zeitverhalten, keine Abweichung der Logik.
-- Ab Bild 20 066 würfelt eine Animation (`13F7:183C rnd_between`) im Original einmal mehr; danach
-  laufen die Animationen in Raum 4 auseinander (5 Bilder mit anderem RNG-Zustand). Speicher
-  außerhalb DGROUP war bis dahin gleich bis auf Interrupt-Stapel, Bildpuffer und
-  Cursor-Hintergrund (Abbilder alle 40 Bilder); die Maus stand still. UNVERIFIED: Ursache;
-  vermutlich Zustand, der im Original mitten im Bild vom Interrupt geändert wird.
+Dialogmenü, `--limit 2`, 20 784 Bilder):** 14 033 Bilder verglichen, davon **eins mit
+Unterschieden**; RNG-Würfe in allen 1519 Bildern mit Würfen gleich; `sprite_play_seq` (103
+Aufrufe) und Raum-4-Dialogereignisse (19) in Werten und Bildnummern gleich.
+- Bild 18 857: `DS:0396`/`0397` FF/00, `0458` 00/04, `0464` 14/13, `0466` 00/01
+  (Original/Port): Im Original lief hier ein `input_reset`, im Port nicht. UNVERIFIED: Ursache;
+  vermutlich liegt der Interrupt der eingefrorenen Zeitscheibe im Original nach dem ersten
+  `cursor_show` des Bildes (Nachbildung s. o. setzt ihn davor). Keine Folgen in späteren Bildern.
+- Die frühere Animationsabweichung in Raum 4 (ab Bild ≈ 20 066, ein zusätzlicher Wurf
+  `13F7:183C` im Original) war ein Fehler des Nachspielens, nicht des Ports: Der Klick auf die
+  Dialogzeile kam im Original über das Nachholen nach einer eingefrorenen Zeitscheibe
+  (synchrones `input_tick`/`input_reset` liest Taste 1 in Bild 19 891). Ohne diese Ticks bekam
+  der Port den Klick nicht, die Dialogereignisse (8,0), (9,0), (1,0) und
+  `sprite_play_seq(6EA5:0009, 5)` fehlten, die Animation lief anders. Belegt mit Kennung 8/9
+  (Rückrufstapel SS 3236, Programmstapel 3031); behoben mit `frozen_ticks`.
 - Vor der RNG-Übernahme (Kennung 7) liefen die Animationen von Anfang an phasenverschoben:
-  Der Raumaufbau würfelt Animationsdauern mit dem schon verschiedenen Zustand. In den ersten
-  beiden Aufzeichnungen ohne RNG-Abgleich gab es nur Folgeunterschiede daraus (Dialog-Slot 0
-  `DS:1E2E`/`1E32` fortgesetzt durch Ereignis 6 über `19B6:1A75`, Ereigniswert `DS:1F3C`).
+  Der Raumaufbau würfelt Animationsdauern mit dem schon verschiedenen Zustand.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

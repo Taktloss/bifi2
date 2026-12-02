@@ -380,8 +380,9 @@
    DOSBox-X-Patch um `LOGPOINT` erweitert (Datensätze ohne Anhalten, Scharfschalten, Speicher-
    abbilder), `tools/dbx/framelog.py` zeichnet je `game_frame` DGROUP und RNG-Zustand samt
    Mausaufrufen auf, der Port spielt nach (`BIFI_FRAMELOG`, `src/engine/framereplay.*`).
-   Ergebnis über rund 20 000 Bilder (Optionsmenü, Raum 1, Raum 4): bis Bild 20 065 in allen
-   13 600 verglichenen Bildern gleich; Rest Interrupt-Zeitverhalten und eine Animations-
-   abweichung in Raum 4 mit unbelegter Ursache (UNVERIFIED, nächster Schritt: Zustand der
-   Raum-4-Animationen im Original verfolgen). Längere Strecken sind möglich (`--limit N`),
-   brauchen aber ≈ 250 MB je 20 000 Bilder.
+   Ergebnis über 20 784 Bilder (Optionsmenü, Raum 1, Raum 4): von 14 033 verglichenen Bildern
+   eins mit Unterschied (Bild 18 857, ein `input_reset` im Original mehr, UNVERIFIED: Lage des
+   Interrupts); Würfe, Sequenzstarts und Dialogereignisse gleich. Die vorher vermutete
+   Animationsabweichung in Raum 4 war ein Nachspielfehler: Klicks kommen im Original auch über
+   das Nachholen eingefrorener Zeitscheiben (`cursor_show`), jetzt nachgebildet (Kennung 9).
+   Längere Strecken sind möglich (`--limit N`), brauchen aber ≈ 250 MB je 20 000 Bilder.
