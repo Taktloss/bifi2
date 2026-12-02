@@ -1,5 +1,144 @@
+diff --git a/src/debug/debug.cpp b/src/debug/debug.cpp
+index 36c909c..c768887 100644
+--- a/src/debug/debug.cpp
++++ b/src/debug/debug.cpp
+@@ -22,9 +22,11 @@
+ #include <cctype>
+ #include <cstdint>
+ #include <cstring>
++#include <strings.h>
+ #include <ios>
+ #include <list>
+ #include <vector>
++#include <map>
+ #include <fstream>
+ #include <iomanip>
+ #include <string>
+@@ -6662,7 +6664,122 @@ void DEBUG_HeavyWriteLogInstruction(void) {
+ 	DEBUG_ShowMsg("DEBUG: Done.\n");
+ }
+ 
++// ---- Lokale Erweiterung (Bi-Fi-2-Analyse): Logpoints ----
++// Bei Erreichen einer linearen Adresse einen Datensatz in eine Datei schreiben, ohne anzuhalten:
++// u32 Kennung, u64 Zähler, 14 × u16 Register (CS IP AX BX CX DX SI DI BP SP DS ES SS FL),
++// danach die Bytes der Speicherbereiche des Logpoints. Kennung 0 schreibt nichts, sondern
++// schaltet scharf: Gibt es einen solchen Logpoint, schreiben die anderen erst nach ihm.
++struct McpLogpoint { uint32_t lin; uint32_t tag; std::vector<std::pair<uint32_t, uint32_t> > regions; };
++static std::vector<McpLogpoint> mcp_logpoints;
++static FILE* mcp_logfile = NULL;
++static uint64_t mcp_logcount = 0;
++static bool mcp_armed = true;
++// LOGPOINT SNAP tag n path: beim n-ten Treffer (ab 0) eines Logpoints mit dieser Kennung
++// 1 MB Speicher ab 0 in die Datei.
++struct McpSnap { uint32_t tag; uint64_t n; std::string path; };
++static std::vector<McpSnap> mcp_snaps;
++static std::map<uint32_t, uint64_t> mcp_hits;
++
++std::string DEBUG_MCP_Logpoint(const std::string& payload)
++{
++	char op[16] = {0};
++	int n = 0;
++	if (sscanf(payload.c_str(), "%15s %n", op, &n) < 1) return "usage: LOGPOINT FILE path | ADD seg off tag [seg:off:len | SS:len ...] | SNAP tag n path | CLEAR | COUNT";
++	const char* rest = payload.c_str() + n;
++	if (!strcasecmp(op, "FILE")) {
++		if (mcp_logfile) fclose(mcp_logfile);
++		mcp_logfile = fopen(rest, "wb");
++		mcp_logcount = 0;
++		mcp_hits.clear();
++		mcp_armed = true;
++		for (size_t i = 0; i < mcp_logpoints.size(); i++)
++			if (mcp_logpoints[i].tag == 0) mcp_armed = false;
++		return mcp_logfile ? "" : "cannot open file";
++	}
++	if (!strcasecmp(op, "SNAP")) {
++		unsigned tag = 0;
++		unsigned long long nn = 0;
++		int m = 0;
++		if (sscanf(rest, "%x %llu %n", &tag, &nn, &m) < 2 || !rest[m]) return "usage: LOGPOINT SNAP tag n path";
++		McpSnap sn; sn.tag = tag; sn.n = nn; sn.path = rest + m;
++		mcp_snaps.push_back(sn);
++		return "";
++	}
++	if (!strcasecmp(op, "CLEAR")) {
++		mcp_logpoints.clear();
++		mcp_snaps.clear();
++		mcp_hits.clear();
++		if (mcp_logfile) fclose(mcp_logfile);
++		mcp_logfile = NULL;
++		return "";
++	}
++	if (!strcasecmp(op, "COUNT")) {
++		char buf[32];
++		snprintf(buf, sizeof(buf), "%llu", (unsigned long long)mcp_logcount);
++		return buf;
++	}
++	if (!strcasecmp(op, "ADD")) {
++		unsigned seg = 0, off = 0, tag = 0;
++		int m = 0;
++		if (sscanf(rest, "%x %x %x %n", &seg, &off, &tag, &m) < 3) return "usage: LOGPOINT ADD seg off tag [seg:off:len ...]";
++		McpLogpoint lp;
++		lp.lin = ((uint32_t)seg << 4) + off;
++		lp.tag = tag;
++		rest += m;
++		unsigned rs = 0, ro = 0, rl = 0;
++		for (;;) {
++			if (sscanf(rest, "SS:%x %n", &rl, &m) >= 1) // rl Bytes ab SS:SP
++				lp.regions.push_back(std::make_pair(0xFFFFFFFFu, (uint32_t)rl));
++			else if (sscanf(rest, "%x:%x:%x %n", &rs, &ro, &rl, &m) >= 3)
++				lp.regions.push_back(std::make_pair(((uint32_t)rs << 4) + ro, (uint32_t)rl));
++			else
++				break;
++			rest += m;
++		}
++		if (tag == 0) mcp_armed = false;
++		mcp_logpoints.push_back(lp);
++		return "";
++	}
++	return "unknown LOGPOINT operation";
++}
++
++static void DEBUG_MCP_LogpointCheck(void)
++{
++	if (!mcp_logfile) return;
++	const uint32_t lin = SegPhys(cs) + reg_eip;
++	for (size_t i = 0; i < mcp_logpoints.size(); i++) {
++		const McpLogpoint& lp = mcp_logpoints[i];
++		if (lp.lin != lin) continue;
++		if (lp.tag == 0) { mcp_armed = true; continue; }
++		if (!mcp_armed) continue;
++		const uint16_t regs[14] = {
++			(uint16_t)SegValue(cs), (uint16_t)reg_ip, (uint16_t)reg_ax, (uint16_t)reg_bx,
++			(uint16_t)reg_cx, (uint16_t)reg_dx, (uint16_t)reg_si, (uint16_t)reg_di,
++			(uint16_t)reg_bp, (uint16_t)reg_sp, (uint16_t)SegValue(ds), (uint16_t)SegValue(es),
++			(uint16_t)SegValue(ss), (uint16_t)reg_flags };
++		fwrite(&lp.tag, 4, 1, mcp_logfile);
++		fwrite(&mcp_logcount, 8, 1, mcp_logfile);
++		fwrite(regs, 2, 14, mcp_logfile);
++		for (size_t r = 0; r < lp.regions.size(); r++)
++			for (uint32_t k = 0; k < lp.regions[r].second; k++) {
++				const uint32_t a = lp.regions[r].first == 0xFFFFFFFFu
++					? SegPhys(ss) + ((reg_sp + k) & 0xFFFF) : lp.regions[r].first + k;
++				fputc(mem_readb(a), mcp_logfile);
++			}
++		mcp_logcount++;
++		const uint64_t hit = mcp_hits[lp.tag]++;
++		for (size_t k = 0; k < mcp_snaps.size(); k++) {
++			if (mcp_snaps[k].tag != lp.tag || mcp_snaps[k].n != hit) continue;
++			if (FILE* f = fopen(mcp_snaps[k].path.c_str(), "wb")) {
++				for (uint32_t a = 0; a < 0x100000; a++) fputc(mem_readb(a), f);
++				fclose(f);
++			}
++		}
++	}
++}
++
+ bool DEBUG_HeavyIsBreakpoint(void) {
++	DEBUG_MCP_LogpointCheck();
+ #if defined(C_DOSBOX_AGENT)
+ 	const bool agent_trace_was_active = agent_trace_active;
+     if (agent_trace_active) {
 diff --git a/src/debug/debug_mcp.cpp b/src/debug/debug_mcp.cpp
-index 64eb329..dad0da8 100644
+index 64eb329..d3d10de 100644
 --- a/src/debug/debug_mcp.cpp
 +++ b/src/debug/debug_mcp.cpp
 @@ -7,6 +7,13 @@
@@ -16,27 +155,29 @@ index 64eb329..dad0da8 100644
  
  #if defined(C_SDL2_NET) && C_SDL2_NET
  #include <SDL2/SDL_net.h>
-@@ -17,6 +24,8 @@
+@@ -17,6 +24,9 @@
  #include <atomic>
  #include <chrono>
  #include <climits>
++#include <cctype>
 +#include <cstring>
 +#include <strings.h>
  #include <cstdio>
  #include <deque>
  #include <mutex>
-@@ -24,6 +33,10 @@
+@@ -24,6 +34,11 @@
  #include <thread>
  #include <vector>
  
 +extern bool user_cursor_locked;
 +extern bool mcp_mouse_injected;
 +bool IsDebuggerActive(void);
++std::string DEBUG_MCP_Logpoint(const std::string& payload);
 +
  namespace {
  
  constexpr const char* CONTROL_HOST = "127.0.0.1";
-@@ -485,7 +498,17 @@ bool ParseControlRequest(const std::string& line,
+@@ -485,7 +500,18 @@ bool ParseControlRequest(const std::string& line,
  
      if (request.command != "PING" &&
              request.command != "BREAK" &&
@@ -51,11 +192,12 @@ index 64eb329..dad0da8 100644
 +            request.command != "PSP" &&
 +            request.command != "REGS" &&
 +            request.command != "PEEK" &&
-+            request.command != "POKE") {
++            request.command != "POKE" &&
++            request.command != "LOGPOINT") {
          error = "unknown request command";
          return false;
      }
-@@ -542,6 +565,147 @@ void WaitForOutgoingDrain()
+@@ -542,6 +568,152 @@ void WaitForOutgoingDrain()
      }
  }
  
@@ -178,6 +320,11 @@ index 64eb329..dad0da8 100644
 +        out.emplace_back("unknown key");
 +        return false;
 +    }
++    if (request.command == "LOGPOINT") {
++        const std::string r = DEBUG_MCP_Logpoint(request.payload);
++        if (!r.empty()) out.emplace_back(r);
++        return r.empty() || isdigit((unsigned char)r[0]);
++    }
 +    if (request.command == "VGADUMP") {
 +        // Datei: 768 Byte DAC (6 Bit je Kanal), 64000 Byte ab A000:0000 (über die
 +        // VGA-Speicherlogik gelesen), 256 KB rohes VRAM (4 Ebenen verschränkt),
@@ -203,7 +350,7 @@ index 64eb329..dad0da8 100644
  void ProcessControlCommand(const std::string& line)
  {
      ControlRequest request;
-@@ -565,6 +729,13 @@ void ProcessControlCommand(const std::string& line)
+@@ -565,6 +737,13 @@ void ProcessControlCommand(const std::string& line)
          return;
      }
  

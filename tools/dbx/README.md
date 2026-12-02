@@ -57,3 +57,18 @@ Bildvergleich mit den Port-Bildern: `tools/dbx/compare_shots.py PORT_DIR OUT [--
 `trace.txt` enthält je `w` Raum und Inventar bzw. die Optionsnummern eines Dialogmenüs (ohne
 Zeiten); `compare_original.sh` vergleicht das mit `durchspiel.expect`.
 Hinweis: XP01 bekommt dasselbe PSP wie XP00, weil DOS es nach dem Ende von XP00 wieder vergibt.
+
+## Bildweise Aufzeichnung (`framelog.py`, Logpoints)
+Der Patch ergänzt `LOGPOINT` (Prüfung je Befehl in `DEBUG_HeavyIsBreakpoint`, nur Core
+`normal` mit `--enable-debug=heavy`):
+- `LOGPOINT FILE pfad` – Ausgabedatei (binär), Zähler auf 0.
+- `LOGPOINT ADD seg off kennung [seg:off:len | SS:len …]` – an der linearen Adresse seg:off
+  einen Datensatz schreiben: u32 Kennung, u64 laufende Nummer, 14 × u16 Register (CS IP AX BX
+  CX DX SI DI BP SP DS ES SS FL), dann die Bereiche (`SS:len` = ab SS:SP). Kennung 0 schreibt
+  nichts, sondern schaltet scharf: gibt es sie, schreiben die übrigen erst nach ihr (sonst
+  feuern sie schon im DOS-Code, der vorher an derselben Adresse liegt).
+- `LOGPOINT SNAP kennung n pfad` – beim n-ten Treffer (ab 0) 1 MB Speicher in die Datei.
+- `LOGPOINT COUNT` – Zahl der Datensätze; `LOGPOINT CLEAR` – alles aus, Datei zu.
+
+`framelog.py` zeichnet damit den Zustand des Originals je `game_frame` auf; der Port spielt die
+Datei nach (`BIFI_FRAMELOG`), siehe `docs/TESTING.md` Abschnitt 5.

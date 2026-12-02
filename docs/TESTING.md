@@ -170,9 +170,9 @@ Regeln des Zeitgebers, Bildübergabe zwischen den Threads.
 
 ## 3. Beobachtungen am laufenden Original (DOSBox-X, `tools/dbx`)
 Bisher: Zeitgeber-Raster und Zähler, RNG-Startzustand, Musik-Zeilenrate (siehe die
-jeweiligen Modul-Dokumente). Geplant: aufgezeichnete Eingabefolgen im Original und im Port
-abspielen und Bildschirminhalte vergleichen. Im Port vorhanden: Eingabeskripte mit
-virtuellem Zeitstempel (`--input`, [modules/runner.md](modules/runner.md)) und `--shot`/`--frame`.
+jeweiligen Modul-Dokumente); Durchspiel und Bilder an den Haltepunkten (Abschnitt 4), Zustand
+Bild für Bild (Abschnitt 5). Im Port: Eingabeskripte mit virtuellem Zeitstempel (`--input`,
+[modules/runner.md](modules/runner.md)) und `--shot`/`--frame`.
 
 ## 4. Durchspieltest (Regression, `tests/playthrough/`)
 Ein Komplettdurchlauf vom neuen Spiel (Hauptmenü von XP00) bis zum Abspann und dem Mausklick,
@@ -218,3 +218,61 @@ Wine: `bifi_tests.exe` 21 Tests, 0 Fehler; Durchspieltest (GUI-Programm, Ausgabe
 umgeleitet) mit derselben Spur wie `durchspiel.expect` (nach Entfernen der CR). Datenordner
 mit Umlauten (`Daten-äöü`) über die Kommandozeile gefunden und in `bifi2.cfg` gemerkt –
 `SDL_main` liefert argv in UTF-8. Spielstand unter `%APPDATA%\bifi2\bifi2\`.
+
+## 5. Bildweiser Zustandsvergleich mit dem Original (`tools/dbx/framelog.py`)
+Prüft die Spiellogik Bild für Bild: Das Original wird unter DOSBox-X aufgezeichnet, der Port
+spielt die Aufzeichnung nach und vergleicht bei jedem `game_frame` (XP01 `19B6:01E9`) seinen
+Zustand mit dem des Originals.
+
+**Aufzeichnen:** `tools/dbx/framelog.py --game re/private/run/c --out re/private/obs/NAME
+[--limit N] [--rng] [--snap N …]`. XP01 startet über eine Stapeldatei (PSP 0814h wie im Port,
+direkt gestartet wäre es 0812h), Karte SB16, in der Kopie von `PSMCFG4.DAT` Musik und Digitalton
+aus (ohne Karte bricht das Original mit dieser Datei ab: „PSM-Fehler … DMA-SAMPLES“),
+`cycles=fixed 3000` (bei 20000 rechnet das Original rund 1000 Bilder/s, die Datei würde
+mehrere GB groß). Gespielt wird mit `replay.py`-Logik bis zum N-ten `w` der Schrittliste.
+Die Logpoints des DOSBox-X-Patches (`LOGPOINT`, `tools/dbx/README.md`) schreiben, ohne
+anzuhalten, `OUT/frames.bin`:
+
+| Kennung | Stelle (XP01) | Inhalt |
+|---|---|---|
+| 1 | `19B6:01E9` game_frame | DGROUP `DS:0000…302F`, RNG-Zustand `303D:0002` (4 Byte) |
+| 2/3 | `2819:0D8D`/`0D9C` (nach INT 33h 0Bh/05h in der Eingabe-Zeitscheibe) | Register |
+| 4/5 | `2819:0CAC`, `159F` / `15A6` (dieselben Aufrufe außerhalb: `input_init`, `input_reset`) | Register (CX/DX bzw. AX) |
+| 6 | `303D:0024` rnd_range (nur mit `--rng`) | 8 Byte ab SS:SP: Rücksprung, lo, hi |
+| 7 | `1C5E:0699`, Ende der Einblend-Schleife des Optionsmenüs | RNG-Zustand |
+
+**Nachspielen:** `BIFI_FRAMELOG=OUT/frames.bin bifi2 --engine --shot x.bmp --frame end`, mit
+`OUT/c/PSMCFG4.DAT` im (leeren) Benutzerordner, ohne Spielstand (`src/engine/framereplay.h`).
+- Bei jedem `game_frame` vergleicht der Port DGROUP (ohne den Zählerblock `DS:1CE8…1CFF`) und
+  den RNG-Zustand mit dem Original, meldet Unterschiede (`Bild N: … DS:Adr Original/Port`) und
+  übernimmt dann beides. So zeigt jeder Unterschied das Bild, in dem er entsteht.
+- Die Eingabe-Zeitscheibe (50 Hz, im Original im Timer-Interrupt) läuft im Port nach einem
+  `game_frame` nicht; ihre Wirkung kommt mit dem nächsten DGROUP. Bilder, in denen sie im
+  Original lief (Kennung 2/3 davor), werden übernommen, aber nicht verglichen. In Schleifen
+  ohne `game_frame` (Optionsmenü) läuft sie und bekommt die aufgezeichneten Mauswerte.
+- Synchrone Mausaufrufe (4/5) bekommen die Werte des Originals der Reihe nach. Wie oft sie vor
+  einem Bild vorkommen, hängt vom Zeitverhalten ab; überzählige werden übersprungen bzw. mit 0
+  beantwortet und gezählt.
+- Kennung 7: Die Einblend-Schleife würfelt, bis 1 s vergangen ist (Original bei 3000 Zyklen
+  rund 30 000-mal, Port rund 500-mal). Dort übernimmt der Port den RNG-Zustand.
+- `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet),
+  `BIFI_FRAMELOG_SNAP=N:datei,…` schreibt wie `--snap N` 1 MB Speicher am Anfang von Bild N.
+
+**Ergebnis (2026-12-02, Optionsmenü → neues Spiel → Raum 1 → Raum 4 bis zum zweiten
+Dialogmenü, `--limit 2`, rund 20 400 Bilder):** 13 640 Bilder verglichen, **DGROUP und
+RNG-Zustand bis Bild 20 065 in allen gleich**. Danach:
+- Bild 19 762: `DS:03B8`/`0466` (Zähler der Zeitscheibe) – im Original lief die Zeitscheibe
+  bei eingefrorenem Cursor (`DS:03B6` Bit 15), zählte nur hoch und las die Maus nicht (daher
+  keine Kennung 2/3, das Bild wurde verglichen). Folge: ein zusätzliches `input_reset` im Port.
+  Interrupt-Zeitverhalten, keine Abweichung der Logik.
+- Ab Bild 20 066 würfelt eine Animation (`13F7:183C rnd_between`) im Original einmal mehr; danach
+  laufen die Animationen in Raum 4 auseinander (5 Bilder mit anderem RNG-Zustand). Speicher
+  außerhalb DGROUP war bis dahin gleich bis auf Interrupt-Stapel, Bildpuffer und
+  Cursor-Hintergrund (Abbilder alle 40 Bilder); die Maus stand still. UNVERIFIED: Ursache;
+  vermutlich Zustand, der im Original mitten im Bild vom Interrupt geändert wird.
+- Vor der RNG-Übernahme (Kennung 7) liefen die Animationen von Anfang an phasenverschoben:
+  Der Raumaufbau würfelt Animationsdauern mit dem schon verschiedenen Zustand. In den ersten
+  beiden Aufzeichnungen ohne RNG-Abgleich gab es nur Folgeunterschiede daraus (Dialog-Slot 0
+  `DS:1E2E`/`1E32` fortgesetzt durch Ereignis 6 über `19B6:1A75`, Ereigniswert `DS:1F3C`).
+
+Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

@@ -376,3 +376,12 @@
    `packaging/windows/zip.sh`, portables ZIP, GUI-Programm). Unter Wine: Unit-Tests und
    Durchspieltest gleich wie unter Linux, Umlaut-Pfade gehen. Windows ARM64 übersetzt (nicht
    ausgeführt). Offen: macOS (kein Rechner), echte Windows-Hardware (UNVERIFIED).
+14. 2026-12-02: **Bildweiser Zustandsvergleich mit dem Original** (docs/TESTING.md Abschnitt 5):
+   DOSBox-X-Patch um `LOGPOINT` erweitert (Datensätze ohne Anhalten, Scharfschalten, Speicher-
+   abbilder), `tools/dbx/framelog.py` zeichnet je `game_frame` DGROUP und RNG-Zustand samt
+   Mausaufrufen auf, der Port spielt nach (`BIFI_FRAMELOG`, `src/engine/framereplay.*`).
+   Ergebnis über rund 20 000 Bilder (Optionsmenü, Raum 1, Raum 4): bis Bild 20 065 in allen
+   13 600 verglichenen Bildern gleich; Rest Interrupt-Zeitverhalten und eine Animations-
+   abweichung in Raum 4 mit unbelegter Ursache (UNVERIFIED, nächster Schritt: Zustand der
+   Raum-4-Animationen im Original verfolgen). Längere Strecken sind möglich (`--limit N`),
+   brauchen aber ≈ 250 MB je 20 000 Bilder.
