@@ -386,3 +386,12 @@
    Animationsabweichung in Raum 4 war ein Nachspielfehler: Klicks kommen im Original auch über
    das Nachholen eingefrorener Zeitscheiben (`cursor_show`), jetzt nachgebildet (Kennung 9).
    Längere Strecken sind möglich (`--limit N`), brauchen aber ≈ 250 MB je 20 000 Bilder.
+15. 2026-12-02: **Einrichtung** (docs/modules/settings.md, Bauweise vom Nutzer bestätigt):
+   Einrichtungsbildschirm mit Dear ImGui (`third_party/imgui/`, MIT) beim ersten Start, mit
+   `--setup` und als F12-Menü im Spiel (ersetzt das alte Menü): Datenordner mit Prüfung der
+   Fassung, Grafik (Seitenverhältnis, ganzzahlig, Filter scharf/weich/scharf-weich, Scanlines,
+   Bildrate 60–144 Hz oder Monitor/VSync), Ton (Karte, Musik, Digitalton jetzt in `bifi2.cfg`,
+   als Überlagerung von `PSMCFG4.DAT`), Steuerung (Tastenbelegung, Gamepad). Unter Xvfb
+   geprüft; Gamepad, HiDPI und Windows UNVERIFIED. Befund dabei: Rücklauf-Wartestellen
+   (`vga_wait_vretrace`) laufen im Port im Bildtakt, bei 60 Hz also langsamer als das Original
+   (VGA ≈ 70 Hz, UNVERIFIED); offener Punkt, Rückfrage nötig.

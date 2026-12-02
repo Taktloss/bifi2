@@ -192,11 +192,24 @@ if(BIFI_BUILD_GAME)
     src/main.cpp
     src/platform/config.cpp
     src/platform/datapath.cpp
+    src/platform/display.cpp
     src/platform/frontend.cpp
-    src/platform/settings_menu.cpp
+    src/platform/input_map.cpp
+    src/platform/setup_ui.cpp
     src/viewer/room_view.cpp
   )
-  target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core SDL3::SDL3)
+  # Dear ImGui (MIT, unchanged, third_party/imgui/VERSION.txt): setup screen
+  add_library(imgui STATIC
+    third_party/imgui/imgui.cpp
+    third_party/imgui/imgui_draw.cpp
+    third_party/imgui/imgui_tables.cpp
+    third_party/imgui/imgui_widgets.cpp
+    third_party/imgui/backends/imgui_impl_sdl3.cpp
+    third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp
+  )
+  target_include_directories(imgui SYSTEM PUBLIC third_party/imgui third_party/imgui/backends)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+  target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core imgui SDL3::SDL3)
   # Windows: GUI program (no console window); SDL_main provides WinMain and UTF-8 argv.
   set_target_properties(bifi2 PROPERTIES WIN32_EXECUTABLE TRUE)
   bifi_warnings(bifi2)

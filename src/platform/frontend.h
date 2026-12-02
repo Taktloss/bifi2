@@ -17,22 +17,21 @@ namespace bifi::platform {
 unsigned pc_scancode(int sdl_scancode);
 
 struct Config;
+class Display;
+class SetupUi;
 
 struct FrontendOptions {
-    std::string title = "Bi-Fi 2 - Action in Hollywood";
-    int scale = 3;
-    bool fullscreen = false;
-    bool audio = true; // FM output (Machine::opl) through the default playback device
-    double mouse_scale = 1; // factor on the host mouse motion (not original)
-    // Settings menu (F12): with a configuration; it is saved when the menu closes.
-    Config* config = nullptr;
-    std::filesystem::path user_dir; // folder of PSMCFG4.DAT
+    bool audio = true;      // FM output (Machine::opl) through the default playback device
+    double mouse_scale = 0; // factor on the host mouse motion; 0 = from the configuration
+    int frame_rate = 60;    // the Machine's frame rate (pacing without VSync, stick speed)
+    bool vsync = false;     // the display paces (frame rate = monitor rate)
 };
 
-// Runs `logic` on its own thread with `machine` and shows its frames until the window is
-// closed or the logic returns. Exceptions from the logic are rethrown here.
+// Runs `logic` on its own thread with `machine` and shows its frames in `display` until the
+// window is closed or the logic returns. F12 opens `ui` over the stopped game (settings are
+// saved in `cfg`). Exceptions from the logic are rethrown here.
 void run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
-                  const FrontendOptions& opt = {});
+                  Display& display, Config& cfg, SetupUi& ui, const FrontendOptions& opt);
 
 // Headless: runs `logic` until it published frame number `frame_index` (0-based), returns it.
 // kFrameEnd: runs until the logic ends by itself and returns the last published frame.

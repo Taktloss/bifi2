@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "platform/frontend.h"
 
-#include "platform/settings_menu.h"
+#include "platform/config.h"
+#include "platform/display.h"
+#include "platform/input_map.h"
+#include "platform/setup_ui.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <exception>
 #include <optional>
@@ -69,21 +73,9 @@ unsigned pc_scancode(int sc)
 }
 
 void run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
-                  const FrontendOptions& opt)
+                  Display& display, Config& cfg, SetupUi& ui, const FrontendOptions& opt)
 {
-    constexpr int kW = 320, kH = 200;
-    SDL_Window* win = nullptr;
-    SDL_Renderer* ren = nullptr;
-    if (!SDL_CreateWindowAndRenderer(opt.title.c_str(), kW * opt.scale, kH * opt.scale * 6 / 5,
-                                     SDL_WINDOW_RESIZABLE, &win, &ren))
-        throw std::runtime_error(std::string("window: ") + SDL_GetError());
-    if (opt.fullscreen)
-        SDL_SetWindowFullscreen(win, true);
-    SDL_SetRenderVSync(ren, 0); // the frontend paces itself (logic frames at a fixed rate)
-    // 320x200 shown at 4:3 like on a CRT (pixel aspect 5:6).
-    SDL_SetRenderLogicalPresentation(ren, kW, kH * 6 / 5, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, kW, kH);
-    SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+    SDL_Window* win = display.window();
 
     // Audio: the logic renders the FM output per frame (virtual time); the stream converts
     // 49716 Hz to the device rate. The frontend clock and the device clock drift apart slowly,
@@ -119,85 +111,146 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
     // buttons; the cursor is drawn by the game itself.
     SDL_SetWindowRelativeMouseMode(win, true);
     float rel_x = 0, rel_y = 0;
-    double mouse_scale = opt.mouse_scale;
-    // Settings menu (F12): while it is open, no frame is released (frame_tick), so the logic
-    // and the virtual time stand still; the last picture stays under the menu.
-    std::optional<SettingsMenu> menu;
-    if (opt.config)
-        menu.emplace(*opt.config, opt.user_dir, win);
-    bool have_frame = false;
+    auto mouse_scale = [&] { return opt.mouse_scale > 0 ? opt.mouse_scale : cfg.mouse_scale; };
+    auto move = [&](float dx_f, float dy_f) {
+        rel_x += dx_f;
+        rel_y += dy_f;
+        const int dx = static_cast<int>(rel_x), dy = static_cast<int>(rel_y);
+        rel_x -= static_cast<float>(dx);
+        rel_y -= static_cast<float>(dy);
+        if (dx || dy)
+            machine.push_input({core::InputEvent::Type::MouseMove, dx, dy});
+    };
+    // Key and game controller mapping (docs/modules/settings.md), rebuilt after changes.
+    InputMap map(cfg);
+    unsigned map_gen = ui.generation();
+    SDL_Gamepad* pad = nullptr;
+    auto open_pad = [&] {
+        if (pad)
+            return;
+        int n = 0;
+        SDL_JoystickID* ids = SDL_GetGamepads(&n);
+        if (n > 0)
+            pad = SDL_OpenGamepad(ids[0]);
+        SDL_free(ids);
+    };
+    open_pad();
+    // A key or button event for the game (also used for releases while the setup is open).
+    auto to_game = [&](const SDL_Event& ev) {
+        if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) {
+            if (unsigned code = map.key(ev.key.scancode); code && !ev.key.repeat)
+                machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code),
+                                    ev.type == SDL_EVENT_KEY_DOWN});
+        } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            // INT 33h button bits: 0 = left, 1 = right
+            const int b = ev.button.button == SDL_BUTTON_LEFT ? 0 : ev.button.button == SDL_BUTTON_RIGHT ? 1 : -1;
+            if (b >= 0)
+                machine.push_input({core::InputEvent::Type::MouseButton, b, ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN});
+        } else if ((ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP) && cfg.pad) {
+            const bool down = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+            const PadAction a = map.pad(static_cast<SDL_GamepadButton>(ev.gbutton.button));
+            if (a.kind == PadAction::MouseLeft || a.kind == PadAction::MouseRight)
+                machine.push_input({core::InputEvent::Type::MouseButton, a.kind == PadAction::MouseLeft ? 0 : 1, down});
+            else if (a.kind == PadAction::Key)
+                if (unsigned code = pc_scancode(a.key))
+                    machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code), down});
+        }
+    };
+    auto is_settings_button = [&](const SDL_Event& ev) {
+        return cfg.pad && ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+               map.pad(static_cast<SDL_GamepadButton>(ev.gbutton.button)).kind == PadAction::Settings;
+    };
+    auto pad_device = [&](const SDL_Event& ev) {
+        if (ev.type == SDL_EVENT_GAMEPAD_ADDED) {
+            open_pad();
+        } else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED && pad && SDL_GetGamepadID(pad) == ev.gdevice.which) {
+            SDL_CloseGamepad(pad);
+            pad = nullptr;
+            open_pad();
+        }
+    };
+    // Setup screen (F12): while it is open, no frame is released (frame_tick), so the logic
+    // and the virtual time stand still; the last picture stays under it.
+    auto open_ui = [&] {
+        ui.open(SetupUi::Mode::InGame);
+        SDL_SetWindowRelativeMouseMode(win, false);
+    };
 
     core::Frame frame;
-    const Uint64 period_ns = SDL_NS_PER_SECOND / 60; // UNVERIFIED: frontend paces at 60 Hz
+    const int rate = std::max(1, opt.frame_rate);
+    const Uint64 period_ns = SDL_NS_PER_SECOND / static_cast<Uint64>(rate);
     Uint64 next = SDL_GetTicksNS();
     while (!done) {
         SDL_Event ev;
-        if (menu && menu->is_open()) {
+        if (ui.is_open()) {
             while (SDL_PollEvent(&ev)) {
+                pad_device(ev);
                 if (ev.type == SDL_EVENT_QUIT) {
-                    menu->close();
+                    ui.close();
                     machine.quit();
-                } else {
-                    // keys and buttons released in the menu: also to the game (no stuck key)
-                    if (ev.type == SDL_EVENT_KEY_UP) {
-                        if (unsigned code = pc_scancode(ev.key.scancode))
-                            machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code), false});
-                    } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP && ev.button.button <= SDL_BUTTON_RIGHT) {
-                        machine.push_input({core::InputEvent::Type::MouseButton,
-                                            ev.button.button == SDL_BUTTON_LEFT ? 0 : 1, false});
-                    }
-                    SDL_ConvertEventToRenderCoordinates(ren, &ev);
-                    if (!menu->event(ev)) {
-                        mouse_scale = menu->mouse_scale();
-                        SDL_SetWindowRelativeMouseMode(win, true);
-                    }
+                    continue;
                 }
+                // keys and buttons released in the setup: also to the game (no stuck key)
+                if (ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_MOUSE_BUTTON_UP ||
+                    ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP)
+                    to_game(ev);
+                if (is_settings_button(ev)) {
+                    ui.close();
+                    continue;
+                }
+                if (ui.event(ev) == SetupUi::Result::Resume)
+                    break;
             }
-            if (menu->is_open()) {
-                SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-                SDL_RenderClear(ren);
-                if (have_frame)
-                    SDL_RenderTexture(ren, tex, nullptr, nullptr);
-                menu->render(ren);
-                SDL_RenderPresent(ren);
-                SDL_Delay(16);
+            if (ui.is_open()) {
+                display.draw();
+                const auto r = ui.frame();
+                SDL_RenderPresent(display.renderer());
+                if (r == SetupUi::Result::Quit)
+                    machine.quit();
+                if (ui.is_open())
+                    SDL_Delay(16);
             }
+            if (!ui.is_open())
+                SDL_SetWindowRelativeMouseMode(win, true);
             next = SDL_GetTicksNS();
             continue;
         }
+        if (ui.generation() != map_gen) {
+            map = InputMap(cfg);
+            map_gen = ui.generation();
+        }
         while (SDL_PollEvent(&ev)) {
+            pad_device(ev);
             if (ev.type == SDL_EVENT_QUIT) {
                 machine.quit();
-            } else if (menu && ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == kSettingsKey) {
-                if (!ev.key.repeat) {
-                    menu->open();
-                    SDL_SetWindowRelativeMouseMode(win, false);
+            } else if ((ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_F12) || is_settings_button(ev)) {
+                if (ev.type != SDL_EVENT_KEY_DOWN || !ev.key.repeat) {
+                    open_ui();
                     break;
                 }
-            } else if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) {
-                if (unsigned code = pc_scancode(ev.key.scancode); code && !ev.key.repeat)
-                    machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code),
-                                        ev.type == SDL_EVENT_KEY_DOWN});
             } else if (ev.type == SDL_EVENT_MOUSE_MOTION) {
-                rel_x += ev.motion.xrel * static_cast<float>(mouse_scale);
-                rel_y += ev.motion.yrel * static_cast<float>(mouse_scale);
-                const int dx = static_cast<int>(rel_x), dy = static_cast<int>(rel_y);
-                rel_x -= static_cast<float>(dx);
-                rel_y -= static_cast<float>(dy);
-                if (dx || dy)
-                    machine.push_input({core::InputEvent::Type::MouseMove, dx, dy});
-            } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                // INT 33h button bits: 0 = left, 1 = right
-                const int b = ev.button.button == SDL_BUTTON_LEFT ? 0 : ev.button.button == SDL_BUTTON_RIGHT ? 1 : -1;
-                if (b >= 0)
-                    machine.push_input({core::InputEvent::Type::MouseButton, b, ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN});
+                move(ev.motion.xrel * static_cast<float>(mouse_scale()),
+                     ev.motion.yrel * static_cast<float>(mouse_scale()));
+            } else {
+                to_game(ev);
             }
         }
-        if (menu && menu->is_open())
+        if (ui.is_open())
             continue;
+        // Left stick: mouse motion (dead zone 20 %, quadratic), speed per 60 Hz frame.
+        if (pad && cfg.pad) {
+            auto axis = [&](SDL_GamepadAxis a) {
+                const float v = static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
+                const float m = std::max(0.0f, (std::abs(v) - 0.2f) / 0.8f);
+                return std::copysign(std::min(1.0f, m * m), v);
+            };
+            const float f = static_cast<float>(cfg.pad_speed * mouse_scale() * 60.0 / rate);
+            const float ax = axis(SDL_GAMEPAD_AXIS_LEFTX), ay = axis(SDL_GAMEPAD_AXIS_LEFTY);
+            if (ax != 0 || ay != 0)
+                move(ax * f, ay * f);
+        }
         if (!machine.wait_frame(frame))
             break;
-        have_frame = true;
         if (audio) {
             samples.clear();
             machine.take_audio(samples);
@@ -209,38 +262,25 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
             if (!samples.empty())
                 SDL_PutAudioStreamData(audio, samples.data(), static_cast<int>(samples.size() * sizeof(std::int16_t)));
         }
-        void* pixels;
-        int pitch;
-        if (SDL_LockTexture(tex, nullptr, &pixels, &pitch)) {
-            auto up = [](std::uint8_t v) { return static_cast<std::uint32_t>(((v & 63) << 2) | ((v & 63) >> 4)); };
-            for (int y = 0; y < kH; ++y) {
-                auto* row = reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(pixels) + y * pitch);
-                for (int x = 0; x < kW; ++x) {
-                    const std::uint8_t* c = &frame.dac[frame.vga[static_cast<std::size_t>(y * kW + x)] * 3u];
-                    row[x] = up(c[0]) << 16 | up(c[1]) << 8 | up(c[2]);
-                }
-            }
-            SDL_UnlockTexture(tex);
-        }
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderClear(ren);
-        SDL_RenderTexture(ren, tex, nullptr, nullptr);
-        SDL_RenderPresent(ren);
+        display.upload(frame);
+        display.draw();
+        SDL_RenderPresent(display.renderer()); // with VSync: waits for the display
         machine.frame_tick(); // only now may the logic run the next frame period
-        next += period_ns;
-        Uint64 now = SDL_GetTicksNS();
-        if (next > now)
-            SDL_DelayNS(next - now);
-        else
-            next = now; // fell behind: do not try to catch up
+        if (!opt.vsync) {
+            next += period_ns;
+            Uint64 now = SDL_GetTicksNS();
+            if (next > now)
+                SDL_DelayNS(next - now);
+            else
+                next = now; // fell behind: do not try to catch up
+        }
     }
     machine.quit();
     logic_thread.join();
+    if (pad)
+        SDL_CloseGamepad(pad);
     if (audio)
         SDL_DestroyAudioStream(audio);
-    SDL_DestroyTexture(tex);
-    SDL_DestroyRenderer(ren);
-    SDL_DestroyWindow(win);
     if (error)
         std::rethrow_exception(error);
 }

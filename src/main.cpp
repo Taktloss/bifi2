@@ -23,7 +23,9 @@
 #include "viewer/room_view.h"
 #include "platform/config.h"
 #include "platform/datapath.h"
+#include "platform/display.h"
 #include "platform/frontend.h"
+#include "platform/setup_ui.h"
 
 namespace {
 
@@ -35,9 +37,11 @@ void error_box(const std::string& msg)
 
 void usage()
 {
-    std::printf("Aufruf: bifi2 [--data ORDNER] [--arg TEXT] [--view-room N | --engine | --engine-room N]\n"
+    std::printf("Aufruf: bifi2 [--setup] [--data ORDNER] [--arg TEXT] [--view-room N | --engine | --engine-room N]\n"
                 "Ohne --view-room/--engine/--engine-room startet das Spiel wie BIFI.BAT: Intro,\n"
                 "Menü und Jukebox (XP00), bei Neues Spiel/Fortsetzen die Engine (XP01).\n"
+                "  --setup         Einrichtung vor dem Spiel zeigen (Datenordner, Grafik, Ton,\n"
+                "                  Steuerung; sonst nur beim ersten Start, im Spiel mit F12)\n"
                 "  --data ORDNER   Ordner mit den Original-Installationsdateien (BIFI.PAK)\n"
                 "  --view-room N   Raumbetrachter (Entwicklung): Eintrag N aus BFROOM.DAT,\n"
                 "                  Pfeiltasten links/rechts blättern\n"
@@ -60,11 +64,11 @@ void usage()
                 "  --frame N       mit --shot: Bild Nummer N (ab 0) statt des ersten\n"
                 "  --frame end     mit --shot: bis das Spiel selbst endet, letztes Bild\n"
                 "  --wav DATEI     mit --shot: FM-Ausgabe bis dahin als WAV speichern\n"
-                "Ohne Angabe wird der zuletzt gewählte Ordner benutzt oder danach gefragt.\n");
+                "Ohne Angabe wird der zuletzt gewählte Ordner benutzt oder die Einrichtung gezeigt.\n");
 }
 
-// Order: --data, configuration, folder dialog. The original files are never copied;
-// only the folder is remembered.
+// Without a window (--shot). Order: --data, configuration, folder dialog. The original files
+// are never copied; only the folder is remembered.
 std::optional<std::filesystem::path> locate_data(const std::optional<std::filesystem::path>& arg,
                                                  bifi::platform::Config& cfg)
 {
@@ -107,6 +111,7 @@ std::optional<std::filesystem::path> locate_data(const std::optional<std::filesy
 int main(int argc, char** argv)
 {
     std::optional<std::filesystem::path> data_arg;
+    bool setup = false; // --setup
     int room = 1;
     int engine_room = 0;
     bool engine_full = false; // --engine: XP01 from xp01_main (options menu first)
@@ -122,7 +127,9 @@ int main(int argc, char** argv)
     const char* wav = nullptr;
     unsigned shot_frame = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
+        if (!std::strcmp(argv[i], "--setup")) {
+            setup = true;
+        } else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) {
             data_arg = std::filesystem::path(reinterpret_cast<const char8_t*>(argv[++i]));
         } else if (!std::strcmp(argv[i], "--wav") && i + 1 < argc) {
             wav = argv[++i];
@@ -170,25 +177,21 @@ int main(int argc, char** argv)
         }
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "bifi2: SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
 
     auto cfg = bifi::platform::Config::load();
-    if (sound < 0)
-        sound = cfg.sound ? 1 : 0;
-    auto pak_path = locate_data(data_arg, cfg);
-    if (!pak_path) {
-        SDL_Quit();
-        return 1;
-    }
+    const auto user_dir = bifi::platform::Config::file().parent_path();
+    cfg.import_psmcfg(user_dir);
 
     std::vector<std::vector<std::uint8_t>> rooms;
     std::vector<std::uint8_t> cmbmou;
     std::shared_ptr<bifi::data::PakArchive> pak_shared;
-    try {
-        pak_shared = std::make_shared<bifi::data::PakArchive>(bifi::data::PakArchive::open(*pak_path));
+    auto load_data = [&](const std::filesystem::path& pak_path) {
+        rooms.clear();
+        pak_shared = std::make_shared<bifi::data::PakArchive>(bifi::data::PakArchive::open(pak_path));
         const auto& pak = *pak_shared;
         if (auto problem = bifi::data::check_manifest(pak); !problem.empty())
             throw bifi::data::DataError("BIFI.PAK passt nicht zur bekannten Version: " + problem);
@@ -196,11 +199,74 @@ int main(int argc, char** argv)
         for (std::size_t i = 0; i < bfroom.size(); ++i)
             rooms.push_back(bfroom.get(i));
         cmbmou = bifi::data::rib_unpack_file(pak.read("RESOURCE/CMBMOU.DAT"));
-    } catch (const std::exception& e) {
-        error_box(e.what());
-        SDL_Quit();
-        return 1;
+    };
+
+    // With a window: setup screen on the first start, with --setup and whenever the data are
+    // missing or do not load (docs/modules/settings.md). Without (--shot): as before.
+    std::unique_ptr<bifi::platform::Display> display;
+    std::unique_ptr<bifi::platform::SetupUi> ui;
+    if (!shot) {
+        try {
+            display = std::make_unique<bifi::platform::Display>(cfg, "Bi-Fi 2 - Action in Hollywood");
+        } catch (const std::exception& e) {
+            error_box(e.what());
+            SDL_Quit();
+            return 1;
+        }
+        ui = std::make_unique<bifi::platform::SetupUi>(*display, cfg, user_dir);
+        std::string error;
+        if (data_arg) {
+            if (bifi::platform::find_pak(*data_arg)) {
+                cfg.data_dir = std::filesystem::absolute(*data_arg);
+                cfg.save();
+            } else {
+                error = "Im angegebenen Ordner wurde keine BIFI.PAK gefunden:\n" + data_arg->string();
+                setup = true;
+            }
+        }
+        bool need_setup = setup || !cfg.setup_done || !bifi::platform::find_pak(cfg.data_dir);
+        while (true) {
+            if (need_setup) {
+                ui->set_error(error);
+                if (!bifi::platform::run_setup(*display, *ui)) {
+                    ui.reset();
+                    display.reset();
+                    SDL_Quit();
+                    return 0;
+                }
+            }
+            try {
+                auto pak = bifi::platform::find_pak(cfg.data_dir);
+                if (!pak)
+                    throw bifi::data::DataError("Im Datenordner liegt keine BIFI.PAK.");
+                load_data(*pak);
+                break;
+            } catch (const std::exception& e) {
+                error = e.what();
+                need_setup = true;
+            }
+        }
+    } else {
+        auto pak_path = locate_data(data_arg, cfg);
+        if (!pak_path) {
+            SDL_Quit();
+            return 1;
+        }
+        try {
+            load_data(*pak_path);
+        } catch (const std::exception& e) {
+            error_box(e.what());
+            SDL_Quit();
+            return 1;
+        }
     }
+
+    // --no-sound and --card apply to this run only; otherwise the settings (setup screen).
+    if (sound < 0)
+        sound = cfg.sound ? 1 : 0;
+    if (card < 0 && sound)
+        card = cfg.card;
+    const int music = cfg.music ? 1 : 0, digital = cfg.digital ? 1 : 0;
 
     // Logic thread: room viewer (development aid, --view-room), the engine alone (--engine,
     // --engine-room) or by default the game as BIFI.BAT runs it.
@@ -208,7 +274,6 @@ int main(int argc, char** argv)
     std::function<void(bifi::core::Machine&)> logic = [&](bifi::core::Machine& m) {
         bifi::viewer::run_room_viewer(m, rooms, base_palette, room);
     };
-    const auto user_dir = bifi::platform::Config::file().parent_path();
     bifi::core::Vfs vfs(pak_shared, user_dir.empty() ? std::filesystem::path(".") : user_dir);
     std::vector<bifi::engine::ScriptedInput> script;
     if (input_script) {
@@ -231,6 +296,8 @@ int main(int argc, char** argv)
             o.lenient = lenient;
             o.sound = sound != 0;
             o.card = card;
+            o.music = music;
+            o.digital = digital;
             o.script = script;
             o.args = game_args;
             o.on_unported = [](const std::string& fn) {
@@ -250,6 +317,8 @@ int main(int argc, char** argv)
             o.lenient = lenient;
             o.sound = sound != 0;
             o.card = card;
+            o.music = music;
+            o.digital = digital;
             o.script = script;
             o.args = game_args;
             o.on_unported = [](const std::string& fn) {
@@ -264,7 +333,19 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "bifi2: Ende, errorlevel %d\n", level);
         };
     }
-    bifi::core::Machine machine;
+    // Frame rate: fixed (default 60 Hz) or the monitor's with VSync (docs/modules/settings.md);
+    // without a window always 60 Hz (tests).
+    int frame_rate = 60;
+    bool vsync = false;
+    if (display) {
+        frame_rate = cfg.frame_rate;
+        if (frame_rate == 0) {
+            const int monitor = display->display_rate();
+            vsync = monitor > 0 && display->set_vsync(true);
+            frame_rate = vsync ? monitor : 60;
+        }
+    }
+    bifi::core::Machine machine(static_cast<unsigned>(frame_rate));
     int rc = 0;
     try {
         if (shot) {
@@ -275,17 +356,17 @@ int main(int argc, char** argv)
         } else {
             bifi::platform::FrontendOptions fo;
             fo.audio = sound != 0;
-            fo.mouse_scale = mouse_scale > 0 ? mouse_scale : cfg.mouse_scale;
-            fo.scale = cfg.scale;
-            fo.fullscreen = cfg.fullscreen;
-            fo.config = &cfg;
-            fo.user_dir = user_dir;
-            bifi::platform::run_frontend(machine, logic, fo);
+            fo.mouse_scale = mouse_scale; // 0 = from the settings (changeable in the game)
+            fo.frame_rate = frame_rate;
+            fo.vsync = vsync;
+            bifi::platform::run_frontend(machine, logic, *display, cfg, *ui, fo);
         }
     } catch (const std::exception& e) {
         error_box(e.what());
         rc = 1;
     }
+    ui.reset();
+    display.reset();
     SDL_Quit();
     return rc;
 }

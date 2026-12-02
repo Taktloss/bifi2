@@ -61,8 +61,10 @@ entpackt sie selbst; eine Installation unter DOS ist nicht nötig, und es wird n
 build-release/bifi2 --data /pfad/zum/ordner/mit/BIFI.PAK
 ```
 
-Ohne `--data` nimmt der Port den zuletzt gewählten Ordner oder fragt beim Start mit einem
-Ordnerdialog danach. Der Ordner wird in der Konfiguration gemerkt (SDL-Benutzerverzeichnis:
+Ohne `--data` nimmt der Port den zuletzt gewählten Ordner. Beim ersten Start (oder wenn die
+Daten fehlen) erscheint die **Einrichtung**: Dort wird der Ordner gewählt und geprüft, dazu
+Grafik, Ton und Steuerung; „Spielen“ startet das Spiel. Später erreichbar mit `bifi2 --setup`
+oder F12 im Spiel. Der Ordner wird in der Konfiguration gemerkt (SDL-Benutzerverzeichnis:
 unter Linux `~/.local/share/bifi2/bifi2/`, unter Windows `%APPDATA%\bifi2\bifi2\`, unter macOS
 `~/Library/Application Support/bifi2/bifi2/`). Dort liegen auch Spielstand und Soundeinstellung.
 
@@ -95,15 +97,22 @@ Meldung ab.
 Wie im Original: Maus für Verben, Gegenstände und Orte, `Esc` öffnet das Optionsmenü
 (Speichern, Laden, Musik, Textanzeige).
 
-**F12** öffnet die Einstellungen des Ports (das Spiel hält solange an): Soundkarte, Musik und
-Digitalton (wie das Original-Setup `PSMCFG4.EXE` in `PSMCFG4.DAT`, wirksam ab dem nächsten
-Start), Mausgeschwindigkeit, Vollbild, Fenstergröße und Datenordner
-([docs/modules/settings.md](docs/modules/settings.md)).
+**F12** öffnet die Einstellungen des Ports über dem angehaltenen Spiel (dieselben wie in der
+Einrichtung, [docs/modules/settings.md](docs/modules/settings.md)):
+- **Spieldaten:** Datenordner mit Prüfung der Fassung, Benutzerordner öffnen.
+- **Grafik:** Vollbild, Fenstergröße, Seitenverhältnis 4:3 (wie am Röhrenmonitor) oder
+  quadratische Pixel, ganzzahlige Skalierung, Filter (scharf, weich, scharf-weich), Scanlines,
+  Bildrate (60, 70, 75, 120, 144 Hz oder Monitor mit VSync).
+- **Ton:** Soundkarte, Musik und Digitalton (wie das Original-Setup `PSMCFG4.EXE`).
+- **Steuerung:** Mausgeschwindigkeit, zusätzliche Tastenbelegungen, Gamepad (linker Stick
+  bewegt den Zeiger; Tasten frei belegbar, Standard A Linksklick, B Rechtsklick, Start Esc,
+  Back Einstellungen).
 
 Schalter für einen einzelnen Lauf (`bifi2 --help` zeigt alle):
 
 | Schalter | Wirkung |
 |---|---|
+| `--setup` | Einrichtung vor dem Spiel zeigen |
 | `--no-sound` | ohne Soundkarte, wie im Original ohne Karte (sonst aus den Einstellungen) |
 | `--card N` | Soundkarte für diesen Lauf: 0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB16 mono, 4 SB16 stereo (Standard), 5 SB-kompatibel |
 | `--mouse-scale F` | Faktor für die Mausbewegung (sonst aus den Einstellungen; 1 = wie der Maustreiber von DOSBox-X) |
@@ -144,5 +153,6 @@ Original:
 ## Lizenz
 
 Eigener Code: GPL-3.0-or-later ([LICENSE](LICENSE)). Mitgeliefert: Nuked OPL3 unverändert in
-`third_party/nuked-opl3/` (LGPL-2.1-or-later). Das Spiel selbst, seine Grafiken, Töne und Texte
+`third_party/nuked-opl3/` (LGPL-2.1-or-later), Dear ImGui unverändert in `third_party/imgui/`
+(MIT). Das Spiel selbst, seine Grafiken, Töne und Texte
 sind nicht Teil dieses Projekts.

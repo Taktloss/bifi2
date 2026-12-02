@@ -57,6 +57,9 @@ struct RunOptions {
     // Sound card type for this run (PSMCFG4.DAT +22h as PSMCFG4.EXE writes it: 0 SB 1.x,
     // 1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo, 5 SB compatible); −1 = from the file.
     int card = -1;
+    // Music (PSMCFG4.DAT +16h) and digital sound (+1Ah) for this run: 1 on, 0 off, −1 = from
+    // the file (port settings, docs/modules/settings.md).
+    int music = -1, digital = -1;
     std::function<void(const std::string&)> on_unported; // with `lenient`
     std::function<void(int room)> on_room;                // room entered (log)
     std::vector<ScriptedInput> script;                    // injected in addition to host input

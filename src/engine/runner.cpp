@@ -271,17 +271,25 @@ void ensure_psmcfg(core::Machine& m, core::Vfs& vfs, std::uint16_t dgroup, std::
     vfs.write("PSMCFG4.DAT", cfg);
 }
 
-// Option --card (not original behaviour): the card type of PSMCFG4.DAT (word +22h, XP01
-// DS:1D22) replaced for this run; the file itself stays as it is.
+// Option --card and the port's sound settings (not original behaviour): card type (word +22h,
+// XP01 DS:1D22), music (+16h) and digital sound (+1Ah) of PSMCFG4.DAT replaced for this run;
+// the file itself stays as it is.
 void apply_card(core::Vfs& vfs, const RunOptions& opt)
 {
-    if (opt.card < 0)
+    if (opt.card < 0 && opt.music < 0 && opt.digital < 0)
         return;
     auto cfg = vfs.read("PSMCFG4.DAT");
     if (!cfg || cfg->size() < 0x24)
         return;
-    (*cfg)[0x22] = static_cast<std::uint8_t>(opt.card);
-    (*cfg)[0x23] = 0;
+    auto set = [&](std::size_t o, int v) {
+        if (v >= 0) {
+            (*cfg)[o] = static_cast<std::uint8_t>(v);
+            (*cfg)[o + 1] = 0;
+        }
+    };
+    set(0x22, opt.card);
+    set(0x16, opt.music);
+    set(0x1A, opt.digital);
     vfs.overlay("PSMCFG4.DAT", std::move(*cfg));
 }
 
