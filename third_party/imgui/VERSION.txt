@@ -1,0 +1,5 @@
+Dear ImGui 1.91.9b (Omar Cornut and contributors), MIT (LICENSE.txt)
+Quelle: https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9b.tar.gz
+(SHA-256 8e1bbc76c71d74fef2fb85db7e7ca8eba13d6a86623c54992b60162db554ffdb)
+Unverändert übernommen: Kern (imgui*.cpp/h, imconfig.h, imstb_*.h) und die Backends
+imgui_impl_sdl3, imgui_impl_sdlrenderer3. Benutzt von der Einrichtung (docs/modules/settings.md).

@@ -22,6 +22,7 @@ cp "$b/bifi2.exe" "$d/"
 cp README.md "$d/README.md"
 cp LICENSE "$d/licenses/LICENSE.bifi2"
 cp third_party/nuked-opl3/LICENSE "$d/licenses/LICENSE.nuked-opl3"
+cp third_party/imgui/LICENSE.txt "$d/licenses/LICENSE.imgui"
 sdl=$(find "$b/_deps" -maxdepth 2 -name LICENSE.txt -path '*sdl3-src*' | head -1)
 [ -z "$sdl" ] && sdl=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_SDL3:PATH=//p' "$b/CMakeCache.txt")/LICENSE.txt
 cp "$sdl" "$d/licenses/LICENSE.SDL3"

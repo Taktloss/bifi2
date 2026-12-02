@@ -24,6 +24,7 @@ cp packaging/linux/bifi2.png "$app/"
 cp packaging/linux/bifi2.png "$app/usr/share/icons/hicolor/256x256/apps/"
 cp README.md LICENSE "$app/usr/share/doc/bifi2/"
 cp third_party/nuked-opl3/LICENSE "$app/usr/share/doc/bifi2/LICENSE.nuked-opl3"
+cp third_party/imgui/LICENSE.txt "$app/usr/share/doc/bifi2/LICENSE.imgui"
 sdl=$(find "$b/_deps" -maxdepth 2 -name LICENSE.txt -path '*sdl3-src*' | head -1)
 [ -n "$sdl" ] && cp "$sdl" "$app/usr/share/doc/bifi2/LICENSE.SDL3"
 if ldd "$app/usr/bin/bifi2" | grep -q libSDL3; then
