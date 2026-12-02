@@ -62,6 +62,14 @@ public:
     void advance(std::uint64_t pit_ticks);
     // Advance to the next frame boundary (the original showed a finished frame).
     void present();
+    // Advance to the start of the next VGA vertical retrace (mode 13h: 25.175 MHz dot clock,
+    // 800 × 449 dots per frame = 70.086 Hz, independent of the frame rate; measured on the
+    // original: docs/modules/settings.md). Retrace k starts at ⌈k · kRetraceNum / kRetraceDen⌉
+    // PIT ticks; a wait that starts exactly at a retrace start waits for the next one (the
+    // original waits for the end of the current retrace first).
+    void wait_vretrace();
+    static constexpr std::uint64_t kRetraceNum = 1796ull * 1193182ull; // 800·449/25175000 s
+    static constexpr std::uint64_t kRetraceDen = 125875;                // = 1796/125875 s
     // CPU cost of one iteration of an original busy-wait loop (virtual CPU speed).
     void spend_cpu() { advance(cpu_cost_); }
     void set_cpu_cost(std::uint32_t ticks) { cpu_cost_ = ticks; }

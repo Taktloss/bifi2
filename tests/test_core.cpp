@@ -160,6 +160,38 @@ TEST("vpit timer_shutdown and a new timer_init (XP00 -> XP01, 29C8:18FB/1883)")
     CHECK_EQ(pit.set_base_rate(0x0952), 0xFFFF); // base rate CS:0098 from the image
 }
 
+TEST("vga retrace at 70.086 Hz independent of the frame rate")
+{
+    for (unsigned rate : {60u, 144u}) {
+        Machine m(rate);
+        std::vector<std::uint64_t> starts;
+        std::uint64_t frames = 0;
+        std::thread logic([&] {
+            try {
+                for (int i = 0; i < 701; ++i) {
+                    m.wait_vretrace();
+                    starts.push_back(m.pit.elapsed());
+                }
+            } catch (const QuitRequest&) {
+            }
+            m.quit();
+        });
+        Frame f;
+        while (m.wait_frame(f)) {
+            ++frames;
+            m.frame_tick();
+        }
+        logic.join();
+        CHECK_EQ(starts.size(), 701u);
+        CHECK_EQ(starts[0], 17025u); // ⌈1796 · 1193182 / 125875⌉
+        for (std::size_t i = 1; i < starts.size(); ++i)
+            CHECK(starts[i] - starts[i - 1] == 17024 || starts[i] - starts[i - 1] == 17025);
+        // 700 retrace periods = 700 · 359200 / 25175000 s = 9.988 s
+        CHECK_EQ(starts[700], (701ull * Machine::kRetraceNum + Machine::kRetraceDen - 1) / Machine::kRetraceDen);
+        CHECK(frames + 1 >= starts[700] * rate / 1193182); // frames published on the way
+    }
+}
+
 TEST("machine publishes frames at exact boundaries and quits cleanly")
 {
     Machine m(60);

@@ -322,8 +322,8 @@ void SetupUi::page_display()
         }
         ImGui::EndCombo();
     }
-    hint("Die Spiellogik rechnet in Echtzeit. Stellen, die auf den Bildstrahl warten "
-         "(Überblendungen im Intro u. a.), laufen im Bildtakt; das Original lief mit 70 Hz (VGA).");
+    hint("Die Spielgeschwindigkeit hängt nicht davon ab (auch Überblendungen laufen wie im "
+         "Original mit 70 Hz); höhere Raten zeigen Bewegungen nur flüssiger.");
     if (mode_ == Mode::InGame)
         hint("Die Bildrate wirkt ab dem nächsten Start.");
 }

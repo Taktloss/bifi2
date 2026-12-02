@@ -49,15 +49,23 @@ Steht die Datei schon da, schreibt die Einrichtung die drei Felder auch hinein, 
 Original passt. Ports (`+18h` 388h, `+1Ch` 220h) bleiben fest: Die nachgebildete Karte liegt immer
 dort. `--no-sound` und `--card` gelten nur für den Lauf.
 
-Bildrate: Die Spiellogik hängt nicht daran (sie rechnet `dt` aus der virtuellen PIT-Zeit,
-[frameloop.md](frameloop.md)). **Wohl aber alle Stellen, die auf den Bildstrahl warten**
-(`vga_wait_vretrace`, `2B72:0130`, im Port `hw_vretrace` = nächste Bildgrenze): Überblendungen
-und Bildbänder im Intro (XP00), Übergänge in XP01 (`1B7E`, `1D84`, `1DE4`, `1F48`, `173C`).
-Gemessen (2026-12-02, Xvfb, Bildschirmfotos alle 2 s): Das Hauptmenü erscheint bei 144 Hz nach
-≈ 8 s, bei 60 Hz nach ≈ 12 s. Im Original wartet die Stelle auf den VGA-Rücklauf, im Modus 13h
-≈ 70 Hz (UNVERIFIED: am Original nicht gemessen); 70 Hz im Port kommt dem am nächsten.
-Offener Punkt: Rücklauf als eigenes virtuelles 70-Hz-Signal unabhängig vom Bildtakt nachbilden
-(ändert das Zeitverhalten des Standards 60 Hz, daher erst nach Rückfrage).
+Bildrate: Sie legt nur fest, wie oft die virtuelle Zeit für ein Bild angehalten und das Bild
+gezeigt wird. Die Spiellogik rechnet `dt` aus der virtuellen PIT-Zeit
+([frameloop.md](frameloop.md)), und die Stellen, die auf den Bildstrahl warten
+(`vga_wait_vretrace`, XP00 `19D4:0132`, XP01 `2B72:0130`: Überblendungen und Bildbänder im
+Intro, Übergänge in XP01 `1B7E`, `1D84`, `1DE4`, `1F48`, `173C`), warten auf einen eigenen
+virtuellen VGA-Rücklauf mit 70,086 Hz (`Machine::wait_vretrace`, Modus 13h: 25,175 MHz /
+(800 × 449)), unabhängig vom Bildtakt.
+- Gemessen am Original (2026-12-03, `tools/dbx/retrace.py`, Logpoint am `retf` von XP00
+  `19D4:0141` mit der BIOS-Uhr `0040:006C`, `re/private/obs/retrace1`, `retrace2`): Das Intro
+  bis zum Hauptmenü hat 460 Rücklauf-Wartestellen, bei `cycles=3000` wie bei `30000`. In
+  dichten Folgen (132, 132, 196 Aufrufe) 70,15, 70,15 und 69,61 Rückläufe je Sekunde bei
+  `cycles=30000` (Auflösung der BIOS-Uhr ≈ ±1 %); bei `cycles=3000` 66–68 je Sekunde, dort
+  dauert die Arbeit zwischen zwei Wartestellen manchmal länger als ein Rücklauf.
+- Vorher (bis 2026-12-02) wartete der Port bis zur nächsten Bildgrenze: Bei 60 Hz liefen diese
+  Stellen ≈ 14 % langsamer als das Original, bei 144 Hz doppelt so schnell (Hauptmenü nach
+  ≈ 12 s bzw. ≈ 8 s). Seit der Umstellung ist der Durchspieltest in allen Zuständen gleich,
+  nur rund 17 s virtuelle Zeit kürzer (`durchspiel.expect` neu).
 „Monitor (VSync)“ nimmt die gerundete Bildwiederholrate des Bildschirms, auf dem das Fenster
 liegt, und lässt das Frontend vom VSync takten (kein eigenes Warten). Schlägt VSync fehl,
 taktet das Frontend selbst mit 60 Hz.
@@ -100,6 +108,7 @@ die Einrichtung, „Spielen“ gesperrt bis zum gültigen Ordner; mit `--data �
 erkannt, „Spielen“ startet das Intro; F12 im Spiel zeigt die Einstellungen über dem
 angehaltenen Bild, Esc kehrt zurück; `bifi2.cfg` wird geschrieben; Tastenbelegung hinzufügen
 (Taste drücken) und Ziel wählen; alle vier Darstellungsarten (4:3, quadratisch ganzzahlig,
-weich, scharf-weich mit Scanlines); Bildrate 144 Hz und Monitor (VSync).
+weich, scharf-weich mit Scanlines); Bildrate 144 Hz und Monitor (VSync); nach der Umstellung des Rücklaufs erscheint das
+Hauptmenü bei 60 und 144 Hz zur gleichen Zeit.
 UNVERIFIED: Gamepad (kein Gerät am Prüfrechner), Ordnerdialog aus der Einrichtung (Xvfb ohne
 Portal), hohe Pixeldichte (HiDPI), Windows.

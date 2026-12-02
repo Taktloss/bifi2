@@ -10,6 +10,11 @@ Befund). Alle bauen mit Warnungen als Fehler (`BIFI_WERROR`); GCC und Clang ohne
 Die ASan-Laufzeit von GCC (`libasan`) ist auf dem Entwicklungsrechner nicht installiert, daher
 Clang mit eigener Laufzeit.
 
+Der Ordner des installierten Originals für die Differenztests (`re/private/run/c`) muss ohne
+`SAVEGAME.SAV` sein: Eine dort liegengebliebene Datei (etwa aus einem Lauf des Originals unter
+DOSBox-X) ändert das Verhalten der Originalseite beim Laden und Löschen
+(`test_savegame` 93/200, `test_xp00_m1076` 1/121 Abweichungen, gefunden 2026-12-03).
+
 ## 1. Differenztests gegen das emulierte Original (Funktionsebene)
 Einzelne Originalfunktionen laufen in Unicorn (`tools/re/emu.py`, entpacktes `XP01.EXE`
 mit Relokationen bei Segment 1000h); dieselben Eingaben gehen an das Prüfprogramm

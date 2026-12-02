@@ -635,9 +635,11 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
             }
         }
     };
+    // The retrace runs at the VGA's 70.086 Hz in virtual time, not at the frame rate: frames
+    // are published at the frame boundaries crossed on the way (docs/modules/settings.md).
     x.hw_vretrace = [&m, &x, pump] {
         m.dac = x.dac;
-        m.present();
+        m.wait_vretrace();
         pump();
     };
     x.hw_watchdog = [&m, &x, pump, st, debug] {

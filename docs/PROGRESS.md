@@ -392,6 +392,9 @@
    Fassung, Grafik (Seitenverhältnis, ganzzahlig, Filter scharf/weich/scharf-weich, Scanlines,
    Bildrate 60–144 Hz oder Monitor/VSync), Ton (Karte, Musik, Digitalton jetzt in `bifi2.cfg`,
    als Überlagerung von `PSMCFG4.DAT`), Steuerung (Tastenbelegung, Gamepad). Unter Xvfb
-   geprüft; Gamepad, HiDPI und Windows UNVERIFIED. Befund dabei: Rücklauf-Wartestellen
-   (`vga_wait_vretrace`) laufen im Port im Bildtakt, bei 60 Hz also langsamer als das Original
-   (VGA ≈ 70 Hz, UNVERIFIED); offener Punkt, Rückfrage nötig.
+   geprüft; Gamepad, HiDPI und Windows UNVERIFIED.
+16. 2026-12-03: **Bildstrahl unabhängig vom Bildtakt**: Rücklauf-Wartestellen
+   (`vga_wait_vretrace`) liefen im Port bis zur nächsten Bildgrenze, bei 60 Hz also ≈ 14 %
+   langsamer als das Original. Am Original gemessen (`tools/dbx/retrace.py`): 70 Rückläufe je
+   Sekunde, 460 Wartestellen im Intro. Jetzt eigener virtueller Rücklauf mit 70,086 Hz
+   (`Machine::wait_vretrace`); Durchspieltest in allen Zuständen gleich, Zeiten neu.

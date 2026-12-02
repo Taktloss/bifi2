@@ -103,6 +103,14 @@ void Machine::present()
     advance(boundary > pit.elapsed() ? boundary - pit.elapsed() : 0); // 0: boundary already passed
 }
 
+void Machine::wait_vretrace()
+{
+    const std::uint64_t now = pit.elapsed();
+    const std::uint64_t k = now * kRetraceDen / kRetraceNum + 1;
+    const std::uint64_t start = (k * kRetraceNum + kRetraceDen - 1) / kRetraceDen;
+    advance(start - now);
+}
+
 void Machine::publish_locked()
 {
     auto v = vga();

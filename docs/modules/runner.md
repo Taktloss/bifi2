@@ -81,7 +81,9 @@ und an XP01.
   dem Start, `BIFI_DUMP_SYSINIT`).
 
 ## Plattformhaken
-- `hw_vretrace` → DAC übernehmen, `Machine::present()`, Eingaben verarbeiten.
+- `hw_vretrace` → DAC übernehmen, `Machine::wait_vretrace()` (nächster Beginn eines virtuellen
+  VGA-Rücklaufs, 70,086 Hz, unabhängig vom Bildtakt; [settings.md](settings.md)), Eingaben
+  verarbeiten.
 - `hw_watchdog`/`hw_spin` → `Machine::spend_cpu()` (virtuelle CPU-Zeit), Eingaben.
 - Maus: relative Fensterbewegung → Mickeys für INT 33h/0Bh wie der Maustreiber von DOSBox-X
   mit Standardwerten (siehe [input.md](input.md#maustreiber-mickeys-je-fensterpixel)): 1 Mickey

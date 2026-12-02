@@ -70,6 +70,9 @@ Phase 6 vom Nutzer bestätigt am 2026-10-24). Analyse des Originals: `docs/`.
     virtuelle Zeit bis zur nächsten Bildgrenze.
   - Die dabei fälligen IRQs werden in Reihenfolge abgearbeitet (Zähler, Slots).
   - Das Original berechnet danach `dt` selbst aus den Zählern.
+  - Warten auf den Bildstrahl (`vga_wait_vretrace`) läuft bis zum nächsten virtuellen
+    VGA-Rücklauf (70,086 Hz, am Original gemessen), nicht bis zur Bildgrenze; so hängt kein
+    Ablauf vom eingestellten Bildtakt ab ([modules/settings.md](modules/settings.md)).
 - **Warteschleifen** wie `while (DS:1CF6 < n) timer_watchdog();` (Einblendungen,
   Übergänge): Jeder Durchlauf verbraucht eine feste Zahl virtueller Takte, die
   „virtuelle CPU“. Das VGA-Abbild wird an den Bildgrenzen ausgegeben.
