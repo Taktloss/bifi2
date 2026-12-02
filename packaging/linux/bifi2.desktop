@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bi-Fi 2 – Action in Hollywood
+Comment=Source Port des DOS-Adventures (Originaldaten erforderlich)
+Exec=bifi2
+Icon=bifi2
+Categories=Game;AdventureGame;
+Terminal=false

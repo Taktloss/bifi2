@@ -30,6 +30,17 @@ Erprobt bisher nur unter Linux (x86_64). Der Code ist plattformneutral geschrieb
 Ganzzahltypen, byteweises Einlesen, Little-Endian explizit); macOS und Windows sind noch nicht
 gebaut worden.
 
+### AppImage (Linux)
+
+```sh
+packaging/linux/appimage.sh /pfad/zu/appimagetool-x86_64.AppImage
+```
+
+baut `build-appimage/Bi-Fi_2-<Version>-x86_64.AppImage` (SDL3 statisch, ohne Originaldaten;
+Symbol und Desktop-Datei unter `packaging/linux/`). `appimagetool` lädt dabei die
+AppImage-Laufzeit von GitHub. Das AppImage läuft nur auf Systemen, deren glibc mindestens so
+neu ist wie die des Baurechners; für breite Lauffähigkeit auf einem älteren System bauen.
+
 ## Originaldateien bereitstellen
 
 Gebraucht wird die Datei `BIFI.PAK` vom Original-Datenträger (Installationsdateien). Der Port

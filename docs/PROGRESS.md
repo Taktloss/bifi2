@@ -368,3 +368,7 @@
    Original belegt): Soundkarte/Musik/Digitalton in `PSMCFG4.DAT` wie das Original-Setup, dazu
    Maus, Vollbild, Fenstergröße, Datenordner in `bifi2.cfg` (modules/settings.md). Mausfaktor
    jetzt im Frontend statt im Runner. Nutzerentscheidungen: AppImage ja, CI vorerst nicht.
+12. 2026-12-02: AppImage (`packaging/linux/appimage.sh`, eigenes Symbol, SDL3 statisch über
+   FetchContent, appimagetool nach Zustimmung des Nutzers geladen). Ergebnis 3 MB, besteht den
+   Durchspieltest, Fenster unter Xvfb geprüft. Einschränkung: glibc des Baurechners (Fedora 44,
+   2.43) ist Mindestversion – breiter lauffähig erst mit Bau auf älterem System (CI, vorerst nicht).

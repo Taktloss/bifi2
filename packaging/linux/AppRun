@@ -1,0 +1,5 @@
+#!/bin/sh
+# Start im AppImage: Programm aus usr/bin, gebündelte Bibliotheken aus usr/lib.
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$HERE/usr/bin/bifi2" "$@"
