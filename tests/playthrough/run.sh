@@ -3,7 +3,7 @@
 # (tests/playthrough/durchspiel.txt, inkl. zweimal Speichern/Laden) und vergleicht die
 # Spur (Raum, Inventar, virtuelle Zeit an jedem wait) mit durchspiel.expect.
 # Aufruf: tests/playthrough/run.sh [--update] [BIFI2]   (Standard: build-release/bifi2)
-# Daten: BIFI_DATA=ordner (mit BIFI.PAK oder installiertem Spiel); ohne BIFI_DATA wird das lokale
+# Daten: BIFI_DATA=ordner (mit BIFI.PAK); ohne BIFI_DATA wird das lokale
 # Originalverzeichnis im Projekt genommen, sonst wird der Test übersprungen.
 cd "$(dirname "$0")/../.." || exit 1
 update=0

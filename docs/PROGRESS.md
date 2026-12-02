@@ -185,8 +185,8 @@
   180C (gesamte Dialogmaschine), 1104:0640 `cursor_set_select`. Test
   `tests/re/test_dialog_vs_original.py` (echte Bäume aus Raum-DLG/DIALOG.DAT in 15 Räumen,
   dazu synthetische Bäume in Raum 30): zuletzt 1515 Fälle ohne Abweichung (ohne synth.);
-  voller Lauf mit synthetischen Bäumen: 1717 Fälle, **2 Abweichungen offen** (noch nicht
-  untersucht); Abdeckung 180C 363/384, 1D22 67/68, 1E17 82/85.
+  voller Lauf mit synthetischen Bäumen: 1717 Fälle, 2 Abweichungen (inzwischen behoben, Stand
+  2026-12-02: 1710 Fälle, 0 Abw., 7 Schritte mit Befehlsgrenze übersprungen, dialog.md); Abdeckung 180C 363/384, 1D22 67/68, 1E17 82/85.
 - Befunde: nur **2** Dialogslots (Schleifen ab `si = 2` mit Vordekrement);
   `dlg_active_speakers` prüft nur Slot 1; 1D22:0558 ist `text_wrap_len` und wird benutzt;
   `bubble_draw` setzt die Farbe nur einmal (Farbwechsel wirkt über Zeilen hinweg).
@@ -357,3 +357,8 @@
    Durchspielen kein Fehler des Ports gefunden; alle Überraschungen waren Spiellogik und wurden
    am Original geprüft (Raum 27 Knopf/Tür, Pause von Slot 0). ASan-Lauf aller Differenztests
    ohne Befund.
+10. 2026-12-02: `README.md` (Bauen, Originaldaten, Prüfsummen, Bedienung, bekannte
+   Abweichungen). Dialogtest erneut: 1710 Fälle, 0 Abw. Offen laut AUFTRAG: Bildvergleich
+   Original ↔ Port im Spielverlauf (Durchspieltest unter DOSBox-X abspielen), Zustandsvergleich
+   pro Tick, MSVC/macOS/Windows-Builds, CI (Frage an den Nutzer offen: kein Remote), Pakete,
+   Einstellungsmenü statt PSMCFG4.

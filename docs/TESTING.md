@@ -191,7 +191,7 @@ Zeit (rund 100 min Spielzeit, gut 20 s Rechenzeit im Release-Build).
   Skriptfehler und das Programmende. Spieltexte werden herausgefiltert. Zusätzlich muss ein
   Spielstand geschrieben worden sein. `--update` schreibt die Spur neu (nach gewollten
   Änderungen am Zeitverhalten).
-- Daten: `BIFI_DATA` (Ordner mit `BIFI.PAK` oder installiertem Spiel), sonst das lokale
+- Daten: `BIFI_DATA` (Ordner mit `BIFI.PAK`), sonst das lokale
   Originalverzeichnis im Projekt; fehlt beides, wird der Test übersprungen.
 
 Die Spur ist streng: jede Änderung an Zeitverhalten, Zufall oder Spiellogik verschiebt die
