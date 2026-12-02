@@ -43,3 +43,16 @@ Um vor dem Programmstart anzuhalten, eine Batchdatei mit `pause` vor dem Program
 verwenden und erst nach dem Setzen `key space` senden.
 
 Alle Ausgaben (Bilder, Logs) gehören nach `re/private/obs/` – nie ins Repo.
+
+## Durchspieltest im Original (`replay.py`)
+Spielt die Schrittliste des Durchspieltests (`tests/playthrough/durchspiel.txt`) im Original
+ab – mit derselben Bedeutung der Schritte wie im Port (Zone anklicken über die Zonenliste
+`DS:0496`, Inventar über `DS:1662…`, Dialogoption über `DS:058A/0594/0596`, `wait` mit derselben
+Bedingung wie `runner.cpp`). Die Zeit läuft echt (≈ 110 min für den ganzen Lauf).
+```sh
+tools/dbx/replay.py --game re/private/run/c --out re/private/obs/replay [--png] [--limit N]
+tests/playthrough/compare_original.sh re/private/obs/replay/trace.txt
+```
+`trace.txt` enthält je `w` Raum und Inventar bzw. die Optionsnummern eines Dialogmenüs (ohne
+Zeiten); `compare_original.sh` vergleicht das mit `durchspiel.expect`.
+Hinweis: XP01 bekommt dasselbe PSP wie XP00, weil DOS es nach dem Ende von XP00 wieder vergibt.
