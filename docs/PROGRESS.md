@@ -360,6 +360,7 @@
 10. 2026-12-02: `README.md` (Bauen, Originaldaten, Prüfsummen, Bedienung, bekannte
    Abweichungen). Dialogtest erneut: 1710 Fälle, 0 Abw. Durchspieltest im Original
    abgespielt (`tools/dbx/replay.py`): 284/284 Haltepunkte gleich (Raum, Inventar, Menüoptionen).
-   Offen laut AUFTRAG: Bildvergleich an diesen Haltepunkten, Zustandsvergleich
+   Bildvergleich an den Haltepunkten: nur Zeitphasen verschieden (TESTING.md). Offen laut
+   AUFTRAG: pixelgenauer Vergleich bei gleicher Zeit, Zustandsvergleich
    pro Tick, MSVC/macOS/Windows-Builds, CI (Frage an den Nutzer offen: kein Remote), Pakete,
    Einstellungsmenü statt PSMCFG4.

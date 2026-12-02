@@ -53,6 +53,7 @@ Bedingung wie `runner.cpp`). Die Zeit läuft echt (≈ 110 min für den ganzen L
 tools/dbx/replay.py --game re/private/run/c --out re/private/obs/replay [--png] [--limit N]
 tests/playthrough/compare_original.sh re/private/obs/replay/trace.txt
 ```
+Bildvergleich mit den Port-Bildern: `tools/dbx/compare_shots.py PORT_DIR OUT [--montage DIR]`.
 `trace.txt` enthält je `w` Raum und Inventar bzw. die Optionsnummern eines Dialogmenüs (ohne
 Zeiten); `compare_original.sh` vergleicht das mit `durchspiel.expect`.
 Hinweis: XP01 bekommt dasselbe PSP wie XP00, weil DOS es nach dem Ende von XP00 wieder vergibt.

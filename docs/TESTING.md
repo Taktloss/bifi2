@@ -204,3 +204,11 @@ Haltepunkten gleicher Raum, gleiches Inventar bzw. gleiche Optionsnummern wie de
 (`tests/playthrough/compare_original.sh`). Zeiten werden dabei nicht verglichen (DOSBox-X läuft
 in Echtzeit); nach dem abschließenden Mausklick ist das VGA-Bild schwarz (Rückkehr zu DOS,
 UNVERIFIED: Textmodus nicht eigens geprüft). Beobachtung in `re/private/obs/replay_full/`.
+
+**Bildvergleich an den Haltepunkten (2026-12-02):** Bilder des Ports (`gen.py --shots`) gegen
+die des Originals (`replay.py --png`), `tools/dbx/compare_shots.py`: 284 Paare, 6 pixelgleich,
+Median 226, Maximum 2543 von 64000 Pixeln (RGB-Abstand > 8). Die größten Abweichungen (w218,
+w078, w139 angesehen) sind sämtlich Zeitphasen – Abspann-Seite, Cursorposition, Position eines
+umherlaufenden Nebencharakters, Zeile eines Hintergrundgesprächs; Raum, Figuren, Panel und
+Inventar stimmen. Ein pixelgenauer Vergleich bräuchte gleiche Zeit im Original (DOSBox-X in
+virtueller Zeit), das bietet der Prüfstand bisher nicht.
