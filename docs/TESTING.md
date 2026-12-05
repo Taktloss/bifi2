@@ -273,6 +273,23 @@ anzuhalten, `OUT/frames.bin`:
   beantwortet und gezählt.
 - Kennung 7: Die Einblend-Schleife würfelt, bis 1 s vergangen ist (Original bei 3000 Zyklen
   rund 30 000-mal, Port rund 500-mal). Dort übernimmt der Port den RNG-Zustand.
+- Bilder mit Zeitscheibe werden seit 2026-12-05 auch verglichen, ohne die Felder, die die
+  Zeitscheibe selbst schreibt (Eingabemodul `DS:0380…04FF`, Mausposition, Hover-Zone und
+  Cursor-Zufall `DS:19A8…19BF`). Meldung `Bild N (Zeitscheibe): …`.
+- Zeitscheibe vor der Bildlogik: Der Timer-Interrupt kommt im Original meist in der Warteschleife
+  am Bildende, dann wirkt die gelesene Maus im nächsten Bild (Port: über den übernommenen
+  DGROUP). Kommt er früher im Bild, wertet die Bildlogik die neue Maus schon im selben Bild aus.
+  Die Folgen außerhalb von DGROUP (etwa ein Hover-Text im Sprechblasenpuffer auf dem Heap) gehen
+  dem Port dann verloren. Beleg `framelog14` Bild 27 480: Mausweg −36 in der Zeitscheibe. Das
+  Original schreibt „Zu den Studios“ in den Puffer von Slot 0 (`32B4:0000`, Abbild 27 500),
+  der Port behält „03 0B Ja, tu das mal.“ und meldet in Bild 27 481 Ereignis 7 und andere
+  Blasenmaße (`1E40`, `1E4A`, `1E4E`). Danach geht die Figur nicht los (`1772` bleibt 43h).
+  Die Aufzeichnung zeigt nicht, wann im Bild der Interrupt kam (der Zähler zählt Datensätze).
+  Daher zwei Wege: ein Klick mit `input_reset` im selben Bild (Kennung 4 nach dem Lauf) zeigt es
+  direkt. Sonst findet `tools/dbx/framereplay_force.py OUT` die Bilder durch wiederholtes
+  Nachspielen. Ein Bild `N (Zeitscheibe)` mit Unterschieden kommt in `BIFI_FRAMELOG_FORCE=N,…`,
+  falls das Vorziehen den Unterschied beseitigt. In diesen Bildern läuft die Zeitscheibe des
+  Ports am Bildanfang mit den Werten des Originals. Ergebnis in `OUT/force.txt`.
 - `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet,
   mit dem ANI-Objekt bei Animationsdauern) und die Aufrufe der `--trace`-Adressen; der Port
   meldet dazu `sprite_play_seq`, `sprite_play_seq_any` und `room04_dialog_event` (`20BC:030C`),
@@ -283,9 +300,11 @@ Dialogmenü, `--limit 2`, 20 784 Bilder):** 14 033 Bilder verglichen, davon **ei
 Unterschieden**; RNG-Würfe in allen 1519 Bildern mit Würfen gleich; `sprite_play_seq` (103
 Aufrufe) und Raum-4-Dialogereignisse (19) in Werten und Bildnummern gleich.
 - Bild 18 857: `DS:0396`/`0397` FF/00, `0458` 00/04, `0464` 14/13, `0466` 00/01
-  (Original/Port): Im Original lief hier ein `input_reset`, im Port nicht. UNVERIFIED: Ursache;
-  vermutlich liegt der Interrupt der eingefrorenen Zeitscheibe im Original nach dem ersten
-  `cursor_show` des Bildes (Nachbildung s. o. setzt ihn davor). Keine Folgen in späteren Bildern.
+  (Original/Port): Im Original lief hier ein `input_reset`, im Port nicht. **Seit dem eigenen
+  70-Hz-Rücklauf (2026-12-03, `Machine::wait_vretrace`) gleich**: Nachgespielt am 2026-12-05
+  ist `framelog10` in allen 14 033 verglichenen Bildern gleich (0 Bytes Unterschied). Der
+  Rücklauf in Cursor-Übergängen lag vorher an der Bildgrenze und verschob damit die Lage der
+  eingefrorenen Zeitscheibe im Bild (Deutung; UNVERIFIED im Einzelnen).
 - Die frühere Animationsabweichung in Raum 4 (ab Bild ≈ 20 066, ein zusätzlicher Wurf
   `13F7:183C` im Original) war ein Fehler des Nachspielens, nicht des Ports: Der Klick auf die
   Dialogzeile kam im Original über das Nachholen nach einer eingefrorenen Zeitscheibe
@@ -295,5 +314,26 @@ Aufrufe) und Raum-4-Dialogereignisse (19) in Werten und Bildnummern gleich.
   (Rückrufstapel SS 3236, Programmstapel 3031); behoben mit `frozen_ticks`.
 - Vor der RNG-Übernahme (Kennung 7) liefen die Animationen von Anfang an phasenverschoben:
   Der Raumaufbau würfelt Animationsdauern mit dem schon verschiedenen Zustand.
+
+**Ergebnis 2026-12-05 (alle Aufzeichnungen, mit Vergleich der Zeitscheibenbilder und
+`framereplay_force.py`):**
+
+| Aufzeichnung | Bilder | verglichen | vorgezogen | mit Unterschieden |
+|---|---|---|---|---|
+| `framelog10` | 20 784 | 20 783 | 2 | 1 |
+| `framelog11` | 123 505 | 123 504 | 68 | 11 (vorher 469) |
+| `framelog12` | 31 264 | 31 263 | 7 | 2 |
+| `framelog13` | 28 292 | 28 291 | 4 | 1 |
+| `framelog14` | 28 587 | 28 586 | 7 | 1 (vorher 26 bei nur 19 659 verglichenen) |
+
+Was bleibt:
+- In jeder Aufzeichnung 1–7 Bilder `058C`/`1E2E` (Dialogmenü: gewählte Zeile, Neuzeichnen) in
+  einem langen Bild mit mehreren Zeitscheibenläufen. Das Menü meldet seine Hover-Zone
+  (`DS:19B8`) erst im Lauf des Bildes an, die Zeitscheibe trifft sie danach, `dlg_input` sieht
+  sie noch im selben Bild. Vorziehen an den Bildanfang hilft nicht. Nur DGROUP, im nächsten Bild
+  wieder gleich.
+- `framelog11`: drei Bilder mit Abweichungen bei `0466`/`input_reset` (Lage der eingefrorenen
+  Zeitscheibe, wie früher Bild 18 857) und in Bild 62 282 zwei synchrone Mausaufrufe nur im Port.
+  UNVERIFIED: Ursache.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

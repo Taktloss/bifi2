@@ -25,15 +25,27 @@ FrameReplay::FrameReplay(const std::string& path)
 {
     if (!in_ || !slot_in_ || !look_in_)
         throw std::runtime_error("Bildaufzeichnung fehlt: " + path);
+    // BIFI_FRAMELOG_FORCE=N[,N…]: frames whose slot ran before the frame logic used the mouse
+    // (found by an earlier run: "Bild N+1 (Zeitscheibe)" with differences)
+    if (const char* env = std::getenv("BIFI_FRAMELOG_FORCE")) {
+        std::string list = env;
+        for (std::size_t pos = 0; pos < list.size();) {
+            const std::size_t end = std::min(list.find(',', pos), list.size());
+            if (end > pos)
+                force_list_.insert(std::stol(list.substr(pos, end - pos)));
+            pos = end + 1;
+        }
+    }
 }
 
 FrameReplay::~FrameReplay()
 {
     std::fprintf(stderr, "Bildvergleich: %ld Datensätze, %ld Bilder, davon %ld verglichen "
-                         "(übrige mit Maus-Zeitscheibe), %ld mit Unterschieden (%ld Bytes); Mausaufrufe "
-                         "nur im Original %ld, nur im Port %ld; Zeitscheibe bei eingefrorenem Cursor in "
-                         "%ld Bildern nachgebildet\n",
-                 recs_, frames_, compared_, frames_diff_, bytes_diff_, skipped_, extra_, frozen_frames_);
+                         "(%ld mit Maus-Zeitscheibe, ohne Eingabefelder), %ld mit Unterschieden (%ld Bytes); "
+                         "Mausaufrufe nur im Original %ld, nur im Port %ld; Zeitscheibe bei eingefrorenem Cursor "
+                         "in %ld Bildern nachgebildet, Zeitscheibe am Bildanfang in %ld\n",
+                 recs_, frames_, compared_, compared_slot_, frames_diff_, bytes_diff_, skipped_, extra_,
+                 frozen_frames_, forced_frames_);
 }
 
 std::size_t FrameReplay::data_size(std::uint32_t tag)
@@ -134,13 +146,13 @@ bool FrameReplay::next(std::uint32_t tag)
             return true;
         }
         if (tag == 1 || tag == 7) { // the original made a synchronous call more
-            if (skipped_++ < 20)
+            if (skipped_++ < 20 || rng_listing())
                 std::fprintf(stderr, "Bildvergleich: Bild %ld: Original bei %04X:%04X (Kennung %u), Port nicht\n",
                              frames_, cur_.regs[0], cur_.regs[1], cur_.tag);
             have_ = false;
             continue;
         }
-        if (extra_++ < 20)
+        if (extra_++ < 20 || rng_listing())
             std::fprintf(stderr, "Bildvergleich: Bild %ld: Port bei Kennung %u, Original nicht\n", frames_, tag);
         return false;
     }
@@ -151,6 +163,11 @@ bool FrameReplay::next(std::uint32_t tag)
 void FrameReplay::look_ahead()
 {
     std::uint32_t ticks = 0;
+    bool slot_read = false; // a slot run (not frozen) read the mouse in this frame
+    bool in_run = false;    // tags 2/3 belong to a slot run (as from_slot)
+    bool catch_up = false;  // a synchronous input_tick follows a frozen slot run in this frame
+    std::uint32_t late = 0;
+    force_ticks_ = 0;
     while (!look_eof_) {
         if (!look_have_) {
             if (!read(look_in_, look_, true)) {
@@ -164,15 +181,39 @@ void FrameReplay::look_ahead()
             continue;
         }
         if (look_.tag == 1) {
+            // still pending at the next frame (counted, not caught up): at the frame end
             const std::uint16_t pending = static_cast<std::uint16_t>(look_.data[0x3B8] | look_.data[0x3B9] << 8);
-            ticks -= std::min<std::uint32_t>(ticks, pending);
-            break; // stays pending for the next frame
+            late = std::min<std::uint32_t>(ticks, pending);
+            ticks -= late;
+            break;
         }
         if (look_.tag == 9 && (look_.data[1] & 0x80))
             ticks += look_.regs[2];
+        if (look_.tag == 9)
+            in_run = !(look_.data[1] & 0x80);
+        else if ((look_.tag == 2 || look_.tag == 3) && !in_run && ticks)
+            catch_up = true;
+        if (look_.tag == 3)
+            in_run = false;
+        // The slot read the mouse and the game reset the input within the same frame
+        // (input_reset after a click): it handled the click in this frame.
+        if (look_.tag == 9 && !(look_.data[1] & 0x80) && !slot_read) {
+            slot_read = true;
+            force_ticks_ = look_.regs[2];
+        } else if (look_.tag == 4 && slot_read) {
+            force_ = true;
+        }
         look_have_ = false;
     }
-    frozen_ = static_cast<std::uint16_t>(ticks);
+    if (slot_read && force_list_.count(frames_))
+        force_ = true;
+    if (!force_)
+        force_ticks_ = 0;
+    // Caught up in this frame: these ticks count before the first cursor_show/cursor_unfreeze.
+    // Ticks still pending at the next frame were counted after the last one: they come at the
+    // frame end (next on_frame, before the comparison).
+    frozen_ = catch_up ? static_cast<std::uint16_t>(ticks) : 0;
+    late_ticks_ = static_cast<std::uint16_t>(late + (catch_up ? 0 : ticks));
 }
 
 void FrameReplay::frozen_ticks(Program& x)
@@ -187,12 +228,20 @@ void FrameReplay::frozen_ticks(Program& x)
 
 void FrameReplay::on_frame(Program& x)
 {
+    if (late_ticks_) {
+        x.ds.set16(0x3B8, static_cast<std::uint16_t>(x.ds.u16(0x3B8) + late_ticks_));
+        x.ds.set16(0x466, static_cast<std::uint16_t>(x.ds.u16(0x466) + late_ticks_));
+        late_ticks_ = 0;
+    }
     next(1);
     snapshot(x);
     frame_count_ = cur_.count;
     frame_since_slot_ = true;
     const std::vector<std::uint8_t>& orig = cur_.data;
-    const bool compare = frames_ > 0 && !slot_ran_;
+    // Frames whose slot read the mouse are compared without the fields the slot itself writes
+    // (input module DS:0380…04FF, mouse position and cursor animation DS:19A8…19BF).
+    const bool slot_frame = slot_ran_;
+    const bool compare = frames_ > 0;
     slot_ran_ = false;
     if (compare) {
         ++compared_;
@@ -208,6 +257,8 @@ void FrameReplay::on_frame(Program& x)
         for (std::uint16_t o = 0; o < kDgroupSize; ++o) {
             if (o >= kCounterBlock && o < kCounterBlock + kCounterBytes)
                 continue;
+            if (slot_frame && ((o >= 0x380 && o < 0x500) || (o >= 0x19A8 && o < 0x19C0)))
+                continue;
             if (x.ds.u8(o) != orig[o])
                 diff(" %04X:%02X/%02X", o, orig[o], x.ds.u8(o));
         }
@@ -217,11 +268,13 @@ void FrameReplay::on_frame(Program& x)
             if (p != orig[kDgroupSize + i])
                 diff(" RNG+%u:%02X/%02X", i, orig[kDgroupSize + i], p);
         }
+        if (slot_frame)
+            ++compared_slot_;
         if (n) {
             ++frames_diff_;
             bytes_diff_ += n;
-            std::fprintf(stderr, "Bild %ld: %d Bytes verschieden (DS:Adr Original/Port):%s%s\n", frames_, n,
-                         list.c_str(), n > 24 ? " …" : "");
+            std::fprintf(stderr, "Bild %ld%s: %d Bytes verschieden (DS:Adr Original/Port):%s%s\n", frames_,
+                         slot_frame ? " (Zeitscheibe)" : "", n, list.c_str(), n > 24 ? " …" : "");
         }
     }
     ++frames_;
@@ -230,6 +283,14 @@ void FrameReplay::on_frame(Program& x)
     for (std::uint16_t i = 0; i < 4; ++i)
         x.mem.set8(core::ghidra_seg(0x303D), static_cast<std::uint16_t>(2 + i), orig[kDgroupSize + i]);
     look_ahead();
+    if (force_) {
+        // run the port's slot now with the original's values (instead of skipping it), so the
+        // click reaches the frame logic as in the original; the regular one stays skipped
+        force_ = false;
+        forced_run_ = true;
+        ++forced_frames_;
+        x.input_timer_slot(force_ticks_);
+    }
 }
 
 // BIFI_FRAMELOG_SNAP=N:datei[,N:datei…] – 1 MB DOS memory at the entry of frame N (before the
@@ -278,6 +339,12 @@ void FrameReplay::on_rnd(std::uint16_t lo, std::uint16_t hi, core::FarPtr ani)
 
 bool FrameReplay::slot_begin()
 {
+    if (forced_run_) {
+        forced_run_ = false;
+        in_slot_ = true;
+        slot_loaded_ = false;
+        return true;
+    }
     if (frame_since_slot_) {
         frame_since_slot_ = false;
         return false;

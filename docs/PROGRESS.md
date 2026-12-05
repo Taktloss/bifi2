@@ -398,3 +398,11 @@
    langsamer als das Original. Am Original gemessen (`tools/dbx/retrace.py`): 70 Rückläufe je
    Sekunde, 460 Wartestellen im Intro. Jetzt eigener virtueller Rücklauf mit 70,086 Hz
    (`Machine::wait_vretrace`); Durchspieltest in allen Zuständen gleich, Zeiten neu.
+   Bildvergleich `framelog10` danach: 14 033 von 14 033 verglichenen Bildern gleich (vorher 1
+   mit Unterschied).
+17. **Bildvergleich (2026-12-05):** Raum-4-Abweichung (`framelog14` Bild 27 481, Ereignis 7,
+   Figur bleibt stehen) war ein Fehler des Nachspielens. Die Zeitscheibe des Originals lief vor
+   der Bildlogik, der Hover-Text auf dem Heap fehlte dem Port. Jetzt werden auch
+   Zeitscheibenbilder verglichen; `tools/dbx/framereplay_force.py` findet die Bilder, in denen die
+   Zeitscheibe vorzuziehen ist (`BIFI_FRAMELOG_FORCE`). `framelog11` 469 → 11 Bilder mit
+   Unterschied, die übrigen Aufzeichnungen 1–2 (TESTING.md Abschnitt 5).

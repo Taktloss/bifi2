@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <fstream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,16 +40,23 @@ class Program;
 // At each game_frame the port compares its DGROUP with the original's (without the counter
 // block DS:1CE8…1CFF) and the RNG state, then takes both over, so every difference shows
 // the frame in which it arises. Frames during which the original's timer slot read the mouse
-// (tags 2/3 of a slot run) are taken over without comparison. The port's slot is
+// (tags 2/3 of a slot run) are compared without the fields the slot writes itself (input
+// module DS:0380…04FF, DS:19A8…19BF) and reported as "Bild N (Zeitscheibe)". The port's slot is
 // skipped once after each game_frame (its effects come with the next DGROUP); in loops
 // without game_frame (menus) it runs and gets the original's input_tick values (tags 2/3,
-// slot and synchronous) in order, read by a second file position after the last frame. Slot runs of the original while the cursor was
-// frozen (tag 9 with bit 15) only count ticks; their effect matters within the frame (the
-// next cursor_show/cursor_unfreeze catches up: input_tick, input_reset, and so the mouse
+// slot and synchronous) in order, read by a second file position after the last frame.
+// Slot runs of the original while the cursor was frozen (tag 9 with bit 15) only count ticks;
+// the next cursor_show/cursor_unfreeze catches up (input_tick, input_reset, and so the mouse
 // button). A third file position looks ahead to the next frame record and collects these
-// ticks; the port adds them at its first cursor_show/cursor_unfreeze of the frame
-// (frozen_ticks). Synchronous mouse calls (tags 4/5 and synchronous 2/3) return
-// the original's values in order. End of the file ends XP01 (FatalExit "").
+// ticks: if the original caught up in this frame (a synchronous input_tick follows), the port
+// adds them at its first cursor_show/cursor_unfreeze of the frame (frozen_ticks), else at the
+// frame end. If a slot run of the original read the mouse and the game called input_reset
+// later in the same frame, it handled a click within the frame: the port then runs its slot at
+// the frame start with the original's values instead of skipping it; the same for the frames
+// in BIFI_FRAMELOG_FORCE (an earlier run found that the original's slot ran before the frame
+// logic used the mouse there, tools/dbx/framereplay_force.py). Synchronous mouse calls
+// (tags 4/5 and synchronous 2/3) return the original's values in order. End of the file ends
+// XP01 (FatalExit "").
 class FrameReplay {
 public:
     explicit FrameReplay(const std::string& path);
@@ -93,13 +101,19 @@ private:
     bool have_ = false, look_have_ = false, look_eof_ = false;
     bool main_run_ = false; // from_slot state of the main position
     std::uint64_t frame_count_ = 0;
-    std::uint16_t frozen_ = 0; // ticks to add in this frame
+    std::uint16_t frozen_ = 0;     // ticks to add at the first cursor_show/unfreeze
+    std::uint16_t late_ticks_ = 0; // ticks to add at the frame end (not caught up in it)
+    // The original's slot read a click that the frame handled itself (input_reset after it):
+    // the port runs its slot at the frame start with these ticks (look_ahead, on_frame).
+    bool force_ = false, forced_run_ = false;
+    std::uint16_t force_ticks_ = 0;
+    std::set<long> force_list_; // BIFI_FRAMELOG_FORCE
     bool frame_since_slot_ = false, in_slot_ = false, slot_loaded_ = false, slot_eof_ = false,
          slot_ran_ = false;
     std::int16_t slot_mx_ = 0, slot_my_ = 0;
     std::uint16_t slot_btn_ = 0;
     long recs_ = 0, frames_ = 0, compared_ = 0, frames_diff_ = 0, bytes_diff_ = 0, skipped_ = 0,
-         extra_ = 0, frozen_frames_ = 0;
+         extra_ = 0, frozen_frames_ = 0, forced_frames_ = 0, compared_slot_ = 0;
 };
 
 } // namespace bifi::engine
