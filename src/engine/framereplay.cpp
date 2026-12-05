@@ -296,6 +296,8 @@ void FrameReplay::on_frame(Program& x)
                          slot_frame ? " (Zeitscheibe)" : "", n, list.c_str(), n > 24 ? " …" : "");
         }
     }
+    if (std::getenv("BIFI_FRAMELOG_DEBUG") && x.ds.u8(0x458) != orig[0x458])
+        std::fprintf(stderr, "DBG Bild %ld Zeigerpuffer 0458 %02X/%02X\n", frames_, orig[0x458], x.ds.u8(0x458));
     ++frames_;
     for (std::uint16_t o = 0; o < kDgroupSize; ++o)
         x.ds.set8(o, orig[o]);

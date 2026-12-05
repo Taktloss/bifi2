@@ -274,7 +274,8 @@ anzuhalten, `OUT/frames.bin`:
   beim Raumwechsel mit über 100 eingefrorenen Läufen, doppelt). Beleg `framelog11` Bild 39 082,
   39 923, 62 282, 73 019, 121 589.
 - `BIFI_FRAMELOG_DEBUG=1` meldet je Bild die verbrauchten Mausaufrufe (Datensatznummer),
-  `frozen_ticks` und die Zeitscheibenläufe des Ports.
+  `frozen_ticks` und die Zeitscheibenläufe des Ports, dazu Bilder, in denen der Wechsel der
+  Zeigerpuffer (`DS:0458`) des Ports vor der Übernahme von dem des Originals abweicht.
 - Synchrone Mausaufrufe (4/5) bekommen die Werte des Originals der Reihe nach. Wie oft sie vor
   einem Bild vorkommen, hängt vom Zeitverhalten ab; überzählige werden übersprungen bzw. mit 0
   beantwortet und gezählt.
@@ -344,5 +345,33 @@ Was bleibt:
   dem Verwerfen der Ticks vor einem Reset und dem Abschalten der eigenen eingefrorenen
   Zeitscheibe behoben (s. o.). Damit bleibt in allen Aufzeichnungen nur der Fall
   `058C`/`1E2E`.
+
+**Speicher- und Pixelvergleich an Speicherabbildern (2026-12-05,
+`tools/dbx/framereplay_mem.py OUT`):** Für Aufzeichnungen mit `--snap N …` schreibt der Port
+an denselben Bildern sein Abbild (`BIFI_FRAMELOG_SNAP`, mit `OUT/force.txt`). Verglichen werden
+der Bildpuffer der Engine (`DS:1D24`, Pixel ab +8), VGA `A000` und der Speicher von `0824:0000`
+bis `9FFF:000F` ohne DGROUP. Den Heap überträgt der Nachspieler nicht, er wird also unabhängig
+geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
+- `framelog14`, 544 Abbilder (Bild 15 000–28 575, alle 25 Bilder; Raum 1, Raum 4 mit
+  Dialogmenüs): **Bildpuffer in allen 544 pixelgleich.** Speicher außerhalb DGROUP gleich bis
+  auf die bekannten Bereiche unten, also auch der ganze Heap (Raumbilder, Sprites,
+  Animationszustand, Textpuffer).
+- VGA: Im Original weicht VGA in allen 544 Abbildern vom Bildpuffer nur in einem Kästchen um
+  die Zeigerposition (`DS:19AC/19AE`, höchstens 12 Pixel daneben) ab. Der Puffer ist also das ganze Bild
+  ohne Zeiger. VGA beider Seiten gleich in 188 Abbildern, in den übrigen 356 nur im Zeiger des
+  Originals oder in Zeigerresten des Ports (VGA des Ports ≠ eigener Puffer), sonst 0 Pixel.
+  Ursache der Reste ist das Nachspielen: Der Zeiger wird im Original in der Zeitscheibe
+  gezeichnet. Seine Hintergrundpuffer liegen auf dem Heap (`DS:045A/045E`), welcher gilt, steht
+  in DGROUP (`DS:0458 ^= 4`). Mit der übernommenen DGROUP stellt der Port ab Bild 18 796 (erste
+  Abweichung von `0458`) zeitweise aus dem anderen Puffer wieder her. Sichtbar wird das ab
+  Bild 19 550, wenn sich der Zeiger bewegt. Der Zeichenweg des Zeigers ist im Differenztest
+  `test_m2819_vs_original.py` (mit A000) geprüft.
+- Bekannte Abweichungen im Speicher (Port bildet sie bewusst nicht nach): gesicherte DS/Vektoren
+  im Startup (`1000:01C6`, `0377`), gesicherter INT-9-Vektor (`2819:0450`), Sprungtabelle des
+  Tontreibers (`2975:030C`), Timerkern `29C8` (Zustand im `VirtualPit`, Vektoren), Clip-Zwischenwerte
+  `2EA0:00C2…00D3` (`m2ea0.cpp`), gesicherte Vektoren `2FB8:00F2…0101`, Programmstapel
+  (DGROUP-Ende bis Arena `DS:007D`), Rückruf-Stapel des Timers (Heapblock mit 7Eh Paragraphen,
+  `xalloc(7D0h)` aus `sys_init`), Zeigerpuffer, Kettenglied von DOSBox bei `9FFF:0000`.
+  Alle in allen Abbildern gleich bleibend, außer Zeigerpuffer, Timerkern und Clip-Zwischenwerten.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

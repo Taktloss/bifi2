@@ -408,3 +408,9 @@
    Unterschied, die übrigen Aufzeichnungen 1–2 (TESTING.md Abschnitt 5). Übrig ist nur noch
    die Hover-Zeile des Dialogmenüs in langen Bildern (`058C`/`1E2E`, nur DGROUP, im nächsten
    Bild wieder gleich).
+18. **Speicher- und Pixelvergleich (2026-12-05):** `tools/dbx/framereplay_mem.py` vergleicht an
+   den Speicherabbildern einer Aufzeichnung Bildpuffer, VGA und den ganzen DOS-Speicher außer
+   DGROUP. `framelog14`, 544 Abbilder: Bildpuffer pixelgleich, Heap gleich, VGA nur im
+   Mauszeiger verschieden (Nachspielfehler: Zeigerpuffer-Wechsel `0458` kommt mit der DGROUP des
+   Originals), übrige Abweichungen sind bewusst nicht nachgebildete Bereiche (TESTING.md
+   Abschnitt 5).
