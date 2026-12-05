@@ -404,5 +404,7 @@
    Figur bleibt stehen) war ein Fehler des Nachspielens. Die Zeitscheibe des Originals lief vor
    der Bildlogik, der Hover-Text auf dem Heap fehlte dem Port. Jetzt werden auch
    Zeitscheibenbilder verglichen; `tools/dbx/framereplay_force.py` findet die Bilder, in denen die
-   Zeitscheibe vorzuziehen ist (`BIFI_FRAMELOG_FORCE`). `framelog11` 469 → 11 Bilder mit
-   Unterschied, die übrigen Aufzeichnungen 1–2 (TESTING.md Abschnitt 5).
+   Zeitscheibe vorzuziehen ist (`BIFI_FRAMELOG_FORCE`). `framelog11` 469 → 7 Bilder mit
+   Unterschied, die übrigen Aufzeichnungen 1–2 (TESTING.md Abschnitt 5). Übrig ist nur noch
+   die Hover-Zeile des Dialogmenüs in langen Bildern (`058C`/`1E2E`, nur DGROUP, im nächsten
+   Bild wieder gleich).

@@ -1848,7 +1848,7 @@ void Program::input_shutdown()
 // orig: XP01 2819:0D10 input_timer_slot(ticks) – timer slot 0 (50 Hz).
 void Program::input_timer_slot(std::uint16_t ticks)
 {
-    if (replay && !replay->slot_begin()) // frame comparison (framereplay.h)
+    if (replay && !replay->slot_begin(s16(ds.u16(in_ds(0x3B6))) < 0)) // frame comparison (framereplay.h)
         return;
     struct SlotEnd {
         FrameReplay* r;

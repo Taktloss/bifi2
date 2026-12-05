@@ -50,7 +50,9 @@ class Program;
 // button). A third file position looks ahead to the next frame record and collects these
 // ticks: if the original caught up in this frame (a synchronous input_tick follows), the port
 // adds them at its first cursor_show/cursor_unfreeze of the frame (frozen_ticks), else at the
-// frame end. If a slot run of the original read the mouse and the game called input_reset
+// frame end. Ticks before an input_reset of the game (4/5 not followed by the synchronous
+// input_tick) are dropped (the reset clears the counters). The port's own slot does not run
+// while frozen during game frames (it would count twice). If a slot run of the original read the mouse and the game called input_reset
 // later in the same frame, it handled a click within the frame: the port then runs its slot at
 // the frame start with the original's values instead of skipping it; the same for the frames
 // in BIFI_FRAMELOG_FORCE (an earlier run found that the original's slot ran before the frame
@@ -69,7 +71,7 @@ public:
     void sync_rng(Program& x);
     void trace(const char* what, std::uint16_t a0, std::uint16_t a1, std::uint16_t a2);
     // Input timer slot: false = skip it; otherwise mouse calls up to slot_end are slot calls.
-    bool slot_begin();
+    bool slot_begin(bool frozen);
     void slot_end() { in_slot_ = false; }
     // cursor_show/cursor_unfreeze: adds the ticks the original's slot counted while the
     // cursor was frozen in this frame to DS:03B8/0466 (once per frame).

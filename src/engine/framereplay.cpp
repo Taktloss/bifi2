@@ -142,6 +142,9 @@ bool FrameReplay::next(std::uint32_t tag)
             t += 2; // synchronous input_tick: values like input_reset
         }
         if (t == tag) {
+            if (std::getenv("BIFI_FRAMELOG_DEBUG"))
+                std::fprintf(stderr, "DBG Bild %ld Kennung %u (Datensatz %llu)\n", frames_, tag,
+                             static_cast<unsigned long long>(cur_.count));
             have_ = false;
             return true;
         }
@@ -167,6 +170,8 @@ void FrameReplay::look_ahead()
     bool in_run = false;    // tags 2/3 belong to a slot run (as from_slot)
     bool catch_up = false;  // a synchronous input_tick follows a frozen slot run in this frame
     std::uint32_t late = 0;
+    bool after_reset = false;
+    std::uint32_t caught = 0; // ticks before the catching up
     force_ticks_ = 0;
     while (!look_eof_) {
         if (!look_have_) {
@@ -180,6 +185,15 @@ void FrameReplay::look_ahead()
             look_have_ = false;
             continue;
         }
+        // input_reset clears DS:03B8/0466: frozen ticks before a reset of the game (4/5 not
+        // followed by a synchronous input_tick, i.e. not the catching up itself) are lost
+        if (after_reset && look_.tag != 5 && look_.tag != 6 && look_.tag != 8) {
+            after_reset = false;
+            if (look_.tag != 2)
+                ticks = 0;
+        }
+        if (look_.tag == 4)
+            after_reset = true;
         if (look_.tag == 1) {
             // still pending at the next frame (counted, not caught up): at the frame end
             const std::uint16_t pending = static_cast<std::uint16_t>(look_.data[0x3B8] | look_.data[0x3B9] << 8);
@@ -191,8 +205,11 @@ void FrameReplay::look_ahead()
             ticks += look_.regs[2];
         if (look_.tag == 9)
             in_run = !(look_.data[1] & 0x80);
-        else if ((look_.tag == 2 || look_.tag == 3) && !in_run && ticks)
+        else if ((look_.tag == 2 || look_.tag == 3) && !in_run && ticks && !catch_up) {
             catch_up = true;
+            caught = ticks;
+            ticks = 0;
+        }
         if (look_.tag == 3)
             in_run = false;
         // The slot read the mouse and the game reset the input within the same frame
@@ -212,12 +229,14 @@ void FrameReplay::look_ahead()
     // Caught up in this frame: these ticks count before the first cursor_show/cursor_unfreeze.
     // Ticks still pending at the next frame were counted after the last one: they come at the
     // frame end (next on_frame, before the comparison).
-    frozen_ = catch_up ? static_cast<std::uint16_t>(ticks) : 0;
+    frozen_ = catch_up ? static_cast<std::uint16_t>(caught + ticks) : 0;
     late_ticks_ = static_cast<std::uint16_t>(late + (catch_up ? 0 : ticks));
 }
 
 void FrameReplay::frozen_ticks(Program& x)
 {
+    if (std::getenv("BIFI_FRAMELOG_DEBUG"))
+        std::fprintf(stderr, "DBG Bild %ld frozen_ticks %u 03B8=%u\n", frames_, frozen_, x.ds.u16(0x3B8));
     if (!frozen_)
         return;
     ++frozen_frames_;
@@ -337,14 +356,22 @@ void FrameReplay::on_rnd(std::uint16_t lo, std::uint16_t hi, core::FarPtr ani)
         std::fprintf(stderr, "RNG Bild %ld Port (%u, %u) a=%04X:%04X\n", frames_, lo, hi, ani.seg, ani.off);
 }
 
-bool FrameReplay::slot_begin()
+bool FrameReplay::slot_begin(bool frozen)
 {
+    if (std::getenv("BIFI_FRAMELOG_DEBUG"))
+        std::fprintf(stderr, "DBG Bild %ld slot frozen=%d since=%d forced=%d\n", frames_, frozen, frame_since_slot_,
+                     forced_run_);
     if (forced_run_) {
         forced_run_ = false;
         in_slot_ = true;
         slot_loaded_ = false;
         return true;
     }
+    // Frozen: the slot only counts DS:03B8/0466. During game frames the original's counted
+    // ticks come from the recording (look_ahead: frozen_ticks, late ticks), so the port's own
+    // run would count twice (long frames, e.g. room changes with many frozen runs).
+    if (frozen && frame_count_ != 0)
+        return false;
     if (frame_since_slot_) {
         frame_since_slot_ = false;
         return false;

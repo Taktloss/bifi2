@@ -267,7 +267,14 @@ anzuhalten, `OUT/frames.bin`:
   Klick auf eine Dialogzeile an. Der Port sieht bis zum nächsten Bild-Datensatz voraus, summiert
   diese Ticks und zählt sie beim ersten `cursor_show`/`cursor_unfreeze` des Bildes dazu
   (`FrameReplay::frozen_ticks`). UNVERIFIED: dass der Interrupt immer vor diesem ersten Aufruf
-  liegt; ein Bild (s. u.) deutet auf eine Ausnahme.
+  liegt; ein Bild (s. u.) deutet auf eine Ausnahme. Seit 2026-12-05: Ticks vor einem
+  `input_reset` des Spiels (Kennung 4/5, auf die kein synchrones `input_tick` folgt) entfallen,
+  denn der Reset löscht `03B8`/`0466`. Die eigene Zeitscheibe des Ports läuft bei
+  eingefrorenem Cursor innerhalb von Spielbildern nicht mehr (sie zählte in langen Bildern, etwa
+  beim Raumwechsel mit über 100 eingefrorenen Läufen, doppelt). Beleg `framelog11` Bild 39 082,
+  39 923, 62 282, 73 019, 121 589.
+- `BIFI_FRAMELOG_DEBUG=1` meldet je Bild die verbrauchten Mausaufrufe (Datensatznummer),
+  `frozen_ticks` und die Zeitscheibenläufe des Ports.
 - Synchrone Mausaufrufe (4/5) bekommen die Werte des Originals der Reihe nach. Wie oft sie vor
   einem Bild vorkommen, hängt vom Zeitverhalten ab; überzählige werden übersprungen bzw. mit 0
   beantwortet und gezählt.
@@ -321,7 +328,7 @@ Aufrufe) und Raum-4-Dialogereignisse (19) in Werten und Bildnummern gleich.
 | Aufzeichnung | Bilder | verglichen | vorgezogen | mit Unterschieden |
 |---|---|---|---|---|
 | `framelog10` | 20 784 | 20 783 | 2 | 1 |
-| `framelog11` | 123 505 | 123 504 | 68 | 11 (vorher 469) |
+| `framelog11` | 123 505 | 123 504 | 68 | 7 (vorher 469) |
 | `framelog12` | 31 264 | 31 263 | 7 | 2 |
 | `framelog13` | 28 292 | 28 291 | 4 | 1 |
 | `framelog14` | 28 587 | 28 586 | 7 | 1 (vorher 26 bei nur 19 659 verglichenen) |
@@ -332,8 +339,10 @@ Was bleibt:
   (`DS:19B8`) erst im Lauf des Bildes an, die Zeitscheibe trifft sie danach, `dlg_input` sieht
   sie noch im selben Bild. Vorziehen an den Bildanfang hilft nicht. Nur DGROUP, im nächsten Bild
   wieder gleich.
-- `framelog11`: drei Bilder mit Abweichungen bei `0466`/`input_reset` (Lage der eingefrorenen
-  Zeitscheibe, wie früher Bild 18 857) und in Bild 62 282 zwei synchrone Mausaufrufe nur im Port.
-  UNVERIFIED: Ursache.
+- Die früheren Abweichungen in `framelog11` bei `0466`/`input_reset` (Bild 39 082, 39 923,
+  73 019, 121 589) und die zwei überzähligen Mausaufrufe des Ports in Bild 62 282 sind seit
+  dem Verwerfen der Ticks vor einem Reset und dem Abschalten der eigenen eingefrorenen
+  Zeitscheibe behoben (s. o.). Damit bleibt in allen Aufzeichnungen nur der Fall
+  `058C`/`1E2E`.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.
