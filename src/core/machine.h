@@ -121,4 +121,10 @@ private:
     std::vector<std::int16_t> audio_;        // published, guarded by mu_
 };
 
+// Default DAC of the VGA BIOS after INT 10h AX=0013h (6-bit RGB): 16 EGA colours, 16 grey
+// steps, 9 hue circles of 24 entries (3 intensities x 3 saturations), 8 x black. The game
+// never sets some entries (e.g. 64-79), there the original keeps these values
+// (docs/modules/sysinit.md, Videomodus).
+std::array<std::uint8_t, 256 * 3> vga_default_dac();
+
 } // namespace bifi::core

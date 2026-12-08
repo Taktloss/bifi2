@@ -276,3 +276,18 @@ TEST("heap 307D: start-up layout as observed in DOSBox-X (docs/modules/heap.md)"
     CHECK_EQ(mem.u16(0x3374, 1), 0);
     CHECK_EQ(h.free(back), 3);               // header unchanged, region list check fails
 }
+
+TEST("vga default DAC after mode 13h")
+{
+    const auto d = bifi::core::vga_default_dac();
+    auto rgb = [&](int i) { return (d[3 * i] << 16) | (d[3 * i + 1] << 8) | d[3 * i + 2]; };
+    // entries the game never sets, observed in the original (framelog15, snap20000.bin)
+    CHECK(rgb(64) == 0x3F1F1F);
+    CHECK(rgb(65) == 0x3F271F);
+    CHECK(rgb(72) == 0x1F3F1F);
+    CHECK(rgb(7) == 0x2A2A2A);
+    CHECK(rgb(31) == 0x3F3F3F);
+    CHECK(rgb(32) == 0x00003F);
+    CHECK(rgb(247) == 0x0B0C10);
+    CHECK(rgb(248) == 0 && rgb(255) == 0);
+}

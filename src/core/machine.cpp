@@ -177,4 +177,49 @@ bool Machine::quitting() const
     return quit_;
 }
 
+std::array<std::uint8_t, 256 * 3> vga_default_dac()
+{
+    std::array<std::uint8_t, 256 * 3> d{};
+    std::size_t n = 0;
+    auto put = [&](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+        d[n++] = r;
+        d[n++] = g;
+        d[n++] = b;
+    };
+    static constexpr std::uint8_t kEga[16][3] = {
+        {0x00, 0x00, 0x00}, {0x00, 0x00, 0x2A}, {0x00, 0x2A, 0x00}, {0x00, 0x2A, 0x2A},
+        {0x2A, 0x00, 0x00}, {0x2A, 0x00, 0x2A}, {0x2A, 0x15, 0x00}, {0x2A, 0x2A, 0x2A},
+        {0x15, 0x15, 0x15}, {0x15, 0x15, 0x3F}, {0x15, 0x3F, 0x15}, {0x15, 0x3F, 0x3F},
+        {0x3F, 0x15, 0x15}, {0x3F, 0x15, 0x3F}, {0x3F, 0x3F, 0x15}, {0x3F, 0x3F, 0x3F}};
+    for (const auto& c : kEga)
+        put(c[0], c[1], c[2]);
+    static constexpr std::uint8_t kGrey[16] = {0x00, 0x05, 0x08, 0x0B, 0x0E, 0x11, 0x14, 0x18,
+                                               0x1C, 0x20, 0x24, 0x28, 0x2D, 0x32, 0x38, 0x3F};
+    for (const std::uint8_t g : kGrey)
+        put(g, g, g);
+    // per circle: low value, three steps, high value
+    static constexpr std::uint8_t kSteps[9][5] = {
+        {0x00, 0x10, 0x1F, 0x2F, 0x3F}, {0x1F, 0x27, 0x2F, 0x37, 0x3F}, {0x2D, 0x31, 0x36, 0x3A, 0x3F},
+        {0x00, 0x07, 0x0E, 0x15, 0x1C}, {0x0E, 0x11, 0x15, 0x18, 0x1C}, {0x14, 0x16, 0x18, 0x1A, 0x1C},
+        {0x00, 0x04, 0x08, 0x0C, 0x10}, {0x08, 0x0A, 0x0C, 0x0E, 0x10}, {0x0B, 0x0C, 0x0D, 0x0F, 0x10}};
+    for (const auto& s : kSteps) {
+        const std::uint8_t lo = s[0], hi = s[4];
+        // blue -> magenta -> red -> yellow -> green -> cyan -> blue, 4 entries per sixth
+        for (int i = 0; i < 4; ++i)
+            put(s[i], lo, hi); // red rises
+        for (int i = 0; i < 4; ++i)
+            put(hi, lo, s[4 - i]); // blue falls
+        for (int i = 0; i < 4; ++i)
+            put(hi, s[i], lo); // green rises
+        for (int i = 0; i < 4; ++i)
+            put(s[4 - i], hi, lo); // red falls
+        for (int i = 0; i < 4; ++i)
+            put(lo, hi, s[i]); // blue rises
+        for (int i = 0; i < 4; ++i)
+            put(lo, s[4 - i], hi); // green falls
+    }
+    return d; // 248…255 stay black
+}
+
 } // namespace bifi::core
+

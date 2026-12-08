@@ -652,6 +652,13 @@ void connect_platform(core::Machine& m, Program& x, const RunOptions& opt, std::
         pump();
     };
     x.hw_spin = x.hw_watchdog;
+    // orig: XP01 2B72:020E / XP00 19D4:01E0 video_set_mode13 – INT 10h AX=0013h: the BIOS loads
+    // its default DAC and clears video memory; the old mode (DOSBox: text mode 3) is returned.
+    x.hw_set_mode13 = [&m, &x]() -> std::uint16_t {
+        x.dac = core::vga_default_dac();
+        std::fill(m.vga().begin(), m.vga().end(), std::uint8_t{0});
+        return 3;
+    };
 }
 
 // Development aid: 1 MiB of the DOS memory to the file named by BIFI_DUMP_SYSINIT.

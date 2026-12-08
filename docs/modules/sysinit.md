@@ -40,7 +40,7 @@ Port: `Xp01::sys_init` (`src/engine/m1104.cpp`). Aufrufer: `xp01_main` (`1060:00
 | Original | Port |
 |---|---|
 | `2FB8:0270` (DOS-Handler) | Speicherteil portiert (`Xp01::dos_handlers_install`: 40h-Block, Tabelle, atexit-Eintrag, CS-Variablen); Vektoren INT 1Bh/23h/24h entfallen |
-| Video-BIOS (VGA-Test, Modus setzen) | Haken `hw_vga_present`, `hw_set_mode13` (Standard: VGA da, alter Modus 3) |
+| Video-BIOS (VGA-Test, Modus setzen) | Haken `hw_vga_present`, `hw_set_mode13` (Standard: VGA da, alter Modus 3). Seit 2026-12-09 belegt der Runner `hw_set_mode13` wie INT 10h AX=0013h: BIOS-Standardpalette in den DAC (`core::vga_default_dac`), Bildspeicher A000 auf 0. Vorher blieb der DAC beim Port auf 0; das Spiel setzt die Einträge 64–79, 192–207 und 210–223 nie, im Original stehen dort die BIOS-Werte (Speicherabbilder `framelog15`, DOSBox-X-Tabelle `vga_palette` in `int10_modes.cpp`: alle 256 Einträge gleich). |
 | Kartenerkennung (DTC-Modul, `2975:0343`) | Haken `hw_card_detect`; Runner: Karte vorhanden, mit `--no-sound` keine. Das DTC-Modul wird wie im Original geladen und freigegeben (Heap gleich), aber nicht ausgeführt |
 | Musikmodul (MUS) | wie im Original geladen und eingebunden (`psm_mus_init`), läuft portiert |
 | DMA-Modul (Samples) | portiert wie im Original (Kartentyp → Modul, `psm_dma_init`, Einsprünge 24/22, `DS:02B0 = 1`). **Abweichung:** Nur Modul 3 (Kartentyp 4, SB 16 stereo) ist portiert und braucht die nachgebildete Karte (Runner mit Ton). Bei anderen Kartentypen oder ohne Karte verhält sich der Port wie eine Konfiguration ohne Digitalausgabe (`DS:02B0` bleibt 0). |
