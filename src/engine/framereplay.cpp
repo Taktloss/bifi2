@@ -315,7 +315,7 @@ void FrameReplay::on_frame(Program& x)
 }
 
 // BIFI_FRAMELOG_SNAP=N:datei[,N:datei…] – 1 MB DOS memory at the entry of frame N (before the
-// DGROUP is taken over), like LOGPOINT SNAP in the original.
+// DGROUP is taken over), followed by the DAC palette, like LOGPOINT SNAP in the original.
 void FrameReplay::snapshot(Program& x)
 {
     const char* env = std::getenv("BIFI_FRAMELOG_SNAP");
@@ -333,6 +333,7 @@ void FrameReplay::snapshot(Program& x)
             continue;
         if (std::FILE* f = std::fopen(item.substr(c + 1).c_str(), "wb")) {
             std::fwrite(x.mem.span_linear(0, 0x100000).data(), 1, 0x100000, f);
+            std::fwrite(x.dac.data(), 1, x.dac.size(), f); // then the DAC (768 bytes, 6 bit) like LOGPOINT SNAP
             std::fclose(f);
         }
     }

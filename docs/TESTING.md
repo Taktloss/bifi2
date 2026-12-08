@@ -301,7 +301,8 @@ anzuhalten, `OUT/frames.bin`:
 - `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet,
   mit dem ANI-Objekt bei Animationsdauern) und die Aufrufe der `--trace`-Adressen; der Port
   meldet dazu `sprite_play_seq`, `sprite_play_seq_any` und `room04_dialog_event` (`20BC:030C`),
-  `BIFI_FRAMELOG_SNAP=N:datei,…` schreibt wie `--snap N` 1 MB Speicher am Anfang von Bild N.
+  `BIFI_FRAMELOG_SNAP=N:datei,…` schreibt wie `--snap N` 1 MB Speicher am Anfang von Bild N,
+  dahinter die DAC-Palette (768 Byte, 6 Bit; beim Original seit dem Patch vom 2026-12-08).
 
 **Ergebnis (2026-12-02, Optionsmenü → neues Spiel → Raum 1 → Raum 4 bis zum zweiten
 Dialogmenü, `--limit 2`, 20 784 Bilder):** 14 033 Bilder verglichen, davon **eins mit
@@ -350,7 +351,7 @@ Was bleibt:
 `tools/dbx/framereplay_mem.py OUT`):** Für Aufzeichnungen mit `--snap N …` schreibt der Port
 an denselben Bildern sein Abbild (`BIFI_FRAMELOG_SNAP`, mit `OUT/force.txt`). Verglichen werden
 der Bildpuffer der Engine (`DS:1D24`, Pixel ab +8), VGA `A000` und der Speicher von `0824:0000`
-bis `9FFF:000F` ohne DGROUP. Den Heap überträgt der Nachspieler nicht, er wird also unabhängig
+bis `9FFF:000F` ohne DGROUP, dazu die DAC-Palette, wenn beide Abbilder sie haben. Den Heap überträgt der Nachspieler nicht, er wird also unabhängig
 geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
 - `framelog14`, 544 Abbilder (Bild 15 000–28 575, alle 25 Bilder; Raum 1, Raum 4 mit
   Dialogmenüs): **Bildpuffer in allen 544 pixelgleich.** Speicher außerhalb DGROUP gleich bis
@@ -373,5 +374,14 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   (DGROUP-Ende bis Arena `DS:007D`), Rückruf-Stapel des Timers (Heapblock mit 7Eh Paragraphen,
   `xalloc(7D0h)` aus `sys_init`), Zeigerpuffer, Kettenglied von DOSBox bei `9FFF:0000`.
   Alle in allen Abbildern gleich bleibend, außer Zeigerpuffer, Timerkern und Clip-Zwischenwerten.
+
+- `framelog15` (2026-12-09, `--limit 60`, Haltepunkte 1–60: Räume 4, 18, 5, 36, 32, 10, 31,
+  20, 34, 23, 24, 22, 33; 219 477 Bilder; 640 Abbilder mit Palette, alle 250 Bilder bis Bild
+  160 000): Bildpuffer in allen 640 pixelgleich, VGA nur Zeiger/Zeigerreste (wie oben),
+  Speicher nur bekannte Abweichungen. **Palette zuerst in allen 640 verschieden:** Der Port lud
+  beim Wechsel auf Mode 13h die BIOS-Standardpalette nicht (`hw_set_mode13` war im Runner nicht
+  belegt, docs/modules/sysinit.md). Die Einträge, die das Spiel nie setzt (64–79, 192–207,
+  210–223), waren 0 statt der BIOS-Werte. In keinem Abbild kam eine dieser Farben im Bild vor.
+  Seit der Korrektur: Palette in allen 640 gleich.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

@@ -54,7 +54,7 @@ def main():
     ap.add_argument("--cycles", type=int, default=3000,
                     help="DOSBox-X-Zyklen je ms (weniger = weniger Bilder, kleinere Datei)")
     ap.add_argument("--snap", type=int, action="append", default=[],
-                    help="beim N-ten Bild (ab 0) 1 MB Speicher nach OUT/snapN.bin (mehrfach)")
+                    help="beim N-ten Bild (ab 0) 1 MB Speicher und DAC-Palette nach OUT/snapN.bin (mehrfach)")
     ap.add_argument("--rng", action="store_true",
                     help="auch jeden rnd_range-Aufruf (303D:0024) mit Rücksprung und Grenzen")
     ap.add_argument("--trace", action="append", default=[], metavar="SSSS:OOOO",

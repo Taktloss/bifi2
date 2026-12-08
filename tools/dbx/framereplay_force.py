@@ -2,14 +2,15 @@
 """Bilder finden, in denen die Eingabe-Zeitscheibe des Originals vor der Bildlogik lief
 (docs/TESTING.md, Abschnitt 5).
 
-Aufruf: tools/dbx/framereplay_force.py OUT [--bin build-release/bifi2] [--data ORDNER] [--max 200]
+Aufruf: tools/dbx/framereplay_force.py OUT [--bin build-release/bifi2] [--data ORDNER] [--max 200] [--resume]
 
 Spielt OUT/frames.bin wiederholt nach. Meldet der Port ein Bild „Bild N (Zeitscheibe): …“ mit
 Unterschieden, kommt N in die Liste BIFI_FRAMELOG_FORCE (dort läuft die Zeitscheibe des Ports
 am Bildanfang mit den Werten des Originals), und es wird neu nachgespielt, bis kein neues Bild
 mehr dazukommt. Bilder, bei denen das Vorziehen den Unterschied nicht beseitigt, bleiben
 nicht in der Liste. Ergebnis: OUT/force.txt (eine Zeile, durch Kommas getrennt), dazu die
-Ausgabe des letzten Laufs in OUT/replay.txt.
+Ausgabe des letzten Laufs in OUT/replay.txt. Mit --resume beginnt die Liste mit OUT/force.txt
+(nach einem Abbruch an --max).
 """
 import argparse
 import os
@@ -42,6 +43,7 @@ def main():
     ap.add_argument("--bin", default="build-release/bifi2")
     ap.add_argument("--data", default="Bi-Fi 2 - Action in Hollywood")
     ap.add_argument("--max", type=int, default=200)
+    ap.add_argument("--resume", action="store_true", help="mit der Liste aus OUT/force.txt beginnen")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     with tempfile.TemporaryDirectory() as tmp:
@@ -49,6 +51,9 @@ def main():
         os.makedirs(os.path.join(user, "bifi2", "bifi2"))
         shutil.copy(os.path.join(out, "c", "PSMCFG4.DAT"), os.path.join(user, "bifi2", "bifi2"))
         force, tried = [], set()
+        if a.resume and os.path.exists(os.path.join(out, "force.txt")):
+            force = [int(v) for v in open(os.path.join(out, "force.txt")).read().strip().split(",") if v]
+            tried = set(force)
         for i in range(a.max):
             text, diffs = replay(a, out, sorted(force), user)
             cand = next((n for n, slot in diffs if slot and n not in tried), None)

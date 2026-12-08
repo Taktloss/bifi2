@@ -14,6 +14,8 @@ werden je Bild:
            (DS:19AC/19AE) vom Puffer ab. Unterschiede werden eingeteilt in: Zeiger des
            Originals (im Kästchen), Zeigerreste des Ports (dort weicht VGA des Ports vom eigenen
            Puffer ab) und Rest (muss 0 sein).
+  Palette  DAC (256 × RGB, 6 Bit) hinter dem 1-MB-Abbild, falls beide Seiten sie haben
+           (DOSBox-X-Patch seit 2026-12-08, Port: BIFI_FRAMELOG_SNAP); muss gleich sein.
   Speicher 0824:0000 (Programmabbild) bis 9FFF:000F ohne DGROUP (die übernimmt der Port jedes
            Bild vom Original). Bekannte, gewollte Abweichungen (KNOWN) werden einzeln gezählt;
            alles andere ist ein Befund.
@@ -130,7 +132,10 @@ def compare(n, o, p, stats, findings):
             i = j
             continue
         i += 1
-    return d_buf, cursor, junk, rest
+    pal = None
+    if len(o) >= 0x100000 + 768 and len(p) >= 0x100000 + 768:
+        pal = sum(1 for i in range(256) if o[0x100000 + 3 * i:0x100000 + 3 * i + 3] != p[0x100000 + 3 * i:0x100000 + 3 * i + 3])
+    return d_buf, cursor, junk, rest, pal
 
 
 def main():
@@ -154,6 +159,7 @@ def main():
         print(text.splitlines()[-1] if text else "(keine Ausgabe des Ports)")
         stats, findings = {}, []
         buf_bad = vga_same = vga_cursor = 0
+        pal_frames = pal_bad = 0
         junk_total = rest_total = 0
         for n in frames:
             pp = os.path.join(snapdir, "p%d.bin" % n)
@@ -162,7 +168,12 @@ def main():
                 continue
             o = open(os.path.join(out, "snap%d.bin" % n), "rb").read()
             p = open(pp, "rb").read()
-            d_buf, cursor, junk, rest = compare(n, o, p, stats, findings)
+            d_buf, cursor, junk, rest, pal = compare(n, o, p, stats, findings)
+            if pal is not None:
+                pal_frames += 1
+                if pal:
+                    pal_bad += 1
+                    print("Bild %d: Palette %d Einträge verschieden" % (n, pal))
             if d_buf:
                 buf_bad += 1
                 print("Bild %d: Bildpuffer %d Pixel verschieden" % (n, d_buf))
@@ -178,10 +189,11 @@ def main():
         print("%d Abbilder: Bildpuffer verschieden in %d; VGA gleich in %d, nur Zeiger/Zeigerreste in %d "
               "(Zeigerreste des Ports %d Pixel), sonst verschieden %d Pixel" % (
                   len(frames), buf_bad, vga_same, vga_cursor, junk_total, rest_total))
+        print("Palette: in %d Abbildern verglichen, verschieden in %d" % (pal_frames, pal_bad))
         print("Speicher: bekannte Abweichungen (Abbilder):",
               "; ".join("%s %d" % kv for kv in sorted(stats.items())) or "keine")
         print("Speicher: andere Abweichungen: %d" % len(findings))
-        return 1 if buf_bad or rest_total or findings else 0
+        return 1 if buf_bad or rest_total or findings or pal_bad else 0
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 diff --git a/src/debug/debug.cpp b/src/debug/debug.cpp
-index 36c909c..c768887 100644
+index 36c909c..8ebbed9 100644
 --- a/src/debug/debug.cpp
 +++ b/src/debug/debug.cpp
 @@ -22,9 +22,11 @@
@@ -14,7 +14,7 @@ index 36c909c..c768887 100644
  #include <fstream>
  #include <iomanip>
  #include <string>
-@@ -6662,7 +6664,122 @@ void DEBUG_HeavyWriteLogInstruction(void) {
+@@ -6662,7 +6664,128 @@ void DEBUG_HeavyWriteLogInstruction(void) {
  	DEBUG_ShowMsg("DEBUG: Done.\n");
  }
  
@@ -29,7 +29,7 @@ index 36c909c..c768887 100644
 +static uint64_t mcp_logcount = 0;
 +static bool mcp_armed = true;
 +// LOGPOINT SNAP tag n path: beim n-ten Treffer (ab 0) eines Logpoints mit dieser Kennung
-+// 1 MB Speicher ab 0 in die Datei.
++// 1 MB Speicher ab 0 in die Datei, danach die DAC-Palette (768 Byte, 6-Bit-Werte).
 +struct McpSnap { uint32_t tag; uint64_t n; std::string path; };
 +static std::vector<McpSnap> mcp_snaps;
 +static std::map<uint32_t, uint64_t> mcp_hits;
@@ -126,6 +126,12 @@ index 36c909c..c768887 100644
 +			if (mcp_snaps[k].tag != lp.tag || mcp_snaps[k].n != hit) continue;
 +			if (FILE* f = fopen(mcp_snaps[k].path.c_str(), "wb")) {
 +				for (uint32_t a = 0; a < 0x100000; a++) fputc(mem_readb(a), f);
++				// danach die DAC-Palette: 256 x RGB (Registerwerte, 6 Bit)
++				for (unsigned i = 0; i < 256; i++) {
++					fputc(vga.dac.rgb[i].red, f);
++					fputc(vga.dac.rgb[i].green, f);
++					fputc(vga.dac.rgb[i].blue, f);
++				}
 +				fclose(f);
 +			}
 +		}

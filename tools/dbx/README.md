@@ -67,7 +67,8 @@ Der Patch ergänzt `LOGPOINT` (Prüfung je Befehl in `DEBUG_HeavyIsBreakpoint`, 
   CX DX SI DI BP SP DS ES SS FL), dann die Bereiche (`SS:len` = ab SS:SP). Kennung 0 schreibt
   nichts, sondern schaltet scharf: gibt es sie, schreiben die übrigen erst nach ihr (sonst
   feuern sie schon im DOS-Code, der vorher an derselben Adresse liegt).
-- `LOGPOINT SNAP kennung n pfad` – beim n-ten Treffer (ab 0) 1 MB Speicher in die Datei.
+- `LOGPOINT SNAP kennung n pfad` – beim n-ten Treffer (ab 0) 1 MB Speicher in die Datei, danach
+  die DAC-Palette (256 × RGB, 6 Bit, 768 Byte; seit 2026-12-08).
 - `LOGPOINT COUNT` – Zahl der Datensätze; `LOGPOINT CLEAR` – alles aus, Datei zu.
 
 `framelog.py` zeichnet damit den Zustand des Originals je `game_frame` auf; der Port spielt die
