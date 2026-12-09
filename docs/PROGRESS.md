@@ -414,3 +414,10 @@
    Mauszeiger verschieden (Nachspielfehler: Zeigerpuffer-Wechsel `0458` kommt mit der DGROUP des
    Originals), übrige Abweichungen sind bewusst nicht nachgebildete Bereiche (TESTING.md
    Abschnitt 5).
+19. **Palette und Aufzeichnung über 13 Räume (2026-12-09):** `LOGPOINT SNAP` und
+   `BIFI_FRAMELOG_SNAP` schreiben die DAC-Palette mit. `framelog15` (Haltepunkte 1–60, 219 477
+   Bilder, 640 Abbilder): Bildpuffer pixelgleich, Heap gleich. **Port-Fehler gefunden:**
+   `video_set_mode13` lud die BIOS-Standardpalette nicht (Einträge 64–79, 192–207, 210–223
+   waren 0), jetzt `core::vga_default_dac`. Danach Palette in allen 640 Abbildern gleich.
+   Zustand je Bild: 36 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes
+   (Dialogmenü, Geräuschfolge Raum 5), TESTING.md Abschnitt 5.

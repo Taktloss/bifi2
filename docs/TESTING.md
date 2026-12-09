@@ -383,5 +383,14 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   belegt, docs/modules/sysinit.md). Die Einträge, die das Spiel nie setzt (64–79, 192–207,
   210–223), waren 0 statt der BIOS-Werte. In keinem Abbild kam eine dieser Farben im Bild vor.
   Seit der Korrektur: Palette in allen 640 gleich.
+- `framelog15`, Zustand je Bild (`framereplay_force.py --resume`, 253 vorgezogene Bilder):
+  219 476 verglichen, **36 mit Unterschieden**. 7 sind der Dialogmenü-Fall `058C`/`1E2E`,
+  1 Bild (216 731, `1E18`/`1E19` im Dialog-Slot) UNVERIFIED gleicher Art. 28 sind die
+  Geräuschfolge in Raum 5 (`DS:2DA4`, dazu die Würfe, docs/modules/rooms/room05.md): Ein
+  Schritt fällt, wenn der 1/100-s-Zähler `DS:1CF6` bei der Abfrage vor `game_frame` über 10
+  liegt. Im Original steht er am Anfang von Bild 200 387 auf 10, der Schritt fällt trotzdem
+  noch in diesem Bild (Bild 200 388: `2DA4` 6 → 5): Der Timer-Interrupt zählt zwischen
+  Bildanfang und Abfrage weiter. Der Port sieht nur den übernommenen Stand 10 und macht den
+  Schritt ein Bild später. Zeitverhalten innerhalb des Bildes, keine Logikabweichung.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.
