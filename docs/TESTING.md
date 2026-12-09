@@ -247,6 +247,7 @@ anzuhalten, `OUT/frames.bin`:
 | 7 | `1C5E:0699`, Ende der Einblend-Schleife des Optionsmenüs | RNG-Zustand |
 | 8 | `--trace`-Adressen (Ghidra-Adresse) | 10h Byte ab SS:SP |
 | 9 | `2819:0D22` Zeitscheibe nach ihren Zählern | AX = Ticks, `DS:03B6` (Bit 15 = Cursor eingefroren) |
+| 0Ah | `2819:0837` (`kbd_get`), `080C` (`kbd_wait`): Taste aus dem Ring genommen | AX = BIOS-Tastenwort |
 
 **Nachspielen:** `BIFI_FRAMELOG=OUT/frames.bin bifi2 --engine --shot x.bmp --frame end`, mit
 `OUT/c/PSMCFG4.DAT` im (leeren) Benutzerordner, ohne Spielstand (`src/engine/framereplay.h`).
@@ -261,6 +262,11 @@ anzuhalten, `OUT/frames.bin`:
   bei nicht eingefrorenem Cursor beginnt mit 9, ein synchroner Aufruf von `input_tick` (aus
   `cursor_show`/`cursor_unfreeze`) läuft nicht über `2819:0D22`. Der Stapel taugt dafür nicht
   (im Optionsmenü läuft die Zeitscheibe auf dem Programmstapel, später auf dem Rückrufstapel).
+- Tasten (Kennung 0Ah, seit 2026-12-09): Der Tastaturring `CS:06D0` liegt nicht in DGROUP. Der
+  Port bedient `kbd_peek`/`kbd_get` beim Nachspielen aus den Tasten, die das Original im selben
+  Bild aus dem Ring nahm, nicht aus seinem eigenen Ring. Vereinfachung: Eine Taste ist ab
+  Bildbeginn sichtbar, auch für eine Abfrage, die das Original vor ihrem Eintreffen machte; der
+  DGROUP-Vergleich würde das zeigen. Damit gehen `save`/`reload` (Esc) in `framelog.py`.
 - Zeitscheibe bei eingefrorenem Cursor (Kennung 9 mit `DS:03B6` Bit 15): Sie zählt nur
   `DS:03B8`/`0466` hoch. Das nächste `cursor_show`/`cursor_unfreeze` holt nach (`input_tick`,
   `input_reset`, also auch die Maustaste), wenn genug Ticks aufgelaufen sind. So kommt etwa der

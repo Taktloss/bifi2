@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <fstream>
 #include <set>
 #include <string>
@@ -37,6 +38,11 @@ class Program;
 //   tag 8  calls at --trace addresses (optional), data = 10h bytes from SS:SP
 //   tag 9  timer slot input_timer_slot after its counters (2819:0D22): AX = ticks, data =
 //          DS:03B6 (bit 15 = cursor frozen: the slot only counts DS:03B8/0466)
+//   tag 10 a key taken from the keyboard ring (kbd_get 2819:0837, kbd_wait 080C): AX = BIOS
+//          key word. The ring (CS:06D0) is not in DGROUP: the port's peek/get serve the keys
+//          the original took in this frame (collected by look_ahead) instead of its own ring.
+//          Simplification: a key is visible from the frame start, also to peeks the original
+//          made before it arrived; the DGROUP comparison would show such a case.
 // At each game_frame the port compares its DGROUP with the original's (without the counter
 // block DS:1CE8…1CFF) and the RNG state, then takes both over, so every difference shows
 // the frame in which it arises. Frames during which the original's timer slot read the mouse
@@ -76,6 +82,9 @@ public:
     // cursor_show/cursor_unfreeze: adds the ticks the original's slot counted while the
     // cursor was frozen in this frame to DS:03B8/0466 (once per frame).
     void frozen_ticks(Program& x);
+    // Keyboard ring (tag 10): next key of this frame without / with taking it, else 0.
+    std::uint16_t key_peek() const;
+    std::uint16_t key_get();
 
     static constexpr std::uint16_t kDgroupSize = 0x3030, kFrameData = kDgroupSize + 4;
 
@@ -114,6 +123,7 @@ private:
          slot_ran_ = false;
     std::int16_t slot_mx_ = 0, slot_my_ = 0;
     std::uint16_t slot_btn_ = 0;
+    std::deque<std::uint16_t> keys_; // tag 10 of the current frame (look_ahead)
     long recs_ = 0, frames_ = 0, compared_ = 0, frames_diff_ = 0, bytes_diff_ = 0, skipped_ = 0,
          extra_ = 0, frozen_frames_ = 0, forced_frames_ = 0, compared_slot_ = 0;
 };

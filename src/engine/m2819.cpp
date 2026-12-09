@@ -1375,6 +1375,8 @@ public:
     {
         if (cw(0x454) != code(0x0720))
             buffered_install();
+        if (x_.replay) // frame comparison: the original's keys (tag 0Ah, framereplay.h)
+            return x_.replay->key_peek();
         std::uint16_t bx = cw(0x710);
         if (cw(0x712) == bx)
             return 0;
@@ -1384,6 +1386,8 @@ public:
     {
         if (cw(0x454) != code(0x0720))
             buffered_install();
+        if (x_.replay) // frame comparison: the original's keys (tag 0Ah, framereplay.h)
+            return x_.replay->key_get();
         std::uint16_t bx = cw(0x710);
         if (cw(0x712) == bx)
             return 0;
@@ -1645,7 +1649,7 @@ std::uint16_t Program::kbd_wait()
     const std::uint16_t cs = in.cs_seg();
     if (mem.u16(cs, in_cs(0x454)) != in_cs(0x0720))
         in.buffered_install();
-    while (mem.u16(cs, in_cs(0x710)) == mem.u16(cs, in_cs(0x712)))
+    while (!replay && mem.u16(cs, in_cs(0x710)) == mem.u16(cs, in_cs(0x712)))
         cpu_spin();
     return in.get_near();
 }

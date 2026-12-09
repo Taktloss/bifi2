@@ -71,7 +71,7 @@ bool FrameReplay::read(std::ifstream& in, Rec& r, bool with_data)
         r.count = r.count << 8 | h[4 + i];
     for (int i = 0; i < 14; ++i)
         r.regs[i] = static_cast<std::uint16_t>(h[12 + 2 * i] | h[13 + 2 * i] << 8);
-    if (r.tag < 1 || r.tag > 9)
+    if (r.tag < 1 || r.tag > 10)
         throw std::runtime_error("Bildaufzeichnung: unbekannte Kennung " + std::to_string(r.tag));
     const std::size_t n = data_size(r.tag);
     if (r.tag == 1 && !with_data) {
@@ -123,7 +123,7 @@ bool FrameReplay::next(std::uint32_t tag)
             have_ = true;
         }
         std::uint32_t t = cur_.tag;
-        if (t == 6 || t == 8) {
+        if (t == 6 || t == 8 || t == 10) { // keys (10): taken by look_ahead
             print(cur_);
             have_ = false;
             continue;
@@ -187,13 +187,15 @@ void FrameReplay::look_ahead()
         }
         // input_reset clears DS:03B8/0466: frozen ticks before a reset of the game (4/5 not
         // followed by a synchronous input_tick, i.e. not the catching up itself) are lost
-        if (after_reset && look_.tag != 5 && look_.tag != 6 && look_.tag != 8) {
+        if (after_reset && look_.tag != 5 && look_.tag != 6 && look_.tag != 8 && look_.tag != 10) {
             after_reset = false;
             if (look_.tag != 2)
                 ticks = 0;
         }
         if (look_.tag == 4)
             after_reset = true;
+        if (look_.tag == 10)
+            keys_.push_back(look_.regs[2]);
         if (look_.tag == 1) {
             // still pending at the next frame (counted, not caught up): at the frame end
             const std::uint16_t pending = static_cast<std::uint16_t>(look_.data[0x3B8] | look_.data[0x3B9] << 8);
@@ -428,6 +430,19 @@ std::uint16_t FrameReplay::buttons()
         return slot_btn_;
     }
     return next(5) ? cur_.regs[2] : 0;
+}
+
+std::uint16_t FrameReplay::key_peek() const { return keys_.empty() ? 0 : keys_.front(); }
+
+std::uint16_t FrameReplay::key_get()
+{
+    if (keys_.empty())
+        return 0;
+    const std::uint16_t k = keys_.front();
+    keys_.pop_front();
+    if (std::getenv("BIFI_FRAMELOG_DEBUG"))
+        std::fprintf(stderr, "DBG Bild %ld Taste %04X\n", frames_, k);
+    return k;
 }
 
 std::pair<std::int16_t, std::int16_t> Program::replay_mickeys() const { return replay->mickeys(); }

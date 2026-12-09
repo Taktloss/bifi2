@@ -21,10 +21,11 @@ Benutzerordner, sie liegt in DGROUP (DS:1D00). Logpoints (LOGPOINT, tools/dbx/pa
   Kennung 5    nach INT 33h/05h außerhalb (2819:15A6), AX = Knöpfe
   Kennung 7    Gleichlaufpunkt nach der Einblend-Zeitschleife des Optionsmenüs (1C5E:0699),
                Zustand 303D:0002 (die Zahl der Würfe dort hängt vom CPU-Tempo ab)
+  Kennung 0Ah  Taste aus dem Tastaturring genommen (2819:0837 kbd_get, 080C kbd_wait), AX = Tastenwort
   Kennung 8    (mit --trace ADR) Aufruf an ADR, 10h Bytes ab SS:SP (Rücksprung, Argumente)
   Kennung 6    (mit --rng) rnd_range 303D:0024, 30h Bytes ab SS:SP (Rücksprung, lo, hi, Aufrufer)
 Gespielt wird wie bei replay.py: Optionsmenü „Neues Spiel“, dann die Schrittliste bis zum
-N-ten `w` (Standard 3). Danach im Port nachspielen:
+N-ten `w` (Standard 3); Schritte w, click, choose, pause, key, save, reload, down, up. Danach im Port nachspielen:
   BIFI_FRAMELOG=OUT/frames.bin bifi2 --engine --no-sound …   (siehe docs/TESTING.md)
 """
 import argparse
@@ -35,7 +36,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dbx import Dbx  # noqa: E402
-from replay import Game  # noqa: E402
+from replay import KEYS, Game  # noqa: E402
 
 PSP = 0x0814
 
@@ -98,6 +99,8 @@ def main():
         for off, tag in ((0x0D8D, 2), (0x0D9C, 3), (0x0CAC, 4), (0x159F, 4), (0x15A6, 5)):
             d.request("LOGPOINT", "ADD %x %x %d" % (s2819, off, tag))
         d.request("LOGPOINT", "ADD %x d22 9 %x:3b6:2" % (s2819, dg))
+        for off in (0x0837, 0x080C):  # Taste aus dem Ring (AX), Kennung 0Ah
+            d.request("LOGPOINT", "ADD %x %x a" % (s2819, off))
         # über eine Stapeldatei wie BIFI.BAT: dann PSP 0814h wie im Port (direkt: 0812h)
         with open(os.path.join(game, "FL.BAT"), "w") as f:
             f.write("@echo off\r\nxp01.exe\r\n")
@@ -132,8 +135,19 @@ def main():
                 g.choose(int(arg))
             elif op == "pause":
                 time.sleep(float(arg))
+            elif op in ("save", "reload"):  # wie replay.py
+                d.key("esc")
+                time.sleep(2)
+                g.click_zone(5 if op == "save" else 6)
+                time.sleep(2)
+                g.click_zone(1)
+                time.sleep(2)
+            elif op == "key":
+                d.key(KEYS[int(arg, 16)])
+            elif op in ("down", "up"):
+                d.button(int(arg), op == "down")
             else:
-                sys.exit("Schritt nicht unterstützt (nur Maus): " + st)
+                sys.exit("Schritt nicht unterstützt: " + st)
         log("Datensätze: " + d.request("LOGPOINT", "COUNT")[0])
         d.request("LOGPOINT", "CLEAR")
     log("fertig: " + os.path.join(out, "frames.bin"))
