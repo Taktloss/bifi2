@@ -50,6 +50,12 @@ def known(arena):
         ("Tontreiber-Sprungtabelle (2975:030C)", g(0x2975, 0x0300), g(0x2975, 0x0350)),
         ("Timerkern 29C8 (VirtualPit, Vektoren, Selbständerung)", g(0x29C8, 0x0000), g(0x29C8, 0x1800)),
         ("Clip-Zwischenwerte 2EA0:00C2…00D3", g(0x2EA0, 0x00C2), g(0x2EA0, 0x00D4)),
+        # Tastaturring: der Port bedient Tasten beim Nachspielen aus der Aufzeichnung (Kennung 0Ah)
+        ("Eingabe: Tastaturring 2819:06D0…0713", g(0x2819, 0x06D0), g(0x2819, 0x0714)),
+        # savegame_write: BIOS-Ticks 0000:046C (+0A/+0C) und daraus geseedete Prüfsummen (+0E…+13)
+        ("Spielstandpuffer: BIOS-Ticks und Prüfsummen 3374:000A…0013", g(0x3374, 0x000A), g(0x3374, 0x0014)),
+        # maze_compute_dirs kopiert ein unbelegtes Stapelbyte mit (Original), Raum 91 ist keine Zelle
+        ("Labyrinth: unbelegtes Stapelbyte 3446:0BA3", g(0x3446, 0x0BA3), g(0x3446, 0x0BA4)),
         ("Ctrl-Break/Fehler-Hooks, gesicherte Vektoren (2FB8:00F2…0101)", g(0x2FB8, 0x00F0), g(0x2FB8, 0x0110)),
         ("Programmstapel (DGROUP-Ende bis Arena)", DS + DGROUP_SIZE, arena * 16),
         ("DOS: Kettenglied von DOSBox (9FFF:0000, Kennung M, Name SC)", 0x9FFF0, VGA),
@@ -186,6 +192,12 @@ def main():
         for n, s, e in findings[:40]:
             print("Bild %d: Speicher %05X–%05X verschieden (Ghidra %04X:%04X)" % (
                 n, s, e, 0x1000 + (s - IMAGE) // 16, (s - IMAGE) % 16))
+        groups = {}
+        for n, s, e in findings:
+            groups.setdefault((s, e), []).append(n)
+        for (s, e), ns in sorted(groups.items(), key=lambda kv: kv[1][0]):
+            print("Bereich %05X–%05X (Ghidra %04X:%04X): %d Abbilder, Bild %d…%d" % (
+                s, e, 0x1000 + (s - IMAGE) // 16, (s - IMAGE) % 16, len(ns), ns[0], ns[-1]))
         print("%d Abbilder: Bildpuffer verschieden in %d; VGA gleich in %d, nur Zeiger/Zeigerreste in %d "
               "(Zeigerreste des Ports %d Pixel), sonst verschieden %d Pixel" % (
                   len(frames), buf_bad, vga_same, vga_cursor, junk_total, rest_total))

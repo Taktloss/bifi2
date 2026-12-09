@@ -413,5 +413,28 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   - 4 × Raum 25 (`2624:0157`, Bild 470 902…486 189, `2F62`): Abfrage `1CF6 > 3Ch`; am
     Anfang von Bild 470 901 steht `1CF6` auf 60 (= 3Ch), das Original löschte `2F62` trotzdem
     noch in diesem Bild (Bild 484 071 ebenso).
+- `framelog17` (2026-12-09, ganzes Durchspiel, Haltepunkte 1–284 mit zweimal Speichern und
+  Laden über Esc, Kennung 0Ah; 906 775 Bilder, 906 Abbilder mit Palette, ohne den Abspann nach
+  w284): `framereplay_force.py --batch` (8215 vorgezogene Bilder). Bildpuffer in allen 906
+  pixelgleich, Palette gleich, VGA nur Zeiger/Zeigerreste. Speicher: neben den bekannten
+  Bereichen drei neue, alle erklärt und in `framereplay_mem.py` eingetragen:
+  - Tastaturring `2819:06D0…0713` (ab dem ersten Speichern): Das Original hat Esc (`011B`) im
+    Ring, der Port bedient Tasten beim Nachspielen aus der Aufzeichnung.
+  - Spielstandpuffer `3374:000A…0013`: `savegame_write` (`1EE6:023F`) schreibt die BIOS-Ticks
+    `0000:046C` und seedet damit die Prüfsummen. Die BIOS-Ticks gleicht das Nachspielen nicht ab.
+  - `3446:0BA3` (ab Bild 774 000): das unbelegte Stapelbyte aus `maze_compute_dirs`
+    (docs/modules/rooms.md), Original 20h, Port 0. Eintrag für Raum 91, keine Labyrinthzelle.
+  Zustand je Bild: **210 mit Unterschieden**:
+  - 13 × Dialogmenü `058C`/`1E2E`;
+  - 194 × Abfrage von `DS:1CF6` vor `game_frame` (wie oben, jeweils steht der Zähler am
+    Bildanfang genau auf der Schwelle): Raum 5 `2DA4` (28), Raum 25 `2F62` (5), Raum 46
+    `2FA6` (10, `1CF6 > 32h`, `27A9:008F`), Raum 6 `2DB0` (56) und Raum 39 `2F96` (41, beide `1CF6 > 32h`,
+    `m2187.cpp`), dazu 54 nur mit Zufallszustand in den Räumen 7, 9, 6, 39;
+  - 2 × nur Zufallszustand im Bild nach dem Speichern (599 563, 796 747; nach dem Laden
+    nicht): `savegame_write` seedet den Spiel-Zufallsgenerator (`rnd_seed`, `303D:0006`) mit
+    den BIOS-Ticks, s. o.;
+  - 1 × Bild 41 987 (Zeitscheibe): Der Port wählt ein Verb mit Objekten (`2D38`…`2D61`,
+    `1E18`/`1E19`), das Original erst später. UNVERIFIED, gleicher Art wie Bild 216 731 in
+    `framelog15`.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

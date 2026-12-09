@@ -427,3 +427,9 @@
    7, 25: Abfrage von `DS:1CF6`; Dialogmenü). Neu: Tasten in der Bildaufzeichnung (Kennung 0Ah,
    damit `save`/`reload`), `framereplay_force.py --batch` und Zeitgrenze. Offen: `framelog17`
    über das ganze Spiel mit Speichern/Laden.
+21. **Ganzes Durchspiel im Bildvergleich (2026-12-09):** `framelog17` (Haltepunkte 1–284 mit
+   Speichern/Laden, 906 775 Bilder, 906 Abbilder): Bildpuffer, Palette und Speicher gleich
+   (neu erklärt: Tastaturring, BIOS-Ticks im Spielstandpuffer, unbelegtes Stapelbyte im
+   Labyrinth). 210 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes bzw.
+   BIOS-Ticks beim Speichern, außer Bild 41 987 (UNVERIFIED). Offen: Abspann nach w284 nicht
+   aufgezeichnet; die Fälle 41 987/216 731.
