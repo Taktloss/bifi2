@@ -34,6 +34,11 @@ def replay(a, out, force, user):
     env = dict(os.environ, XDG_DATA_HOME=user, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
                BIFI_FRAMELOG=os.path.join(out, "frames.bin"), BIFI_FRAMELOG_FORCE=",".join(map(str, force)))
     shot = os.path.join(user, "end.bmp")
+    # Spielstand eines früheren Laufs (save im Durchspiel) entfernen: Das Original startet ohne.
+    for root, _, files in os.walk(user):
+        for n in files:
+            if n.upper().startswith("SAVEGAME."):
+                os.remove(os.path.join(root, n))
     log = os.path.join(user, "replay.log")
     with open(log, "w") as f:
         p = subprocess.Popen([a.bin, "--data", a.data, "--engine", "--shot", shot, "--frame", "end"], env=env,
