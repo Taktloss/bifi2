@@ -54,8 +54,10 @@ def main():
         if a.resume and os.path.exists(os.path.join(out, "force.txt")):
             force = [int(v) for v in open(os.path.join(out, "force.txt")).read().strip().split(",") if v]
             tried = set(force)
+        # Ein Lauf je Kandidat: Hilft das Vorziehen, ist der Testlauf die neue Grundlage; sonst
+        # bleibt die alte (die Unterschiede vor dem Kandidaten hängen nicht von ihm ab).
+        text, diffs = replay(a, out, sorted(force), user)
         for i in range(a.max):
-            text, diffs = replay(a, out, sorted(force), user)
             cand = next((n for n, slot in diffs if slot and n not in tried), None)
             print("Lauf %d: %d Bilder mit Unterschieden, Liste %d, neu %s" % (i + 1, len(diffs), len(force), cand))
             if cand is None:
@@ -67,7 +69,7 @@ def main():
                 print("  Bild %d: Vorziehen hilft nicht" % cand)
                 continue
             force.append(cand)
-            text = test
+            text, diffs = test, tdiffs
         open(os.path.join(out, "force.txt"), "w").write(",".join(map(str, sorted(force))) + "\n")
         open(os.path.join(out, "replay.txt"), "w").write(text)
         print(text.splitlines()[-1] if text else "")
