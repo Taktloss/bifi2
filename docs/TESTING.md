@@ -398,5 +398,20 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   noch in diesem Bild (Bild 200 388: `2DA4` 6 → 5): Der Timer-Interrupt zählt zwischen
   Bildanfang und Abfrage weiter. Der Port sieht nur den übernommenen Stand 10 und macht den
   Schritt ein Bild später. Zeitverhalten innerhalb des Bildes, keine Logikabweichung.
+- `framelog16` (2026-12-09, Haltepunkte 1–177, bis zum ersten `save`; 599 041 Bilder, 599
+  Abbilder mit Palette, alle 1000 Bilder): Ohne Liste hängt der Port bei Bild ≈ 288 000 in
+  `walk_update` (Raum 24): Verpasste Klicks lassen Daten außerhalb von DGROUP auseinanderlaufen.
+  `framereplay_force.py --batch` (4 Läufe, 16 min, 5844 vorgezogene Bilder) beseitigt das.
+  Bildpuffer in allen 599 pixelgleich, Palette gleich, VGA nur Zeiger/Zeigerreste, Speicher
+  nur bekannte Abweichungen. Zustand je Bild: **52 mit Unterschieden**, alle Abfragen des
+  1/100-s-Zählers `DS:1CF6` vor `game_frame` (der Interrupt zählt im Bild weiter) bzw. der
+  Dialogmenü-Fall:
+  - 15 × `058C`/`1E2E` (Dialogmenü), 27 × Raum 5 (`2DA4`, wie oben);
+  - 6 × Raum 7 (`21B0`, Bild 346 547…346 671, nur RNG): Abfrage `1CF6 > 14h` bei `2DCE` = 10h,
+    dann Ton und `1CF6 = rnd(0, 0Ah)`. Am Anfang von Bild 346 546 steht `1CF6` auf 20, im
+    nächsten auf 1: Das Original würfelte noch in 346 546, der Port erst ein Bild später;
+  - 4 × Raum 25 (`2624:0157`, Bild 470 902…486 189, `2F62`): Abfrage `1CF6 > 3Ch`; am
+    Anfang von Bild 470 901 steht `1CF6` auf 60 (= 3Ch), das Original löschte `2F62` trotzdem
+    noch in diesem Bild (Bild 484 071 ebenso).
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.

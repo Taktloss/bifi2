@@ -421,3 +421,9 @@
    waren 0), jetzt `core::vga_default_dac`. Danach Palette in allen 640 Abbildern gleich.
    Zustand je Bild: 36 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes
    (Dialogmenü, Geräuschfolge Raum 5), TESTING.md Abschnitt 5.
+20. **Aufzeichnung über 80 % des Spiels (2026-12-09):** `framelog16` (Haltepunkte 1–177,
+   599 041 Bilder, 599 Abbilder): Bildpuffer, Palette und Speicher gleich (nur bekannte
+   Bereiche), 52 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes (Räume 5,
+   7, 25: Abfrage von `DS:1CF6`; Dialogmenü). Neu: Tasten in der Bildaufzeichnung (Kennung 0Ah,
+   damit `save`/`reload`), `framereplay_force.py --batch` und Zeitgrenze. Offen: `framelog17`
+   über das ganze Spiel mit Speichern/Laden.
