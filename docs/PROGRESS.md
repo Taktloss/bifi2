@@ -433,4 +433,8 @@
    Labyrinth). 210 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes bzw.
    BIOS-Ticks beim Speichern. Bild 41 987 (und 216 731 in `framelog15`): mehrere Zeitscheiben
    in einem Bild, gelöst mit Einträgen `N:k` in `BIFI_FRAMELOG_FORCE` (2026-12-10): jetzt 209
-   Bilder, alle erklärt. Offen: Abspann nach w284 nicht aufgezeichnet.
+   Bilder, alle erklärt.
+22. **Durchspiel bis zum Spielende (2026-12-10):** `framelog18` mit Abspann (931 044 Bilder,
+   931 Abbilder): Bildpuffer, Palette und Speicher gleich, im Abspann kein Unterschied. 192
+   Bilder mit Unterschieden, alle wie in `framelog17` erklärt, außer Bild 154 788 (`DS:0396`
+   nach einem langen Raumwechsel, UNVERIFIED, TESTING.md Abschnitt 5).

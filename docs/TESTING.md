@@ -445,5 +445,17 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   - 1 × Bild 41 987 (Zeitscheibe): zwei Zeitscheiben im Bild, erst die zweite brachte die
     Mausbewegung (Text weg, Verbzustand zurückgesetzt). Seit 2026-12-10 mit `41987:9`
     beseitigt: **209 Bilder mit Unterschieden**, alle erklärt.
+- `framelog18` (2026-12-10, ganzes Durchspiel bis zum Spielende: nach w284 Klick, Abspann
+  (`pause` × 1,3, `--pause-scale`), Mausklick, 60 s Nachlauf; 931 044 Bilder, 931 Abbilder):
+  `--batch` (6 Läufe, 9445 Einträge, davon 2 mit `:9`). Bildpuffer in allen 931 pixelgleich,
+  Palette gleich, VGA nur Zeiger/Zeigerreste, Speicher nur bekannte Bereiche. Zustand je Bild:
+  **192 mit Unterschieden**, keiner im Abspann (letzter bei Bild 901 016): 12 × Dialogmenü,
+  177 × Abfrage von `DS:1CF6` (Räume 5, 6, 7, 9, 25, 39, 46 wie oben), 2 × Zufallszustand nach
+  dem Speichern (599 368, 796 500), 1 × Bild 154 788: `DS:0396` Original FFFFh, Port 7 nach dem
+  langen Raumwechsel 12h → 4 (Bild 154 787, Zeiger eingefroren, drei `input_reset`, danach ein
+  nachholendes `input_tick`). Der Port hat die Zone unter dem Zeiger schon geprüft, das Original
+  nach dem letzten Neuaufbau der Zonenliste noch nicht; ab dem nächsten Bild gleich. UNVERIFIED:
+  Reihenfolge von nachgeholten Ticks und Zonen-Neuaufbau innerhalb des Bildes (in `framelog17`
+  am selben Raumwechsel kein Unterschied).
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.
