@@ -61,6 +61,9 @@ def main():
     ap.add_argument("--trace", action="append", default=[], metavar="SSSS:OOOO",
                     help="Kennung 8 an dieser Ghidra-Adresse (mehrfach): 10h Bytes ab SS:SP")
     ap.add_argument("--sound", action="store_true", help="PSMCFG4.DAT unverändert lassen")
+    ap.add_argument("--pause-scale", type=float, default=1.0,
+                    help="Faktor für pause-Schritte (Spielzeit → Echtzeit; DOSBox läuft langsamer)")
+    ap.add_argument("--tail", type=float, default=0, help="nach dem letzten Schritt noch S Sekunden aufzeichnen")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     game = os.path.join(out, "c")
@@ -134,7 +137,7 @@ def main():
             elif op == "choose":
                 g.choose(int(arg))
             elif op == "pause":
-                time.sleep(float(arg))
+                time.sleep(float(arg) * a.pause_scale)
             elif op in ("save", "reload"):  # wie replay.py
                 d.key("esc")
                 time.sleep(2)
@@ -148,6 +151,9 @@ def main():
                 d.button(int(arg), op == "down")
             else:
                 sys.exit("Schritt nicht unterstützt: " + st)
+        if a.tail:
+            time.sleep(a.tail)
+        log("Ende, Zustand " + d.state())
         log("Datensätze: " + d.request("LOGPOINT", "COUNT")[0])
         d.request("LOGPOINT", "CLEAR")
     log("fertig: " + os.path.join(out, "frames.bin"))
