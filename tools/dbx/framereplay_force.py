@@ -15,7 +15,9 @@ Ausgabe des letzten Laufs in OUT/replay.txt. Mit --resume beginnt die Liste mit 
 
 --batch (für lange Aufzeichnungen): je Lauf kommen alle neuen Zeitscheiben-Bilder auf einmal in
 die Liste; ein Bild der Liste, das weiter einen Unterschied zeigt, fliegt raus und wird nicht
-wieder versucht. Wiederholt, bis sich die Liste nicht mehr ändert (höchstens --max Läufe).
+wieder versucht – vorher noch einmal mit allen Zeitscheiben des Originals in diesem Bild vor der
+Bildlogik (Eintrag N:9 statt N; nötig, wenn erst ein späterer Lauf die Maus bewegte oder die
+Taste las). Wiederholt, bis sich die Liste nicht mehr ändert (höchstens --max Läufe).
 Ein Lauf, der länger als --timeout dauert (Hänger nach auseinandergelaufenem Heap), wird
 abgebrochen; seine Ausgabe bis dahin zählt.
 """
@@ -74,25 +76,39 @@ def main():
         user = os.path.join(tmp, "user")
         os.makedirs(os.path.join(user, "bifi2", "bifi2"))
         shutil.copy(os.path.join(out, "c", "PSMCFG4.DAT"), os.path.join(user, "bifi2", "bifi2"))
-        force, tried = [], set()
+        force, tried, runs = [], set(), {}
         if a.resume and os.path.exists(os.path.join(out, "force.txt")):
-            force = [int(v) for v in open(os.path.join(out, "force.txt")).read().strip().split(",") if v]
+            force = [v for v in open(os.path.join(out, "force.txt")).read().strip().split(",") if v]
+            runs = {int(v.split(":")[0]): int(v.split(":")[1]) if ":" in v else 1 for v in force}
+            force = sorted(runs) if not a.batch else force
             tried = set(force)
         # Ein Lauf je Kandidat: Hilft das Vorziehen, ist der Testlauf die neue Grundlage; sonst
         # bleibt die alte (die Unterschiede vor dem Kandidaten hängen nicht von ihm ab).
-        text, diffs = replay(a, out, sorted(force), user)
+        def entries():  # N oder N:k (k Zeitscheiben des Originals vor der Bildlogik)
+            return [str(n) if k == 1 else "%d:%d" % (n, k) for n, k in sorted(runs.items())]
+        if a.batch:
+            tried = set(runs)
+            force = entries()
+        text, diffs = replay(a, out, sorted(force) if not a.batch else force, user)
         for i in range(a.max if a.batch else 0):
-            fs = set(force)
-            bad = {n for n, slot in diffs if n in fs}
-            new = [n for n, slot in diffs if slot and n not in fs and n not in tried]
-            print("Lauf %d: %d Bilder mit Unterschieden, Liste %d, neu %d, raus %d%s" % (
-                i + 1, len(diffs), len(force), len(new), len(bad),
+            bad = {n for n, slot in diffs if n in runs}
+            new = [n for n, slot in diffs if slot and n not in runs and n not in tried]
+            # erst alle Zeitscheiben des Bildes vorziehen (N:9), dann aufgeben
+            more = {n for n in bad if runs[n] == 1}
+            print("Lauf %d: %d Bilder mit Unterschieden, Liste %d, neu %d, alle Läufe %d, raus %d%s" % (
+                i + 1, len(diffs), len(runs), len(new), len(more), len(bad - more),
                 " (Zeitgrenze)" if "Zeitgrenze" in text else ""), flush=True)
             if not new and not bad:
                 break
             tried |= set(new) | bad
-            force = sorted((fs - bad) | set(new))
-            open(os.path.join(out, "force.txt"), "w").write(",".join(map(str, force)) + "\n")
+            for n in bad - more:
+                del runs[n]
+            for n in more:
+                runs[n] = 9
+            for n in new:
+                runs[n] = 1
+            force = entries()
+            open(os.path.join(out, "force.txt"), "w").write(",".join(force) + "\n")
             text, diffs = replay(a, out, force, user)
         for i in range(0 if a.batch else a.max):
             cand = next((n for n, slot in diffs if slot and n not in tried), None)
@@ -107,10 +123,12 @@ def main():
                 continue
             force.append(cand)
             text, diffs = test, tdiffs
-        open(os.path.join(out, "force.txt"), "w").write(",".join(map(str, sorted(force))) + "\n")
+        if a.batch:
+            force = entries()
+        open(os.path.join(out, "force.txt"), "w").write(",".join(map(str, force if a.batch else sorted(force))) + "\n")
         open(os.path.join(out, "replay.txt"), "w").write(text)
         print(text.splitlines()[-1] if text else "")
-        print("force.txt:", ",".join(map(str, sorted(force))))
+        print("force.txt:", ",".join(map(str, force if a.batch else sorted(force))))
 
 
 if __name__ == "__main__":

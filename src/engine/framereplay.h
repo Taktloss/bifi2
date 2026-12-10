@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <fstream>
-#include <set>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -62,7 +62,9 @@ class Program;
 // later in the same frame, it handled a click within the frame: the port then runs its slot at
 // the frame start with the original's values instead of skipping it; the same for the frames
 // in BIFI_FRAMELOG_FORCE (an earlier run found that the original's slot ran before the frame
-// logic used the mouse there, tools/dbx/framereplay_force.py). Synchronous mouse calls
+// logic used the mouse there, tools/dbx/framereplay_force.py; an entry N:k runs the first k
+// of the original's slot runs of that frame, for frames where a later run moved the mouse or
+// read the button). Synchronous mouse calls
 // (tags 4/5 and synchronous 2/3) return the original's values in order. End of the file ends
 // XP01 (FatalExit "").
 class FrameReplay {
@@ -118,7 +120,9 @@ private:
     // the port runs its slot at the frame start with these ticks (look_ahead, on_frame).
     bool force_ = false, forced_run_ = false;
     std::uint16_t force_ticks_ = 0;
-    std::set<long> force_list_; // BIFI_FRAMELOG_FORCE
+    std::map<long, int> force_list_; // BIFI_FRAMELOG_FORCE: frame → slot runs before the logic
+    int force_runs_ = 1;
+    std::vector<std::uint16_t> run_ticks_; // ticks of the original's slot runs (not frozen) in this frame
     bool frame_since_slot_ = false, in_slot_ = false, slot_loaded_ = false, slot_eof_ = false,
          slot_ran_ = false;
     std::int16_t slot_mx_ = 0, slot_my_ = 0;

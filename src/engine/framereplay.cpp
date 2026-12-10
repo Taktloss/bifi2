@@ -25,14 +25,19 @@ FrameReplay::FrameReplay(const std::string& path)
 {
     if (!in_ || !slot_in_ || !look_in_)
         throw std::runtime_error("Bildaufzeichnung fehlt: " + path);
-    // BIFI_FRAMELOG_FORCE=N[,N…]: frames whose slot ran before the frame logic used the mouse
-    // (found by an earlier run: "Bild N+1 (Zeitscheibe)" with differences)
+    // BIFI_FRAMELOG_FORCE=N[:k][,N[:k]…]: frames whose slot ran before the frame logic used the
+    // mouse (found by an earlier run: "Bild N (Zeitscheibe)" with differences); k = how many of
+    // the original's slot runs in this frame come before the logic (default 1)
     if (const char* env = std::getenv("BIFI_FRAMELOG_FORCE")) {
         std::string list = env;
         for (std::size_t pos = 0; pos < list.size();) {
             const std::size_t end = std::min(list.find(',', pos), list.size());
-            if (end > pos)
-                force_list_.insert(std::stol(list.substr(pos, end - pos)));
+            if (end > pos) {
+                const std::string item = list.substr(pos, end - pos);
+                const std::size_t colon = item.find(':');
+                force_list_[std::stol(item.substr(0, colon))] =
+                    colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1));
+            }
             pos = end + 1;
         }
     }
@@ -173,6 +178,8 @@ void FrameReplay::look_ahead()
     bool after_reset = false;
     std::uint32_t caught = 0; // ticks before the catching up
     force_ticks_ = 0;
+    force_runs_ = 1;
+    run_ticks_.clear();
     while (!look_eof_) {
         if (!look_have_) {
             if (!read(look_in_, look_, true)) {
@@ -216,6 +223,8 @@ void FrameReplay::look_ahead()
             in_run = false;
         // The slot read the mouse and the game reset the input within the same frame
         // (input_reset after a click): it handled the click in this frame.
+        if (look_.tag == 9 && !(look_.data[1] & 0x80))
+            run_ticks_.push_back(look_.regs[2]);
         if (look_.tag == 9 && !(look_.data[1] & 0x80) && !slot_read) {
             slot_read = true;
             force_ticks_ = look_.regs[2];
@@ -224,8 +233,10 @@ void FrameReplay::look_ahead()
         }
         look_have_ = false;
     }
-    if (slot_read && force_list_.count(frames_))
+    if (slot_read && force_list_.count(frames_)) {
         force_ = true;
+        force_runs_ = force_list_[frames_];
+    }
     if (!force_)
         force_ticks_ = 0;
     // Caught up in this frame: these ticks count before the first cursor_show/cursor_unfreeze.
@@ -310,9 +321,12 @@ void FrameReplay::on_frame(Program& x)
         // run the port's slot now with the original's values (instead of skipping it), so the
         // click reaches the frame logic as in the original; the regular one stays skipped
         force_ = false;
-        forced_run_ = true;
         ++forced_frames_;
-        x.input_timer_slot(force_ticks_);
+        const std::size_t runs = std::min<std::size_t>(static_cast<std::size_t>(std::max(force_runs_, 1)), run_ticks_.size());
+        for (std::size_t i = 0; i < std::max<std::size_t>(runs, 1); ++i) {
+            forced_run_ = true;
+            x.input_timer_slot(i < run_ticks_.size() ? run_ticks_[i] : force_ticks_);
+        }
     }
 }
 

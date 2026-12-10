@@ -431,5 +431,6 @@
    Speichern/Laden, 906 775 Bilder, 906 Abbilder): Bildpuffer, Palette und Speicher gleich
    (neu erklärt: Tastaturring, BIOS-Ticks im Spielstandpuffer, unbelegtes Stapelbyte im
    Labyrinth). 210 Bilder mit Unterschieden, alle Zeitverhalten innerhalb eines Bildes bzw.
-   BIOS-Ticks beim Speichern, außer Bild 41 987 (UNVERIFIED). Offen: Abspann nach w284 nicht
-   aufgezeichnet; die Fälle 41 987/216 731.
+   BIOS-Ticks beim Speichern. Bild 41 987 (und 216 731 in `framelog15`): mehrere Zeitscheiben
+   in einem Bild, gelöst mit Einträgen `N:k` in `BIFI_FRAMELOG_FORCE` (2026-12-10): jetzt 209
+   Bilder, alle erklärt. Offen: Abspann nach w284 nicht aufgezeichnet.

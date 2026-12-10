@@ -304,6 +304,14 @@ anzuhalten, `OUT/frames.bin`:
   Nachspielen. Ein Bild `N (Zeitscheibe)` mit Unterschieden kommt in `BIFI_FRAMELOG_FORCE=N,…`,
   falls das Vorziehen den Unterschied beseitigt. In diesen Bildern läuft die Zeitscheibe des
   Ports am Bildanfang mit den Werten des Originals. Ergebnis in `OUT/force.txt`.
+  Ein Eintrag `N:k` (seit 2026-12-10) lässt die ersten k Zeitscheiben des Originals in diesem
+  Bild am Bildanfang laufen, jede mit ihren Werten. Nötig, wenn das Original in einem Bild
+  mehrmals die Maus las und erst ein späterer Lauf die Bewegung oder die Taste brachte:
+  `framelog17` Bild 41 987 (zwei Läufe, der zweite mit 40/−12 Mickeys, danach Text weg und
+  Verbzustand zurückgesetzt), `framelog15` Bild 216 731 (drei Läufe, erst der dritte mit
+  Taste). `--batch` versucht `N:9`, wenn `N` nicht hilft. Benutzerordner fürs Nachspielen von
+  Hand immer frisch anlegen: Eine `bifi2.cfg` aus einem früheren Lauf schaltet den Ton ein
+  (`sound = 1`) und überstimmt die PSMCFG4.DAT der Aufzeichnung; der Port läuft dann anders.
 - `BIFI_FRAMELOG_RNG=1` listet die Würfe beider Seiten je Bild (mit `--rng` aufgezeichnet,
   mit dem ANI-Objekt bei Animationsdauern) und die Aufrufe der `--trace`-Adressen; der Port
   meldet dazu `sprite_play_seq`, `sprite_play_seq_any` und `room04_dialog_event` (`20BC:030C`),
@@ -391,7 +399,8 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   Seit der Korrektur: Palette in allen 640 gleich.
 - `framelog15`, Zustand je Bild (`framereplay_force.py --resume`, 253 vorgezogene Bilder):
   219 476 verglichen, **36 mit Unterschieden**. 7 sind der Dialogmenü-Fall `058C`/`1E2E`,
-  1 Bild (216 731, `1E18`/`1E19` im Dialog-Slot) UNVERIFIED gleicher Art. 28 sind die
+  1 Bild (216 731, `1E18`/`1E19` im Dialog-Slot): drei Zeitscheiben im Bild, erst die dritte
+  las die Taste; seit 2026-12-10 mit `216731:9` beseitigt (35 Bilder mit Unterschieden). 28 sind die
   Geräuschfolge in Raum 5 (`DS:2DA4`, dazu die Würfe, docs/modules/rooms/room05.md): Ein
   Schritt fällt, wenn der 1/100-s-Zähler `DS:1CF6` bei der Abfrage vor `game_frame` über 10
   liegt. Im Original steht er am Anfang von Bild 200 387 auf 10, der Schritt fällt trotzdem
@@ -433,8 +442,8 @@ geprüft. Rückgabewert 0, wenn nichts Unerklärtes bleibt.
   - 2 × nur Zufallszustand im Bild nach dem Speichern (599 563, 796 747; nach dem Laden
     nicht): `savegame_write` seedet den Spiel-Zufallsgenerator (`rnd_seed`, `303D:0006`) mit
     den BIOS-Ticks, s. o.;
-  - 1 × Bild 41 987 (Zeitscheibe): Der Port wählt ein Verb mit Objekten (`2D38`…`2D61`,
-    `1E18`/`1E19`), das Original erst später. UNVERIFIED, gleicher Art wie Bild 216 731 in
-    `framelog15`.
+  - 1 × Bild 41 987 (Zeitscheibe): zwei Zeitscheiben im Bild, erst die zweite brachte die
+    Mausbewegung (Text weg, Verbzustand zurückgesetzt). Seit 2026-12-10 mit `41987:9`
+    beseitigt: **209 Bilder mit Unterschieden**, alle erklärt.
 
 Kosten: Aufzeichnung ≈ 2,5 min Echtzeit und 250 MB je 20 000 Bilder, Nachspielen ≈ 1 min.
