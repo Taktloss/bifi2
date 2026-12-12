@@ -438,3 +438,10 @@
    931 Abbilder): Bildpuffer, Palette und Speicher gleich, im Abspann kein Unterschied. 192
    Bilder mit Unterschieden, alle wie in `framelog17` erklärt, außer Bild 154 788 (`DS:0396`
    nach einem langen Raumwechsel, UNVERIFIED, TESTING.md Abschnitt 5).
+23. **Veröffentlichung (2026-12-12):** README als Anleitung für Spieler und Entwickler
+   (Download, Installation, Einrichtung, Steuerung, Fehlerbehebung, Projektaufbau). Release
+   **v0.1.0** auf GitHub (AppImage x86_64, Windows-ZIP x86_64/ARM64, ohne Originaldaten;
+   AppImage-Durchspieltest bestanden). Repository öffentlich, Autor-Adresse in der Historie
+   auf die GitHub-noreply-Adresse umgeschrieben (Commit-Hashes vor diesem Datum geändert).
+   Offen: Erlaubnis der Rechteinhaber zur Weitergabe der Spieldaten (Anschreiben-Entwurf
+   lokal), Windows auf echter Hardware, macOS, CI.
