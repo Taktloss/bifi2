@@ -19,27 +19,47 @@ Original](#vergleich-mit-dem-original)). Arbeitsstand im Detail:
 
 ---
 
+## Download
+
+**Aktuelle Version: [0.1.0](https://github.com/Taktloss/bifi2/releases/latest)** – alle
+Versionen unter [Releases](https://github.com/Taktloss/bifi2/releases).
+
+| Datei | System |
+|---|---|
+| `Bi-Fi_2-0.1.0-x86_64.AppImage` | Linux x86_64: `chmod +x`, dann starten |
+| `Bi-Fi_2-0.1.0-windows-x86_64.zip` | Windows x86_64: entpacken, `bifi2.exe` starten |
+| `Bi-Fi_2-0.1.0-windows-aarch64.zip` | Windows ARM64 (nur übersetzt, nicht erprobt) |
+
+Die Spieldaten sind nicht enthalten – beim ersten Start den Ordner mit `BIFI.PAK` wählen
+(siehe [Was du brauchst](#was-du-brauchst)).
+
+---
+
 ## Inhalt
 
-1. [Schnellstart](#schnellstart)
-2. [Was du brauchst](#was-du-brauchst)
-3. [Installation](#installation)
-4. [Erster Start: die Einrichtung](#erster-start-die-einrichtung)
-5. [Spielen](#spielen)
-6. [Einstellungen (F12)](#einstellungen-f12)
-7. [Kommandozeile](#kommandozeile)
-8. [Wo liegen meine Dateien?](#wo-liegen-meine-dateien)
-9. [Fehlerbehebung](#fehlerbehebung)
-10. [Aus dem Quellcode bauen](#aus-dem-quellcode-bauen)
-11. [Tests](#tests)
-12. [Vergleich mit dem Original](#vergleich-mit-dem-original)
-13. [Projektaufbau und Dokumentation](#projektaufbau-und-dokumentation)
-14. [Bekannte Abweichungen](#bekannte-abweichungen)
-15. [Lizenz](#lizenz)
+1. [Download](#download)
+2. [Schnellstart](#schnellstart)
+3. [Was du brauchst](#was-du-brauchst)
+4. [Installation](#installation)
+5. [Erster Start: die Einrichtung](#erster-start-die-einrichtung)
+6. [Spielen](#spielen)
+7. [Einstellungen (F12)](#einstellungen-f12)
+8. [Kommandozeile](#kommandozeile)
+9. [Wo liegen meine Dateien?](#wo-liegen-meine-dateien)
+10. [Fehlerbehebung](#fehlerbehebung)
+11. [Aus dem Quellcode bauen](#aus-dem-quellcode-bauen)
+12. [Tests](#tests)
+13. [Vergleich mit dem Original](#vergleich-mit-dem-original)
+14. [Projektaufbau und Dokumentation](#projektaufbau-und-dokumentation)
+15. [Bekannte Abweichungen](#bekannte-abweichungen)
+16. [Lizenz](#lizenz)
 
 ---
 
 ## Schnellstart
+
+Mit dem [Download](#download): Programm starten, in der Einrichtung den Ordner mit `BIFI.PAK`
+wählen, „Spielen“. Aus dem Quellcode:
 
 ```sh
 # 1. bauen (Linux; Details unter „Aus dem Quellcode bauen“)
