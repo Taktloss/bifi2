@@ -21,14 +21,14 @@ Original](#vergleich-mit-dem-original)). Arbeitsstand im Detail:
 
 ## Download
 
-**Aktuelle Version: [0.1.0](https://github.com/Taktloss/bifi2/releases/latest)** – alle
+**Aktuelle Version: [0.2.0](https://github.com/Taktloss/bifi2/releases/latest)** – alle
 Versionen unter [Releases](https://github.com/Taktloss/bifi2/releases).
 
 | Datei | System |
 |---|---|
-| `Bi-Fi_2-0.1.0-x86_64.AppImage` | Linux x86_64: `chmod +x`, dann starten |
-| `Bi-Fi_2-0.1.0-windows-x86_64.zip` | Windows x86_64: entpacken, `bifi2.exe` starten |
-| `Bi-Fi_2-0.1.0-windows-aarch64.zip` | Windows ARM64 (nur übersetzt, nicht erprobt) |
+| `Bi-Fi_2-0.2.0-x86_64.AppImage` | Linux x86_64: `chmod +x`, dann starten |
+| `Bi-Fi_2-0.2.0-windows-x86_64.zip` | Windows x86_64: entpacken, `bifi2.exe` starten |
+| `Bi-Fi_2-0.2.0-windows-aarch64.zip` | Windows ARM64 (nur übersetzt, nicht erprobt) |
 
 Die Spieldaten sind nicht enthalten – beim ersten Start im Hauptmenü den Ordner mit `BIFI.PAK` wählen
 (siehe [Was du brauchst](#was-du-brauchst)).
@@ -126,8 +126,8 @@ packaging/linux/appimage.sh /pfad/zu/appimagetool-x86_64.AppImage
 Ergebnis: `build-appimage/Bi-Fi_2-<Version>-x86_64.AppImage`. Ausführbar machen und starten:
 
 ```sh
-chmod +x Bi-Fi_2-0.1.0-x86_64.AppImage
-./Bi-Fi_2-0.1.0-x86_64.AppImage --data "/pfad/zu/Bi-Fi 2"
+chmod +x Bi-Fi_2-0.2.0-x86_64.AppImage
+./Bi-Fi_2-0.2.0-x86_64.AppImage --data "/pfad/zu/Bi-Fi 2"
 ```
 
 `appimagetool` lädt beim Bauen die AppImage-Laufzeit von GitHub. Das AppImage läuft nur auf

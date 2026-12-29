@@ -450,3 +450,4 @@
    Ordnerliste, alles mit Maus, Tastatur und Gamepad. Nach dem Spiel zurück ins Menü; mit Optionen
    weiter Direktstart. Bild: „Gleichmäßige Pixel“ als Standard, „Geglättet“ und Röhreneffekt neu
    (modules/settings.md). Neuer Test `bifi_menu_test`. Spiellogik unverändert.
+25. **Release v0.2.0 (2026-12-29):** Hauptmenü und bessere Darstellung, Pakete wie bei v0.1.0.
