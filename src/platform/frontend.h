@@ -29,8 +29,9 @@ struct FrontendOptions {
 
 // Runs `logic` on its own thread with `machine` and shows its frames in `display` until the
 // window is closed or the logic returns. F12 opens `ui` over the stopped game (settings are
-// saved in `cfg`). Exceptions from the logic are rethrown here.
-void run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
+// saved in `cfg`). Exceptions from the logic are rethrown here. False if the user closed the
+// window, true if the game ended (by itself or from the menu).
+bool run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
                   Display& display, Config& cfg, SetupUi& ui, const FrontendOptions& opt);
 
 // Headless: runs `logic` until it published frame number `frame_index` (0-based), returns it.

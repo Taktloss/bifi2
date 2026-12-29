@@ -30,7 +30,7 @@ Versionen unter [Releases](https://github.com/Taktloss/bifi2/releases).
 | `Bi-Fi_2-0.1.0-windows-x86_64.zip` | Windows x86_64: entpacken, `bifi2.exe` starten |
 | `Bi-Fi_2-0.1.0-windows-aarch64.zip` | Windows ARM64 (nur übersetzt, nicht erprobt) |
 
-Die Spieldaten sind nicht enthalten – beim ersten Start den Ordner mit `BIFI.PAK` wählen
+Die Spieldaten sind nicht enthalten – beim ersten Start im Hauptmenü den Ordner mit `BIFI.PAK` wählen
 (siehe [Was du brauchst](#was-du-brauchst)).
 
 ---
@@ -41,7 +41,7 @@ Die Spieldaten sind nicht enthalten – beim ersten Start den Ordner mit `BIFI.P
 2. [Schnellstart](#schnellstart)
 3. [Was du brauchst](#was-du-brauchst)
 4. [Installation](#installation)
-5. [Erster Start: die Einrichtung](#erster-start-die-einrichtung)
+5. [Hauptmenü und Einrichtung](#hauptmenü-und-einrichtung)
 6. [Spielen](#spielen)
 7. [Einstellungen (F12)](#einstellungen-f12)
 8. [Kommandozeile](#kommandozeile)
@@ -58,15 +58,15 @@ Die Spieldaten sind nicht enthalten – beim ersten Start den Ordner mit `BIFI.P
 
 ## Schnellstart
 
-Mit dem [Download](#download): Programm starten, in der Einrichtung den Ordner mit `BIFI.PAK`
-wählen, „Spielen“. Aus dem Quellcode:
+Mit dem [Download](#download): Programm starten, „Spieldaten wählen“, den Ordner mit `BIFI.PAK`
+nehmen, „Spielen“. Aus dem Quellcode:
 
 ```sh
 # 1. bauen (Linux; Details unter „Aus dem Quellcode bauen“)
 cmake --preset release
 cmake --build --preset release
 
-# 2. starten – beim ersten Start erscheint die Einrichtung, dort den Ordner mit BIFI.PAK wählen
+# 2. starten – im Hauptmenü den Ordner mit BIFI.PAK wählen, dann „Spielen“
 build-release/bifi2
 ```
 
@@ -108,8 +108,8 @@ Datei im Archiv gegen diese Liste ([src/data/manifest.cpp](src/data/manifest.cpp
 | `RESOURCE/PSMP2L.DAT` | 339076 | `13a396be` |
 | `BIFI.DOK`, `LIESMICH.DOK` | 3520, 926 | `6a348688`, `68d02958` |
 
-Andere Fassungen sind nicht bekannt. Weicht eine Datei ab, zeigt die Einrichtung das an und
-„Spielen“ bleibt gesperrt.
+Andere Fassungen sind nicht bekannt. Weicht eine Datei ab, sagt das Menü, was nicht passt,
+und „Spielen“ erscheint nicht.
 
 ---
 
@@ -148,24 +148,29 @@ packaging/windows/zip.sh /pfad/zu/llvm-mingw x86_64     # oder aarch64
 ```
 
 Das ZIP enthält `bifi2.exe` (SDL3 und C++-Laufzeit statisch), README und Lizenzen. Entpacken,
-`bifi2.exe` starten, in der Einrichtung den Ordner mit `BIFI.PAK` wählen. Erprobt unter Wine
+`bifi2.exe` starten, im Hauptmenü den Ordner mit `BIFI.PAK` wählen. Erprobt unter Wine
 (x86_64: Unit-Tests und Durchspieltest mit derselben Spur wie unter Linux); auf echter
 Windows-Hardware noch nicht geprüft.
 
 ---
 
-## Erster Start: die Einrichtung
+## Hauptmenü und Einrichtung
 
-Beim ersten Start (oder wenn die Daten fehlen oder nicht passen) erscheint die **Einrichtung**:
+![Hauptmenü](docs/images/hauptmenue.png)
 
-1. **Spieldaten:** Ordner mit `BIFI.PAK` wählen. Der Port prüft die Fassung und zeigt an, ob
-   alles erkannt wurde.
-2. **Grafik, Ton, Steuerung:** nach Wunsch anpassen (siehe [Einstellungen](#einstellungen-f12));
-   die Vorgaben passen für die meisten.
-3. **„Spielen“** startet das Spiel wie `BIFI.BAT` im Original: Intro, Hauptmenü, dann das Spiel.
+Ohne Optionen gestartet zeigt das Programm sein Hauptmenü (eigene Zeichnung, nicht aus dem Spiel):
 
-Der Ordner wird gemerkt. Die Einrichtung lässt sich jederzeit wieder öffnen: vor dem Spiel mit
-`bifi2 --setup`, im Spiel mit **F12**.
+- **Spielen** startet das Spiel wie `BIFI.BAT` im Original: Intro, originales Hauptmenü, dann das
+  Spiel. Ist es zu Ende, geht es zurück ins Hauptmenü.
+- **Spieldaten wählen** steht dort, solange die Spieldaten fehlen: Ordner mit `BIFI.PAK` suchen und
+  „Diesen Ordner nehmen“. Der Port prüft die Fassung und merkt sich den Ordner.
+- **Einstellungen**: Bild, Ton, Maus und Tasten, Gamepad (siehe [Einstellungen](#einstellungen-f12)).
+- **Einrichtung**: Ordner mit den Spieldaten ändern, Ordner mit dem Spielstand öffnen.
+
+Alles geht mit Maus, Tastatur (Pfeiltasten, Enter, Esc, Q/E für die Seiten) und Gamepad
+(Steuerkreuz oder linker Stick, A, B, LB/RB). Das Menü läuft im Fenster; „Vollbild“ gilt ab
+„Spielen“. `bifi2 --setup` öffnet gleich die Einrichtung. Mit anderen Optionen, etwa `--data`,
+startet das Spiel direkt ohne Hauptmenü und das Programm endet mit dem Spiel.
 
 ---
 
@@ -178,7 +183,7 @@ Gespielt wird wie im Original mit der Maus.
 | Maus | Zeiger bewegen; Verben in der Leiste, Gegenstände im Inventar und Orte im Bild anklicken |
 | `Esc` | Optionsmenü (Musik, Maus, Textanzeige, Spielerbewegung, Speichern, Laden, Beenden, Zum Spiel); während einer Aktion: Aktion abbrechen |
 | `Tab` | Zeiger zur nächsten anklickbaren Stelle |
-| `F12` | Einstellungen des Ports über dem angehaltenen Spiel (nicht original) |
+| `F12` | Menü des Ports über dem angehaltenen Spiel: Weiterspielen, Einstellungen, Einrichtung, Spiel beenden (nicht original) |
 | Gamepad | linker Stick bewegt den Zeiger; Standard: A Linksklick, B Rechtsklick, Start `Esc`, Back Einstellungen (frei belegbar) |
 
 - **Speichern/Laden:** über `Esc` → Speichern bzw. Laden. Wie im Original gibt es **einen**
@@ -195,30 +200,42 @@ läuft in virtueller Zeit und ist damit deterministisch.
 
 ## Einstellungen (F12)
 
-Dieselben Registerkarten wie in der Einrichtung, im Spiel über dem angehaltenen Bild
-([docs/modules/settings.md](docs/modules/settings.md)). `Esc` oder `F12` schließt.
+Im Hauptmenü unter „Einstellungen“ und im Spiel mit `F12` über dem angehaltenen Bild
+([docs/modules/settings.md](docs/modules/settings.md)). `Esc` geht eine Seite zurück, `F12` schließt.
 
-- **Spieldaten:** Datenordner mit Prüfung der Fassung; Benutzerordner (Spielstand,
-  Einstellungen) im Dateimanager öffnen.
-- **Grafik:** Vollbild; Fenstergröße 1–6 × 320×240; Seitenverhältnis 4:3 wie am Röhrenmonitor
-  (Standard) oder quadratische Pixel; ganzzahlige Skalierung; Filter scharf / weich /
-  scharf-weich; Scanlines 0–100 %; Bildrate 60 (Standard), 70, 75, 120, 144 Hz oder „Monitor
-  (VSync)“.
+![Einstellungen](docs/images/einstellungen.png)
+
+- **Bild:** Vollbild; Fenstergröße 1–6 × 320×240; Seitenverhältnis 4:3 wie am Röhrenmonitor
+  (Standard) oder quadratische Pixel; Darstellung (siehe unten); Röhreneffekt 0–100 %; nur ganze
+  Vergrößerung; Bilder je Sekunde 60 (Standard), 70, 75, 120, 144 oder wie der Monitor.
 - **Ton:** Soundkarte (keine, SB 1.x, SB 2.0, SB Pro, SB 16 mono, SB 16 stereo – Standard,
-  SB-kompatibel), Musik und Digitalton an/aus – wie im Original-Setup `PSMCFG4.EXE`, das der
-  Port ersetzt. Wirkt ab dem nächsten Spielstart.
-- **Steuerung:** Mausgeschwindigkeit (0,25–4), zusätzliche Tastenbelegungen, Gamepad.
+  SB-kompatibel), Musik, Sprache und Geräusche an/aus – wie im Original-Setup `PSMCFG4.EXE`, das
+  der Port ersetzt. Wirkt ab dem nächsten „Spielen“.
+- **Maus & Tasten:** Mausgeschwindigkeit (0,25–4), zusätzliche Tastenbelegungen.
+- **Gamepad:** an/aus, Zeigergeschwindigkeit, Belegung jeder Taste.
+
+| Darstellung | Wirkung |
+|---|---|
+| Gleichmäßige Pixel (Standard) | wie das Original, alle Pixel gleich groß in jeder Fenstergröße |
+| Geglättet | runde Kanten statt Treppen |
+| Scharf | harte Pixel, je nach Fenstergröße unterschiedlich hoch |
+| Weich | das ganze Bild weichgezeichnet |
+
+Das betrifft nur die Anzeige; das Spiel rechnet immer dasselbe Bild. Wer vor dieser Fassung „Scharf“
+eingestellt hatte (der frühere Standard), bekommt einmalig „Gleichmäßige Pixel“.
 
 ---
 
 ## Kommandozeile
 
+Ohne Schalter erscheint das Hauptmenü, mit Schaltern (außer `--setup`) startet das Spiel direkt.
+
 Für Spieler:
 
 | Schalter | Wirkung |
 |---|---|
-| `--data ORDNER` | Ordner mit `BIFI.PAK` (sonst der gemerkte Ordner oder die Einrichtung) |
-| `--setup` | Einrichtung vor dem Spiel zeigen |
+| `--data ORDNER` | Ordner mit `BIFI.PAK` (sonst der gemerkte Ordner oder das Hauptmenü) |
+| `--setup` | Hauptmenü mit der Einrichtung öffnen |
 | `--no-sound` | ohne Soundkarte (wie im Original ohne Karte) und ohne Tonausgabe |
 | `--card N` | Soundkarte für diesen Lauf: 0 SB 1.x, 1 SB 2.0, 2 SB Pro, 3 SB 16 mono, 4 SB 16 stereo, 5 SB-kompatibel |
 | `--mouse-scale F` | Faktor für die Mausbewegung (1 = wie der Maustreiber von DOSBox-X) |
@@ -261,13 +278,13 @@ Die Originaldateien bleiben unverändert dort, wo du sie hast.
 |---|---|
 | „In diesem Ordner liegt keine BIFI.PAK.“ | Den Ordner der Installationsdateien wählen, der `BIFI.PAK` direkt enthält. Ein unter DOS installiertes Spielverzeichnis (mit `XP01.EXE` usw.) reicht nicht, gebraucht wird die Installationsdatei. |
 | „BIFI.PAK passt nicht zur bekannten Fassung: …“ | Es muss die `BIFI.PAK` der deutschen Ausgabe von 1994 sein (Prüfsummen oben); die Meldung nennt die abweichende Datei. |
-| Die Einrichtung erscheint bei jedem Start | Datenordner prüfen; mit `--data ORDNER` startet das Spiel direkt. |
-| Kein Ton | In den Einstellungen (F12 → Ton) eine Soundkarte wählen; Musik/Digitalton einschalten; wirkt ab dem nächsten Spielstart. Nicht mit `--no-sound` starten. |
-| Maus zu schnell oder zu langsam | F12 → Steuerung → Mausgeschwindigkeit, oder `--mouse-scale`. |
-| Bild verzerrt oder unscharf | F12 → Grafik: Seitenverhältnis, ganzzahlige Skalierung, Filter. |
-| Ruckeln | F12 → Grafik → Bildrate „Monitor (VSync)“ oder die Monitorfrequenz wählen. |
+| Hauptmenü überspringen | Mit `--data ORDNER` startet das Spiel direkt. |
+| Kein Ton | In den Einstellungen (F12 → Einstellungen → Ton) eine Soundkarte wählen; Musik, Sprache und Geräusche einschalten; wirkt ab dem nächsten „Spielen“. Nicht mit `--no-sound` starten. |
+| Maus zu schnell oder zu langsam | F12 → Einstellungen → Maus & Tasten → Mausgeschwindigkeit, oder `--mouse-scale`. |
+| Bild verzerrt oder unscharf | F12 → Einstellungen → Bild: Seitenverhältnis, Darstellung, nur ganze Vergrößerung. |
+| Ruckeln | F12 → Einstellungen → Bild → Bilder je Sekunde „Wie der Monitor“ wählen. |
 | AppImage startet nicht („GLIBC … not found“) | Auf einem älteren System bauen oder aus dem Quellcode bauen. |
-| Alles zurücksetzen | Benutzerordner (siehe oben) löschen oder `bifi2.cfg` entfernen; beim nächsten Start erscheint die Einrichtung. Achtung: dort liegt auch der Spielstand. |
+| Alles zurücksetzen | Benutzerordner (siehe oben) löschen oder `bifi2.cfg` entfernen; das Hauptmenü fragt dann wieder nach den Spieldaten. Achtung: dort liegt auch der Spielstand. |
 
 ---
 
@@ -352,7 +369,7 @@ Werkzeuge: `tools/dbx/framelog.py` (Aufzeichnung), `tools/dbx/framereplay_force.
 | `src/engine/` | portierte Spiellogik von XP00 (Intro/Menü) und XP01 (Engine), je Original-Modul eine Datei |
 | `src/gfx/` | Grafik: Flächen, Sprites, Paletten, Neuzeichnen geänderter Bereiche |
 | `src/viewer/` | Raumbetrachter (`--view-room`) |
-| `src/platform/` | SDL3: Fenster, Ton, Eingabe, Einrichtung, Konfiguration |
+| `src/platform/` | SDL3: Fenster, Bild, Ton, Eingabe, Hauptmenü und Einstellungen, Konfiguration |
 | `tests/` | Unit-Tests, Differenztests, Durchspieltest |
 | `tools/` | Analyse- und Testwerkzeuge (Ghidra-Skripte, DOSBox-X-Fernsteuerung, Bildvergleich) |
 | `packaging/` | AppImage und Windows-ZIP |
@@ -400,7 +417,7 @@ Original:
 
 Eigener Code: GPL-3.0-or-later ([LICENSE](LICENSE)). Mitgeliefert: Nuked OPL3 unverändert in
 `third_party/nuked-opl3/` (LGPL-2.1-or-later), Dear ImGui unverändert in `third_party/imgui/`
-(MIT).
+(MIT), Noto Sans verkleinert in `src/platform/fonts/` (OFL 1.1).
 
 *Bi-Fi 2 – Action in Hollywood* und alle Grafiken, Töne und Texte des Spiels gehören ihren
 Rechteinhabern und sind nicht Teil dieses Projekts.

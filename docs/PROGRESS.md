@@ -445,3 +445,8 @@
    auf die GitHub-noreply-Adresse umgeschrieben (Commit-Hashes vor diesem Datum geändert).
    Offen: Erlaubnis der Rechteinhaber zur Weitergabe der Spieldaten (Anschreiben-Entwurf
    lokal), Windows auf echter Hardware, macOS, CI.
+24. **Hauptmenü (2026-12-29, Entwurf vom Nutzer bestätigt):** eigenes Hauptmenü im Look des Spiels
+   (selbst gezeichnet) statt der ImGui-Einrichtung, F12 im Spiel sieht gleich aus, eigene
+   Ordnerliste, alles mit Maus, Tastatur und Gamepad. Nach dem Spiel zurück ins Menü; mit Optionen
+   weiter Direktstart. Bild: „Gleichmäßige Pixel“ als Standard, „Geglättet“ und Röhreneffekt neu
+   (modules/settings.md). Neuer Test `bifi_menu_test`. Spiellogik unverändert.

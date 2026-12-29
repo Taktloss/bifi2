@@ -188,16 +188,6 @@ if(BIFI_BUILD_GAME)
     FetchContent_MakeAvailable(SDL3)
   endif()
 
-  add_executable(bifi2
-    src/main.cpp
-    src/platform/config.cpp
-    src/platform/datapath.cpp
-    src/platform/display.cpp
-    src/platform/frontend.cpp
-    src/platform/input_map.cpp
-    src/platform/setup_ui.cpp
-    src/viewer/room_view.cpp
-  )
   # Dear ImGui (MIT, unchanged, third_party/imgui/VERSION.txt): setup screen
   add_library(imgui STATIC
     third_party/imgui/imgui.cpp
@@ -209,8 +199,38 @@ if(BIFI_BUILD_GAME)
   )
   target_include_directories(imgui SYSTEM PUBLIC third_party/imgui third_party/imgui/backends)
   target_link_libraries(imgui PUBLIC SDL3::SDL3)
-  target_link_libraries(bifi2 PRIVATE bifi_engine bifi_data bifi_gfx bifi_core imgui SDL3::SDL3)
+  add_library(bifi_platform STATIC
+    src/platform/config.cpp
+    src/platform/datapath.cpp
+    src/platform/display.cpp
+    src/platform/folder_list.cpp
+    src/platform/frontend.cpp
+    src/platform/input_map.cpp
+    src/platform/menu.cpp
+    src/platform/menu_look.cpp
+    src/platform/setup_ui.cpp
+    src/platform/upscale.cpp
+  )
+  target_include_directories(bifi_platform PUBLIC src)
+  target_link_libraries(bifi_platform PUBLIC bifi_data bifi_core imgui SDL3::SDL3)
+  bifi_warnings(bifi_platform)
+
+  add_executable(bifi2
+    src/main.cpp
+    src/viewer/room_view.cpp
+  )
+  target_link_libraries(bifi2 PRIVATE bifi_platform bifi_engine bifi_data bifi_gfx bifi_core imgui SDL3::SDL3)
   # Windows: GUI program (no console window); SDL_main provides WinMain and UTF-8 argv.
   set_target_properties(bifi2 PROPERTIES WIN32_EXECUTABLE TRUE)
   bifi_warnings(bifi2)
+
+  if(BIFI_BUILD_TESTS)
+    # Menu operated with injected events (no real window or sound); own user folder.
+    add_executable(bifi_menu_test tests/test_menu.cpp)
+    target_link_libraries(bifi_menu_test PRIVATE bifi_platform)
+    bifi_warnings(bifi_menu_test)
+    foreach(part bedienung maus)
+      add_test(NAME bifi_menu_${part} COMMAND bifi_menu_test "${CMAKE_BINARY_DIR}/menu-test-${part}" ${part})
+    endforeach()
+  endif()
 endif()

@@ -62,13 +62,17 @@ Config Config::load()
     Config c;
     std::ifstream f(file());
     std::string line;
-    bool keys_seen = false;
+    bool keys_seen = false, any = false;
+    int version = 1; // files before the main menu have no version line
     while (std::getline(f, line)) {
         auto eq = line.find('=');
         if (line.empty() || line[0] == '#' || eq == std::string::npos)
             continue;
         std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
-        if (key == "data_dir")
+        any = true;
+        if (key == "version")
+            version = to_int(value, 1, 1000, version);
+        else if (key == "data_dir")
             c.data_dir = std::filesystem::path(reinterpret_cast<const char8_t*>(value.c_str()));
         else if (key == "setup_done")
             c.setup_done = value == "1";
@@ -91,7 +95,7 @@ Config Config::load()
         else if (key == "integer_scale")
             c.integer_scale = value == "1";
         else if (key == "filter")
-            c.filter = to_int(value, 0, 2, c.filter);
+            c.filter = to_int(value, 0, 3, c.filter);
         else if (key == "scanlines")
             c.scanlines = to_int(value, 0, 100, c.scanlines);
         else if (key == "frame_rate") {
@@ -117,6 +121,9 @@ Config Config::load()
             }
         }
     }
+    // Once (user decision 2026-12-29): the former default "sharp" becomes "even pixels".
+    if (any && version < 2 && c.filter == kSharp)
+        c.filter = kEven;
     return c;
 }
 
@@ -127,6 +134,7 @@ bool Config::save() const
         return false;
     auto dir = data_dir.u8string();
     f << "# Bi-Fi 2 source port (docs/modules/settings.md)\n";
+    f << "version = 2\n";
     f << "data_dir = " << std::string(dir.begin(), dir.end()) << "\n";
     f << "setup_done = " << (setup_done ? 1 : 0) << "\n";
     f << "sound = " << (sound ? 1 : 0) << "\n";

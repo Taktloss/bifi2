@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <atomic>
 #include <exception>
@@ -72,7 +73,7 @@ unsigned pc_scancode(int sc)
     }
 }
 
-void run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
+bool run_frontend(core::Machine& machine, const std::function<void(core::Machine&)>& logic,
                   Display& display, Config& cfg, SetupUi& ui, const FrontendOptions& opt)
 {
     SDL_Window* win = display.window();
@@ -94,6 +95,7 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
     std::vector<std::int16_t> samples;
     constexpr int kTargetBytes = static_cast<int>(core::OplOut::kRate) * 4 / 20; // 50 ms
 
+    bool window_closed = false;
     std::exception_ptr error;
     std::atomic<bool> done{false};
     std::thread logic_thread([&] {
@@ -135,25 +137,51 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         SDL_free(ids);
     };
     open_pad();
-    // A key or button event for the game (also used for releases while the setup is open).
+    // A key or button event for the game. A release only reaches the game if it got the press
+    // too, and as the same key: nothing pressed in the menu arrives, nothing sticks.
+    std::array<unsigned, SDL_SCANCODE_COUNT> key_sent{};
+    std::array<bool, 2> mouse_sent{};
+    std::array<PadAction, SDL_GAMEPAD_BUTTON_COUNT> pad_sent{};
+    auto send_key = [&](unsigned code, bool down) {
+        machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code), down});
+    };
+    auto send_button = [&](int b, bool down) { machine.push_input({core::InputEvent::Type::MouseButton, b, down}); };
     auto to_game = [&](const SDL_Event& ev) {
         if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) {
-            if (unsigned code = map.key(ev.key.scancode); code && !ev.key.repeat)
-                machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code),
-                                    ev.type == SDL_EVENT_KEY_DOWN});
+            if (ev.key.scancode >= SDL_SCANCODE_COUNT)
+                return;
+            unsigned& sent = key_sent[static_cast<std::size_t>(ev.key.scancode)];
+            if (ev.type == SDL_EVENT_KEY_DOWN) {
+                if (const unsigned code = map.key(ev.key.scancode); code && !ev.key.repeat) {
+                    send_key(code, true);
+                    sent = code;
+                }
+            } else if (sent) {
+                send_key(sent, false);
+                sent = 0;
+            }
         } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
             // INT 33h button bits: 0 = left, 1 = right
             const int b = ev.button.button == SDL_BUTTON_LEFT ? 0 : ev.button.button == SDL_BUTTON_RIGHT ? 1 : -1;
-            if (b >= 0)
-                machine.push_input({core::InputEvent::Type::MouseButton, b, ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN});
-        } else if ((ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP) && cfg.pad) {
+            if (b < 0)
+                return;
+            const bool down = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+            bool& sent = mouse_sent[static_cast<std::size_t>(b)];
+            if (down || sent)
+                send_button(b, down);
+            sent = down;
+        } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+            if (ev.gbutton.button >= SDL_GAMEPAD_BUTTON_COUNT)
+                return;
             const bool down = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
-            const PadAction a = map.pad(static_cast<SDL_GamepadButton>(ev.gbutton.button));
+            PadAction& sent = pad_sent[ev.gbutton.button];
+            const PadAction a = !down ? sent : cfg.pad ? map.pad(static_cast<SDL_GamepadButton>(ev.gbutton.button)) : PadAction{};
             if (a.kind == PadAction::MouseLeft || a.kind == PadAction::MouseRight)
-                machine.push_input({core::InputEvent::Type::MouseButton, a.kind == PadAction::MouseLeft ? 0 : 1, down});
+                send_button(a.kind == PadAction::MouseLeft ? 0 : 1, down);
             else if (a.kind == PadAction::Key)
                 if (unsigned code = pc_scancode(a.key))
-                    machine.push_input({core::InputEvent::Type::Key, static_cast<int>(code), down});
+                    send_key(code, down);
+            sent = down ? a : PadAction{};
         }
     };
     auto is_settings_button = [&](const SDL_Event& ev) {
@@ -171,7 +199,9 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
     };
     // Setup screen (F12): while it is open, no frame is released (frame_tick), so the logic
     // and the virtual time stand still; the last picture stays under it.
+    bool stick_locked = true; // the stick moved the menu: wait until it is let go
     auto open_ui = [&] {
+        stick_locked = true;
         ui.open(SetupUi::Mode::InGame);
         SDL_SetWindowRelativeMouseMode(win, false);
     };
@@ -186,6 +216,7 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
             while (SDL_PollEvent(&ev)) {
                 pad_device(ev);
                 if (ev.type == SDL_EVENT_QUIT) {
+                    window_closed = true;
                     ui.close();
                     machine.quit();
                     continue;
@@ -222,6 +253,7 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         while (SDL_PollEvent(&ev)) {
             pad_device(ev);
             if (ev.type == SDL_EVENT_QUIT) {
+                window_closed = true;
                 machine.quit();
             } else if ((ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_F12) || is_settings_button(ev)) {
                 if (ev.type != SDL_EVENT_KEY_DOWN || !ev.key.repeat) {
@@ -246,7 +278,9 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
             };
             const float f = static_cast<float>(cfg.pad_speed * mouse_scale() * 60.0 / rate);
             const float ax = axis(SDL_GAMEPAD_AXIS_LEFTX), ay = axis(SDL_GAMEPAD_AXIS_LEFTY);
-            if (ax != 0 || ay != 0)
+            if (ax == 0 && ay == 0)
+                stick_locked = false;
+            else if (!stick_locked)
                 move(ax * f, ay * f);
         }
         if (!machine.wait_frame(frame))
@@ -281,8 +315,12 @@ void run_frontend(core::Machine& machine, const std::function<void(core::Machine
         SDL_CloseGamepad(pad);
     if (audio)
         SDL_DestroyAudioStream(audio);
+    SDL_SetWindowRelativeMouseMode(win, false);
+    if (ui.is_open())
+        ui.close();
     if (error)
         std::rethrow_exception(error);
+    return !window_closed;
 }
 
 core::Frame capture_frame(core::Machine& machine, const std::function<void(core::Machine&)>& logic,

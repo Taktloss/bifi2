@@ -28,8 +28,9 @@ struct Config {
     int scale = 3;           // window size: 320x240 times this
     int aspect = 0;          // 0 = 4:3 (pixel aspect 5:6, as on a CRT), 1 = square pixels
     bool integer_scale = false;
-    int filter = 0;          // 0 sharp (nearest), 1 smooth (bilinear), 2 sharp-bilinear
-    int scanlines = 0;       // 0–100 %
+    enum Filter { kSharp = 0, kSoft = 1, kEven = 2, kSmooth = 3 };
+    int filter = kEven;      // nearest, bilinear, even pixels, rounded edges
+    int scanlines = 0;       // picture tube effect, 0–100 %
     int frame_rate = 60;     // frames per second; 0 = monitor rate with VSync
 
     // Input.

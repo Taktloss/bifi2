@@ -5,41 +5,62 @@ und Einstellungsmenü ersetzen). Bauweise vom Nutzer bestätigt (2026-12-02): Ei
 beim ersten Start und auf Wunsch, Oberfläche mit Dear ImGui, dazu Grafikoptionen (Seitenverhältnis,
 Skalierung, Filter, Scanlines, Bildrate/VSync), Tastenbelegung und Gamepad.
 
-Port: `src/platform/setup_ui.*` (Oberfläche), `src/platform/display.*` (Darstellung des
-Spielbilds), `src/platform/input_map.*` (Tasten- und Gamepadbelegung), `src/platform/config.*`
-(`bifi2.cfg`), eingebunden in `main.cpp` und `run_frontend` (`src/platform/frontend.cpp`).
-Dear ImGui liegt unverändert in `third_party/imgui/` (MIT, `VERSION.txt`).
+Hauptmenü, eigene Ordnerliste und neues Aussehen: Entscheidung des Nutzers vom 2026-12-29
+([Entwurf](../superpowers/specs/2026-12-29-hauptmenue-design.md)).
 
-## Wann die Einrichtung erscheint
-- **Vor dem Spiel** (Knöpfe „Spielen“ und „Beenden“): beim ersten Start (`bifi2.cfg` ohne
-  `setup_done = 1`), wenn im gemerkten Ordner keine `BIFI.PAK` liegt, wenn die Daten nicht zur
-  bekannten Fassung passen, und mit `--setup`. „Spielen“ geht erst, wenn der Datenordner gültig
-  ist. Mit `--data ORDNER` und ohne `--setup` startet das Spiel direkt.
-- **Im Spiel** mit **F12** (oder der Gamepad-Taste „Einstellungen“, Standard Back/View):
-  dieselben Registerkarten über dem angehaltenen Bild, Knöpfe „Zurück zum Spiel“ und „Spiel
-  beenden“. Solange sie offen ist, gibt das Frontend kein Bild frei (`frame_tick`): Logik und
-  virtuelle Zeit stehen. Esc oder F12 schließt. Beim Schließen werden losgelassene Tasten und
-  Maustasten an das Spiel weitergereicht (kein hängender Knopf).
-- Ohne Fenster (`--shot`) gibt es keine Oberfläche; der Datenordner kommt dann aus `--data`,
-  der Konfiguration oder dem Ordnerdialog wie bisher.
+Port (`src/platform/`): `setup_ui.*` (Seiten), `menu.*` (Zeilen und Bedienung), `menu_look.*`
+(Farben, Schriften, gezeichnete Klappe und Filmstreifen), `folder_list.*` (Ordner), `display.*`
+(Darstellung des Spielbilds), `upscale.*` (Glättung), `input_map.*` (Tasten- und Gamepadbelegung),
+`config.*` (`bifi2.cfg`), eingebunden in `main.cpp` und `run_frontend` (`frontend.cpp`).
+Dear ImGui liegt unverändert in `third_party/imgui/` (MIT, `VERSION.txt`) und zeichnet nur; die
+Zeilen und die Bedienung sind eigen. Schrift: Noto Sans (OFL, `fonts/OFL.txt`), verkleinert mit
+`tools/fonts/make_fonts.sh`.
 
-## Registerkarten
+## Wann das Menü erscheint
+- **Vor dem Spiel:** beim Start ohne Optionen, mit `--setup` (gleich auf der Seite „Einrichtung“),
+  beim ersten Start (`bifi2.cfg` ohne `setup_done = 1`) und wenn die Daten fehlen oder nicht
+  passen. Jede andere Option (`--data`, `--engine`, `--input` …) startet das Spiel direkt.
+- Seiten: Hauptmenü (Spielen, Einstellungen, Einrichtung, Beenden), Einstellungen mit vier
+  Reitern, Einrichtung, Ordnerliste, Auswahlliste, Taste belegen. Ohne gültige Daten steht statt
+  „Spielen“ „Spieldaten wählen“.
+- **Nach dem Spiel** geht es zurück ins Hauptmenü, wenn es vorher zu sehen war; jedes „Spielen“
+  bekommt eine neue `Machine` und ein neues `Vfs`. Direkt gestartet endet das Programm. Das Fenster
+  schließen beendet immer.
+- **Im Spiel** mit **F12** (oder der Gamepad-Taste „Einstellungen“, Standard Back/View): dasselbe
+  Menü über dem angehaltenen Bild mit Weiterspielen und Spiel beenden (mit Rückfrage). Solange es
+  offen ist, gibt das Frontend kein Bild frei (`frame_tick`): Logik und virtuelle Zeit stehen.
+- Das Spiel bekommt ein Loslassen nur für Tasten, deren Drücken es auch bekommen hat, und als
+  dieselbe Taste (kein hängender Knopf, nichts aus dem Menü). Der Stick wirkt nach dem Menü erst
+  wieder, wenn er einmal in der Mitte war.
+- Vor dem Spiel immer im Fenster, mindestens 640×480; Vollbild ab „Spielen“ (`Display::set_in_game`).
+- Ohne Fenster (`--shot`) gibt es kein Menü; der Datenordner kommt dann aus `--data`, der
+  Konfiguration oder dem Ordnerdialog des Systems wie bisher.
+
+## Bedienung
+Maus, Tastatur und Gamepad teilen sich eine markierte Zeile; das zuletzt benutzte Gerät bestimmt
+sie, eine ruhende Maus nicht. Hoch/runter wechselt nur die Zeile, links/rechts ändert den Wert,
+Enter/A nimmt oder öffnet die Auswahlliste, Esc/B/Rechtsklick geht genau eine Seite zurück, Q/E und
+LB/RB wechseln den Reiter. Auf der Startseite vor dem Spiel markiert „zurück“ nur „Beenden“.
+Maße sind Anteile eines mittigen Kastens zwischen 4:3 und 16:9; in sehr kleinen Fenstern werden die
+Zeilen größer und scrollen.
+
+## Einstellungen
 | Karte | Eintrag | Werte | Ablage | wirkt |
 |---|---|---|---|---|
-| Spieldaten | Datenordner | Ordnerdialog; Anzeige: `BIFI.PAK` gefunden, Fassung erkannt (Größe und CRC-32 aller Dateien, `data/manifest.cpp`) | `data_dir` | sofort vor dem Spiel, im Spiel ab nächstem Start |
-| | Benutzerordner | Pfad (Spielstand, `PSMCFG4.DAT`, `bifi2.cfg`), Knopf „Ordner öffnen“ | – | – |
-| Grafik | Vollbild | an/aus (Vollbild auf dem Desktop) | `fullscreen` | sofort |
+| Einrichtung | Datenordner | eigene Ordnerliste; Anzeige: `BIFI.PAK` gefunden, Fassung erkannt (Größe und CRC-32 aller Dateien, `data/manifest.cpp`) | `data_dir` | sofort vor dem Spiel, im Spiel ab dem nächsten „Spielen“ |
+| | Benutzerordner | Pfad (Spielstand, `PSMCFG4.DAT`, `bifi2.cfg`), öffnet den Ordner | – | – |
+| Bild | Vollbild | an/aus (Vollbild auf dem Desktop) | `fullscreen` | sofort |
 | | Fenstergröße | 1–6 × 320×240 | `scale` | sofort |
 | | Seitenverhältnis | 4:3 wie am Röhrenmonitor (Pixel 5:6, Standard) / quadratische Pixel (16:10) | `aspect` | sofort |
-| | Ganzzahlig skalieren | an/aus (größtes ganzzahliges Vielfaches, Rest schwarz) | `integer_scale` | sofort |
-| | Filter | scharf (nächster Nachbar, Standard) / weich (bilinear) / scharf-weich (erst ganzzahlig vergrößert, dann bilinear) | `filter` | sofort |
-| | Scanlines | 0–100 % (Abdunkeln der unteren Hälfte jeder Bildzeile; 0 = aus) | `scanlines` | sofort |
-| | Bildrate | 60 (Standard), 70, 75, 120, 144 Hz oder „Monitor (VSync)“ | `frame_rate` (0 = Monitor) | vor dem Spiel sofort, im Spiel ab nächstem Start |
+| | Nur ganze Vergrößerung | an/aus (größtes ganzzahliges Vielfaches, Rest schwarz) | `integer_scale` | sofort |
+| | Darstellung | gleichmäßige Pixel (2, Standard: erst ganzzahlig vergrößert, dann bilinear) / geglättet (3) / scharf (0, nächster Nachbar) / weich (1, bilinear) | `filter` | sofort |
+| | Röhreneffekt | 0–100 %, 0 = aus | `scanlines` | sofort |
+| | Bildrate | 60 (Standard), 70, 75, 120, 144 Hz oder „Monitor (VSync)“ | `frame_rate` (0 = Monitor) | vor dem Spiel sofort, im Spiel ab dem nächsten „Spielen“ |
 | Ton | Soundkarte | keine, SB 1.x, SB 2.0, SB Pro, SB 16 mono, SB 16 stereo (Standard), SB-kompatibel | `sound`, `card` | ab Spielstart |
-| | Musik (FM), Digitalton | an/aus | `music`, `digital` | ab Spielstart |
-| Steuerung | Mausgeschwindigkeit | 0,25–4 | `mouse_scale` | sofort |
+| | Musik, Sprache und Geräusche | an/aus | `music`, `digital` | ab Spielstart |
+| Maus & Tasten | Mausgeschwindigkeit | 0,25–4 | `mouse_scale` | sofort |
 | | Tastenbelegung | Liste „Taste → wirkt als“: zusätzliche Belegungen, Ziel ist eine PC-Taste | `key` (je Zeile eine) | sofort |
-| | Gamepad | an/aus, Stickgeschwindigkeit, Belegung je Taste | `pad`, `pad_speed`, `pad.<taste>` | sofort |
+| Gamepad | Gamepad | an/aus, Stickgeschwindigkeit, Belegung je Taste | `pad`, `pad_speed`, `pad.<taste>` | sofort |
 
 Ton: Das Original liest Kartentyp, Musik und Digitalton aus `PSMCFG4.DAT` (+22h, +16h, +1Ah,
 [STRUCTURES.md](../STRUCTURES.md)). Der Port legt die Datei beim ersten Spielstart an
@@ -75,10 +96,16 @@ taktet das Frontend selbst mit 60 Hz.
 - Zielgröße: Seitenverhältnis 4:3 = 320×240 Einheiten, sonst 320×200. Ganzzahlig: Faktor
   `s = ⌊min(W/320, H/Höhe)⌋` (mindestens 1); bei 4:3 ist die Höhe `200·s·6/5` (Zeilen dann nur bei
   Vielfachen von 5 gleich hoch). Sonst größte Fläche, die passt.
-- Scharf-weich: Spielbild mit nächstem Nachbarn auf `320·⌈Zielbreite/320⌉ × 200·⌈Zielhöhe/200⌉`
+- Gleichmäßige Pixel: Spielbild mit nächstem Nachbarn auf `320·⌈Zielbreite/320⌉ × 200·⌈Zielhöhe/200⌉`
   vergrößern (Hilfstextur), dann bilinear aufs Ziel.
-- Scanlines: je Quellzeile ein schwarzes Rechteck über die untere Zeilenhälfte mit Deckkraft
-  `scanlines %`.
+- Geglättet (`upscale.cpp`): Vergrößerung auf 1280×800, dann bilinear aufs Ziel. Für jede Ecke eines
+  Pixels entscheiden die Farbunterschiede entlang beider Diagonalen, ob dort eine Kante verläuft
+  (Idee: xBR von Hyllian, eigene Umsetzung); der Teil dahinter bekommt die Farbe des Nachbarn.
+  Rechnet auf Farbnummern mit einer Tabelle der Farbabstände, unter 2 ms je Bild.
+- Röhreneffekt: verkleinertes Spielbild leicht aufaddiert (Leuchten), darüber ein Muster aus dunklen
+  Lücken zwischen den Bildzeilen und feinen Farbstreifen (multipliziert). Bei weniger als zwei
+  Fensterzeilen je Bildzeile schwächer, damit kein Flimmermuster entsteht. Ohne Shader, läuft mit
+  jedem SDL-Renderer.
 
 ## Eingabe (`input_map.cpp`)
 - **Tastenbelegung:** Eintrag `key = Quelle > Ziel` (SDL-Tastennamen, z. B. `key = Q > Escape`).
@@ -92,17 +119,27 @@ taktet das Frontend selbst mit 60 Hz.
   `leftstick`, `rightstick`) und den Aktionen `none`, `mouse_left`, `mouse_right`, `settings`,
   `key:<SDL-Tastenname>`. Standard: `a` Linksklick, `b` Rechtsklick, `start` Esc
   (Optionsmenü), `back` Einstellungen.
-- In der Einrichtung bedient das Gamepad die Oberfläche (ImGui-Navigation), Maus und Tastatur
-  ebenso; die Spielmaus ist dann frei (kein relativer Modus).
+- Das Menü lässt sich immer mit dem Gamepad bedienen, auch wenn es für das Spiel ausgeschaltet ist;
+  die Spielmaus ist dann frei (kein relativer Modus).
 
 ## Konfigurationsdatei `bifi2.cfg`
 Zeilen `schlüssel = wert` im SDL-Benutzerordner (README). Unbekannte oder kaputte Werte
-fallen auf den Standard zurück; Werte werden auf ihren Bereich begrenzt. Neu: `setup_done`,
+fallen auf den Standard zurück; Werte werden auf ihren Bereich begrenzt. `version = 2` seit dem Hauptmenü: Ältere
+Dateien mit `filter = 0` (früherer Standard) werden einmalig auf `filter = 2` umgestellt. Dazu `setup_done`,
 `aspect` (0 = 4:3, 1 = quadratisch), `integer_scale`, `filter` (0 scharf, 1 weich,
-2 scharf-weich), `scanlines` (0–100), `frame_rate` (0, 60, 70, 75, 120, 144), `card` (0–5),
+2 gleichmäßige Pixel, 3 geglättet), `scanlines` (0–100), `frame_rate` (0, 60, 70, 75, 120, 144), `card` (0–5),
 `music`, `digital`, `pad`, `pad_speed`, `pad.*`, `key` (mehrfach).
 
 ## Geprüft
+2026-12-29: `bifi_menu_test` (in `ctest`) bedient das Menü mit nachgemachten SDL-Ereignissen:
+Tastatur, Maus und Gamepad, jede Einstellung, Ordnerwahl mit Fehlern, 640×480, 854×480 und
+3440×1440; mit `bilder BREITExHÖHE ORDNER` speichert er jede Seite. Dazu das echte Programm unter
+Xvfb: Menü → Spielen → F12 → Einstellungen → Spiel beenden → Menü → Spielen → Beenden.
+Bild und Ton (`--shot`, `--wav`) an sieben Stellen des Durchspiels bis Bild 30 000 gleich wie vor
+dem Hauptmenü. Windows-Fassung unter Wine: Hauptmenü erscheint.
+UNVERIFIED: echtes Gamepad, echte Windows-Hardware, HiDPI.
+
+Frühere Einrichtung:
 2026-12-02 unter Xvfb (xdotool, Bildschirmfotos): erster Start mit leerem Benutzerordner zeigt
 die Einrichtung, „Spielen“ gesperrt bis zum gültigen Ordner; mit `--data … --setup` Fassung
 erkannt, „Spielen“ startet das Intro; F12 im Spiel zeigt die Einstellungen über dem
@@ -110,5 +147,3 @@ angehaltenen Bild, Esc kehrt zurück; `bifi2.cfg` wird geschrieben; Tastenbelegu
 (Taste drücken) und Ziel wählen; alle vier Darstellungsarten (4:3, quadratisch ganzzahlig,
 weich, scharf-weich mit Scanlines); Bildrate 144 Hz und Monitor (VSync); nach der Umstellung des Rücklaufs erscheint das
 Hauptmenü bei 60 und 144 Hz zur gleichen Zeit.
-UNVERIFIED: Gamepad (kein Gerät am Prüfrechner), Ordnerdialog aus der Einrichtung (Xvfb ohne
-Portal), hohe Pixeldichte (HiDPI), Windows.
